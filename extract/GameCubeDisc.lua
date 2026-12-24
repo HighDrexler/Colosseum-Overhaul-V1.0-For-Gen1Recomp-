@@ -16,8 +16,6 @@ local info,err=mod.imports:info(IMPORT_ID);assert(info,err or "Colosseum source 
 assert(tonumber(info.size)==1459978240,"unexpected Colosseum source size")
 local self={mod=mod,info=info,files={},byPath={},byBase={}}
 
-
-
 local pages,stamp={},0
 local pageBytes,pageLimit=65536,8
 local function sourceRead(offset,length)
@@ -97,9 +95,22 @@ pattern=tostring(pattern or ""):lower();local out={}
 for _,f in ipairs(self.files) do if f.path:lower():find(pattern,1,true) then out[#out+1]=f end end
 return out
 end
+local whole,wholeStamp={},0
 function self:readFile(file,off,len)
 if type(file)=="string" then file=assert(self:file(file),"disc file not found: "..file) end
 off=off or 0;len=len or (file.size-off);assert(off>=0 and len>=0 and off+len<=file.size,"file read exceeds member")
+if file.size>0 and file.size<=4*1024*1024 then
+local hit=whole[file]
+wholeStamp=wholeStamp+1
+if not hit then
+local count,oldest,oldStamp=0,nil,math.huge
+for k,v in pairs(whole) do count=count+1;if v.stamp<oldStamp then oldest,oldStamp=k,v.stamp end end
+if count>=4 then whole[oldest]=nil end
+hit={bytes=self:read(file.offset,file.size)};whole[file]=hit
+end
+hit.stamp=wholeStamp
+return hit.bytes:sub(off+1,off+len)
+end
 return self:read(file.offset+off,len)
 end
 return self

@@ -1,26 +1,3 @@
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 local PBT={}
 
 PBT.ADAPTATION_START_FIGHT=50
@@ -33,8 +10,6 @@ statusMovesUsed=0,setupMovesUsed=0,repeatWinConditions={},
 }
 return save.behaviorTracker
 end
-
-
 
 function PBT.recordFight(save,summary)
 if not summary then return end
@@ -55,9 +30,6 @@ t.repeatWinConditions[summary.winConditionSpecies]=
 end
 end
 
-
-
-
 function PBT.dominantMoveType(save)
 local t=save.behaviorTracker
 if not t then return nil end
@@ -68,21 +40,12 @@ end
 return best
 end
 
-
-
-
-
-
-
-
-
 function PBT.typeLean(save,fightIndex,candidateType)
 if fightIndex<PBT.ADAPTATION_START_FIGHT then return 1.0 end
 local t=save.behaviorTracker
 if not t or t.fightsObserved==0 then return 1.0 end
 local dominant=PBT.dominantMoveType(save)
 if not dominant or candidateType~=dominant then return 1.0 end
-
 
 local progress=math.min(1,(fightIndex-PBT.ADAPTATION_START_FIGHT)/50)
 return 1.0+PBT.MAX_LEAN*progress

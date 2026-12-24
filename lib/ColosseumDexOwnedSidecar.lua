@@ -1,6 +1,3 @@
-
-
-
 local S={
 VERSION=3,
 SCHEMA="expanded-owned-v3",
@@ -84,8 +81,6 @@ out[i]=v
 end
 return out
 end
-
-
 
 local function copyMoveHistory(rows,path)
 if rows==nil then return nil end
@@ -212,4 +207,3 @@ end
 S.deepCopy=deepCopy
 S.failure=failure
 return S
-

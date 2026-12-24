@@ -46,6 +46,11 @@ A.cache[victim]=nil;A.use[victim]=nil;count=count-1
 end
 end
 
+-- The bank has grown since it was last read.
+function A.refresh()
+A.verifiedIds=nil;A.presence={}
+for id,src in pairs(A.cache) do if src==false then A.cache[id]=nil;A.missing[id]=nil end end
+end
 function A.has(id)
 id=math.floor(tonumber(id) or -1);if id<0 then return false end
 if not A.verifiedIds then
@@ -58,12 +63,6 @@ if not A.verifiedIds[id] then return false end
 if A.presence[id]~=nil then return A.presence[id] end
 if not (Assets and Assets.info) then A.presence[id]=false;return false end
 
-
-
-
-
-
-
 local info=Assets.info(pathFor(id));local ok=type(info)=="table" and (tonumber(info.size) or 0)>=44
 A.presence[id]=ok and true or false
 return A.presence[id]
@@ -72,8 +71,6 @@ end
 local function specSoundIds(spec)
 local out,seen={},{}
 for _,row in ipairs(type(spec)=="table" and (spec.sounds or {}) or {}) do
-
-
 
 local id=(type(row)=="table" and tonumber(row.sourceType)==5) and tonumber(row.soundId) or nil
 if id and id>=0 then id=math.floor(id);if not seen[id] then seen[id]=true;out[#out+1]=id end end
@@ -114,10 +111,6 @@ local id=tonumber(entry and entry.soundId)
 if id==nil then return false end
 local k=key(inst,entry)
 
-
-
-
-
 local sourceSetReady=A.readyForSpec(inst and inst.spec)
 local template,why
 if sourceSetReady then template,why=loadSource(id) else why="complete source GameSound set unavailable" end
@@ -127,8 +120,7 @@ local ok,v=pcall(template.clone,template);if ok then src=v end
 end
 src=src or template
 local gain=presentationGain(inst,entry)
-
-
+if V and V.Crowd then gain=gain*V.Crowd.effectsLevel(ctx and (ctx.game or (ctx.battle and ctx.battle.game))) end
 if src and type(src.setVolume)=="function" then pcall(src.setVolume,src,gain) end
 local row={key=k,serial=inst and inst.serial,soundId=id,mode=tonumber(entry.soundMode) or 0,
 param=entry.soundParam,gain=gain,frame=inst and inst.frame or 0,source=src,asset=pathFor(id),fallback=not src and why or nil}
@@ -138,8 +130,6 @@ if ok and type(duration)=='number' and duration>0 and duration<math.huge then ro
 end
 A.active[k]=row;record({event="start",serial=row.serial,frame=row.frame,soundId=id,mode=row.mode,asset=row.asset,sourceReady=src and true or false})
 if src and type(src.play)=="function" then pcall(src.play,src) end
-
-
 
 return true
 end
@@ -151,8 +141,6 @@ if not row.source then return "done" end
 local T=V and V.BattleTempo
 local game=ctx and (ctx.game or (ctx.battle and ctx.battle.game))
 local rate=T and T.presentationRate and T.presentationRate(game) or 1
-
-
 
 if rate>1 and row.duration and ((tonumber(frame)or row.frame)-row.frame)/60+1e-7>=row.duration then return 'done' end
 if type(row.source.isPlaying)=="function" then
@@ -172,10 +160,6 @@ local k=key(inst,entry);local row=A.active[k]
 if row and row.source and type(row.source.stop)=="function" then pcall(row.source.stop,row.source) end
 if row then record({event="cancel",serial=row.serial,frame=inst and inst.frame,soundId=row.soundId}) end
 A.active[k]=nil;return true
-end
-function A:finishAll()
-for _,row in pairs(A.active) do if row.source and type(row.source.stop)=="function" then pcall(row.source.stop,row.source) end end
-A.active={};return true
 end
 function A:status()
 local n=0;for _ in pairs(A.active) do n=n+1 end

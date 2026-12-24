@@ -1,3 +1,4 @@
+local V=...
 local S={}
 
 function S.value(value)
@@ -50,6 +51,19 @@ end
 return nil
 end
 
+-- The engine works a whole action out before showing any of it. While a battle's queue drives the
+-- stage, those early events are only notes: the matching presentation events are what is acted out.
+local EARLY={["battle.move_used"]=true,["battle.damage_dealt"]=true}
+function S.awaitsPresentation(battle,name)
+if not (battle and battle.__cbePresentationQueueSync==true) then return false end
+if name=="battle.fainted" then return true end
+if not EARLY[name] then return false end
+if battle.__cbeQueuedMoves==true or battle.__cbeGeneration==2 then return true end
+if battle.__cbeGeneration~=3 then return false end
+local s=V and V.Gen3Presentation and V.Gen3Presentation.session
+local screen=s and s.screen
+return screen~=nil and (screen==battle or (battle._model~=nil and screen._model==battle._model))
+end
 function S.other(side)
 if side=="player" then return "enemy" end
 if side=="enemy" then return "player" end

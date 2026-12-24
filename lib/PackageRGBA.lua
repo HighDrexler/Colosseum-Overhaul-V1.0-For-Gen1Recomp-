@@ -1,5 +1,3 @@
-
-
 local P={}
 function P.decode(bytes,w,h,path)
 local label='packaged RGBA '..tostring(path)

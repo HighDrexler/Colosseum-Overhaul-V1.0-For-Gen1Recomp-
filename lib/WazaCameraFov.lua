@@ -1,14 +1,3 @@
-
-
-
-
-
-
-
-
-
-
-
 local F={version=1}
 
 local function D(mode,durationMode,a,b,c,d,initialFlags,flags,timingMode)
@@ -42,7 +31,6 @@ F.long={
 {weight=.05,descriptors={D(1,0,0,0,0,0,2,0,0),Z}},
 {weight=.05,descriptors={D(1,0,0,0,0,0,4,0,0),Z}},
 
-
 {weight=0,descriptors={D(2,0,0,0,0,0,0,0,0),D(3,12,0,0,0,0,4,3,1)}},
 }
 
@@ -56,17 +44,8 @@ if k==8 or k==9 then return F.long,"long" end
 return F.short,"short"
 end
 
-
-
-
 function F.selectPattern(sequenceKind,flags,rand01,randIndex)
 local rows,name=F.tableFor(sequenceKind)
-
-
-
-
-
-
 
 local r=tonumber(rand01 and rand01()) or 0
 if name=="short" then
@@ -150,10 +129,6 @@ function F.usesPattern(motion)
 motion=tonumber(motion)
 return not (motion==0 or motion==4 or motion==5)
 end
-
-
-
-
 
 function F.plan(sequenceKind,paramsFlags,motion,timing,rand01,randIndex)
 timing=type(timing)=="table" and timing or {}

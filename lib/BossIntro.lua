@@ -1,6 +1,3 @@
-
-
-
 local V=...
 local req=V.engineRequire or require
 local B={version=2,byScreen=setmetatable({},{__mode='k'}),lastSkip=nil,starts=0}
@@ -29,7 +26,6 @@ if model.cbeBossIntro==false or trainer.cbeBossIntro==false then return nil,'exp
 local category=model.cbeBossCategory or trainer.cbeBossCategory
 if category and CATEGORIES[category] then return category end
 if model.cbeBossIntro==true or trainer.cbeBossIntro==true then return 'story-boss' end
-
 
 local keys={model.oppClass or false,trainer.classId or false,trainer.class or false,trainer.id or false,screen.enemyTrainerClass or false}
 for _,value in ipairs(keys) do local key=normalized(value);if key and CLASSES[key] then return CLASSES[key] end end
@@ -77,9 +73,7 @@ local s=B.current;if not s or s.closed then return end
 s.closed=true;s.reason=reason or 'complete';B.current=nil
 sourceCall(s.source,'stop')
 
-
 if s.music and s.music.update then pcall(s.music.update,s.screen.game and s.screen.game.data) end
-
 
 sourceCall(s.source,'release');s.source=nil
 if s.screen then
@@ -115,8 +109,6 @@ end
 function B.update(s,dt)
 if not s or s.closed then return false end
 
-
-
 dt=math.max(0,math.min(.1,tonumber(dt) or 0));s.elapsed=s.elapsed+dt
 local input=s.screen.game and s.screen.game.input
 local press=input and input.wasPressed and (input:wasPressed('a') or input:wasPressed('b') or input:wasPressed('start'))
@@ -127,60 +119,6 @@ if s.elapsed>=s.duration or (s.skipAt and s.elapsed-s.skipAt>=.18) then
 B.finish(s.skipAt and 'skipped' or 'complete');return false
 end
 return true
-end
-local function lerp(a,b,t) return a+(b-a)*t end
-local function smooth(t) t=math.max(0,math.min(1,t));return t*t*(3-2*t) end
-local function trainerAnchor(context,side)
-local actor=side=='player' and V.PlayerTrainer or V.Trainer
-if actor and actor.anchor then
-local ok,v=pcall(actor.anchor,actor,4.5);if ok and type(v)=='table' and v[1] and v[3] then return v end
-end
-local arena=context.arena or {};local p=arena[side] or {0,0};local q=arena[side=='player' and 'enemy' or 'player'] or {0,1}
-local dx,dz=p[1]-q[1],p[2]-q[2];local d=math.max(1,math.sqrt(dx*dx+dz*dz))
-return {p[1]+dx/d*10,(context.groundY or 0)+4.5,p[2]+dz/d*10}
-end
-function B.camera(base,context)
-local s=B.active(context.battle);if not s then return nil end
-local t=s.elapsed/math.max(.1,s.duration)
-if t<.34 then
-local p=smooth(t/.34);local f=base.focus
-local dx,dz=base.eye[1]-f[1],base.eye[3]-f[3];local angle=lerp(-.13,.13,p)
-return {eye={f[1]+dx*math.cos(angle)-dz*math.sin(angle),base.eye[2]+lerp(10,5,p),f[3]+dx*math.sin(angle)+dz*math.cos(angle)},
-focus={f[1],f[2],f[3]},fov=math.min(1.4,base.fov*1.12),curve=0}
-elseif t<.90 then
-local side=t<.63 and 'enemy' or 'player'
-local p=smooth((t-(side=='enemy' and .34 or .63))/(side=='enemy' and .29 or .27))
-local a=trainerAnchor(context,side);local mid=(context.arena or {}).mid or {0,0}
-local dx,dz=mid[1]-a[1],mid[2]-a[3];local d=math.max(1,math.sqrt(dx*dx+dz*dz));dx=dx/d;dz=dz/d
-local pan=lerp(-4,4,p)
-return {eye={a[1]+dx*19-dz*pan,a[2]+2.8,a[3]+dz*19+dx*pan},focus={a[1],a[2],a[3]},fov=.72,curve=0}
-end
-return base
-end
-
-
-
-local directedCamera=B.camera
-function B.camera(base,context)
-local raw=directedCamera(base,context)
-local pacing=V.CameraPacing
-if not (raw and pacing) then return raw end
-local s=B.active(context.battle);if not s then return raw end
-local speed=pacing.speed(context,{screen=s.screen},V.mod)
-local cfg=pacing.config(speed)
-if cfg.wide then raw={eye={base.eye[1],base.eye[2],base.eye[3]},focus={base.focus[1],base.focus[2],base.focus[3]},fov=base.fov,curve=0} end
-local seed=base
-if cfg.active and V.Camera and V.Camera.guardPacedPose then
-raw=V.Camera:guardPacedPose(raw,context.arena);seed=V.Camera:guardPacedPose(base,context.arena)
-end
-local phase=s.elapsed/math.max(.1,s.duration)
-local key=cfg.wide and 'intro-wide' or (phase<.34 and 'intro' or (phase<.63 and 'enemy' or (phase<.90 and 'player' or 'return')))
-local out
-out,s.cameraComfort=pacing.apply(s.cameraComfort,raw,{speed=speed,clock=s.elapsed,key=key,seed=seed})
-
-
-if s.cameraComfort.adapted then context.__cbeBossCameraComfort=s.cameraComfort end
-return out or raw
 end
 function B.install()
 if B.installed then return end
@@ -217,5 +155,4 @@ if V.mod.events then V.mod.events:on('battle.ended',function(e)
 if e and B.active(e.battle) then B.finish('battle ended') end
 end) end
 end
-B._test={classes=CLASSES,categories=CATEGORIES,normalized=normalized}
 return B

@@ -1,16 +1,16 @@
-
 local V=...
 local req=V.engineRequire or require
 local M={}
 local function clean(s) return V.Gen3Screens.decodeText(tostring(s or '')) end
 local types={'NORMAL','FIGHTING','FLYING','POISON','GROUND','ROCK','BUG','GHOST','STEEL','???','FIRE','WATER','GRASS','ELECTRIC','PSYCHIC','ICE','DRAGON','DARK'}
 local function typeName(id) return type(id)=='number' and (types[id+1] or '???') or clean(id):gsub('TYPE_','') end
+M.typeName=typeName
 local function ability(mon,P) return tonumber(mon.ability or mon.abilityId) or P.abilityId(mon.species,mon.personality or 0) end
 local function memo(mon,N,Skin)
 local D=req('src.core.game3.summary_data')
 if Skin and Skin.nativePolicy then
 local K=req('src.ui.game3.rse.scene_kit')
-local sections=K.loadLua('data/generated/gba/region_map/map_sections.lua')
+local sections=K.loadLua(req('src.core.game3.cache_paths').CACHE_ROOT..'/region_map/map_sections.lua')
 local sec=sections and sections.sections and sections.sections[tonumber(mon.metLocation)]
 local runs=Skin.nativePolicy.memo(mon,N._playerState,sec and sec.name)
 local out={};for _,run in ipairs(runs) do out[#out+1]=run.text end
@@ -18,7 +18,7 @@ return {table.concat(out)}
 end
 if not Skin then return D.formatTrainerMemo(mon,N._playerState,{enemyParty=N._enemyParty,owner=N._owner}) end
 local T=req('src.core.game3.rom_text');local Kit=req('src.ui.game3.rse.scene_kit')
-local sections=Kit.loadLua('data/generated/gba/region_map/map_sections.lua')
+local sections=Kit.loadLua(req('src.core.game3.cache_paths').CACHE_ROOT..'/region_map/map_sections.lua')
 local sec=sections and sections.sections and sections.sections[tonumber(mon.metLocation)]
 local place=sec and sec.name;local level=tonumber(mon.metLevel) or 0;local session=N._playerState or {}
 local own=tostring(mon.otName or mon.ot or '')==tostring(session.name or session.playerName or '')
@@ -85,7 +85,7 @@ local contestData
 if Skin then
 ctx.tabsStart=58;ctx.tabs[4]={id=4,label='CONTEST'}
 if contest and (N._page==2 or N._page==3) then ctx.activeTab=4 end
-contestData=req('src.ui.game3.rse.scene_kit').loadLua('data/generated/gba/pokemon/contest_moves.lua')
+contestData=req('src.ui.game3.rse.scene_kit').loadLua(req('src.core.game3.cache_paths').CACHE_ROOT..'/pokemon/contest_moves.lua')
 end
 local function contestMove(mv)
 local cm=mv and contestData and contestData.moves[mv.id]
@@ -112,7 +112,7 @@ end
 local white,muted,gold={.98,.98,.94,1},{.70,.79,.77,1},{1,.82,.32,1}
 local function cameraFooter(ox,oy,sc)
 local controls=V.Gen3UI.modelControls(N.__cbeOwner or N)
-if controls then ctx.finalTextFitted(controls,7,139,1.8,1.5,muted,ox,oy,sc,'left',147,4) end
+if controls then ctx.finalTextFitted(controls,ctx.activeTab==1 and 9 or 7,139,1.8,1.5,muted,ox,oy,sc,'left',145,4) end
 end
 ctx.afterStatus=function(_,ox,oy,sc) cameraFooter(ox,oy,sc) end
 ctx.drawBody=function(game,summary,ox,oy,sc,section)
@@ -176,7 +176,7 @@ local page=(N.__cbeLearnPage or 0)%pages
 section(62,86,92,('LEVEL-UP LEARNSET  %d/%d'):format(page+1,pages))
 for i=1,10 do
 local row=rows[page*10+i];if not row then break end
-fit(('L%02d %s'):format(row.level or row[1],P.moveName(row.move or row[2])),64+math.floor((i-1)/5)*44,94+(i-1)%5*6,42,1.85)
+fit(('Lv.%d  %s'):format(row.level or row[1],P.moveName(row.move or row[2]):upper()),64+math.floor((i-1)/5)*44,94+(i-1)%5*6,42,1.85)
 end
 footer('←/→ PAGE   ↑/↓ MON   A: DETAILS   '..(manage and 'START: REMEMBER   ' or '')..'SELECT: LEARNSET   B: BACK')
 else
@@ -209,8 +209,7 @@ end
 if #evos==0 then text('NONE',65,96,2.3,muted,84) end
 else
 local rows={}
-for id=289,346 do if P.canLearnTmItem(mon.species,id) then rows[#rows+1]=P.moveName(P.moveFromTmItem(id)) end end
-table.sort(rows)
+for i,row in ipairs(V.DexSources.moves(V.Gen3Runtime.game or V.mod.game,3,mon.species,'machine')) do rows[i]=row.tag..' '..row.name end
 local pages=math.max(1,math.ceil(#rows/16));local page=(sub-2)%pages
 if sub<2+pages then
 section(62,54,92,('TM/HM COMPATIBILITY  %d/%d'):format(page+1,pages))
@@ -254,7 +253,6 @@ M.drawCount=(M.drawCount or 0)+1
 end)
 end
 
-
 function M.rsFacade(N)
 local detail=N._page>=2 and N._state~='normal'
 local party=N._party
@@ -268,35 +266,36 @@ end
 function M.install()
 if M.installed then return end
 local N=req('src.ui.game3.summary_menu');local draw,input=N.draw,N.handleInput
-V.Gen3MenuScene.register(N)
+local key='colosseumPokemonMenu';local O=V.Gen3Overlay
+V.Gen3MenuScene.register(N,nil,key)
 N.draw=function(...)
-if not N.open or not V.Gen3Overlay.available() then return draw(...) end
+if not N.open or not O.wanted(key) then return O.native(key,draw,...) end
 V.Gen3Menus.nativePass(draw,...);return M.draw(N)
 end
 local ok,Skin=pcall(req,'src.ui.game3.rse.summary_menu')
 if ok then
 local skinDraw=Skin.draw
 Skin.draw=function(Sm,...)
-if not Sm.open or not V.Gen3Overlay.available() then return skinDraw(Sm,...) end
+if not Sm.open or not O.wanted(key) then return O.native(key,skinDraw,Sm,...) end
 V.Gen3Menus.nativePass(skinDraw,Sm,...);return M.draw(Sm,Skin)
 end
 end
 local found,Rs=pcall(req,'src.ui.game3.rs.summary_menu')
 if found then
-V.Gen3MenuScene.register(Rs)
+V.Gen3MenuScene.register(Rs,nil,key)
 local rd,ri=Rs.draw,Rs.handleInput
 Rs.draw=function(...)
-if not Rs.open or not V.Gen3Overlay.available() then return rd(...) end
-
+if not Rs.open or not O.wanted(key) then return O.native(key,rd,...) end
 
 local Registry=req('src.import.gba.map_sections_extract');local getInfo=Registry.getInfo
-local pack=req('src.ui.game3.rse.scene_kit').loadLua('data/generated/gba/region_map/map_sections.lua')
+local pack=req('src.ui.game3.rse.scene_kit').loadLua(req('src.core.game3.cache_paths').CACHE_ROOT..'/region_map/map_sections.lua')
 Registry.getInfo=function(id) return pack and pack.sections and pack.sections[tonumber(id)] end
 local result={pcall(V.Gen3Menus.nativePass,rd,...)};Registry.getInfo=getInfo
 if not result[1] then error(result[2],0) end
 return M.draw(M.rsFacade(Rs),{_st={contest=Rs._page==3},nativePolicy=Rs.policy})
 end
 Rs.handleInput=function(keys,...)
+if not V.UIStyle.feature(key) then return ri(keys,...) end
 local ready=Rs.open and not Rs._fade and not Rs._pageTask and not Rs._reload and not Rs._pane
 and not req('src.core.game3.display').planesBroken
 if ready and keys:wasPressed('start') and V.Gen3MoveMemory
@@ -312,7 +311,6 @@ return ri(keys,...)
 end
 end
 
-
 local P=req('src.core.game3.pokemon');local swap=P.swapMoves
 P.swapMoves=function(mon,a,b,...)
 local x,y=tonumber(a),tonumber(b)
@@ -322,6 +320,7 @@ if result and cache and x~=y and cache[x]==aa and cache[y]==bb then cache[x],cac
 return result
 end
 N.handleInput=function(keys,...)
+if not V.UIStyle.feature(key) then return input(keys,...) end
 if N.open and keys and keys:wasPressed('start') and not N._slide.active
 and not req('src.core.game3.display').planesBroken and V.Gen3MoveMemory
 and V.Gen3MoveMemory.openSummary(N) then return end

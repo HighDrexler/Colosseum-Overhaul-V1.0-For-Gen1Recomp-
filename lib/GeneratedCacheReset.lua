@@ -1,15 +1,3 @@
-
-
-
-
-
-
-
-
-
-
-
-
 local R={schema=1}
 
 local POKEMON_SPECIES_COUNT=386
@@ -45,7 +33,6 @@ local EXPLICIT_GENERATED_PATHS={
 ".cbe-movefx-full-v1.complete",".cbe-movefx-full-v2.complete",".cbe-movefx-full-v3.complete",".cbe-movefx-full-v4.complete",
 ".cbe-waza-sfx-v1.complete","build/waza_sfx_v1.complete",
 
-
 ".cbe-audio-v1.complete",".cbe-audio-portable-v1.complete",".cbe-audio-portable-v2.complete",
 ".cbe-audio-portable-v3.complete",".cbe-audio-portable-v3.pending",
 ".cbe-audio-portable-v4.complete",".cbe-audio-portable-v4.pending","build/audio_portable_v4.complete","build/audio_portable_v4.migrating",
@@ -58,16 +45,14 @@ local EXPLICIT_GENERATED_PATHS={
 "build/audio_portable_v9_assets.lua","build/audio_environment_v1.complete","build/audio_canonical_report.txt","build/audio_source_manifest.txt",
 "build/audio_warning.txt","build/audio_diagnostic.txt","build/audio_portable_report.txt",
 "assets/audio/intro/fanfare00.wav","build/boss_fanfare_v1.complete",
-
-
+"assets/audio/title/title_song.wav","build/title_song_v1.complete",
 
 "build/pokemon_full_inventory_v1.lua",
 "cache/mt_battle/colosseum_move_pools_v1.lua",
 "cache/ui/gc6e01_font0.bin","cache/ui/gc6e01_font0_supp.bin",
 
-
 "build/format_probe.txt","build/camera_probe.txt","build/error.txt","build/state.txt","build/generated_paths.lua","build/hard_cache_last_failure_v1.txt",
-"build/stage_trainers.pending","build/stage_audio.pending","build/ball_release_warning.txt","build/boss_intro_warning.txt",
+"build/stage_trainers.pending","build/stage_audio.pending","build/ball_release_warning.txt","build/boss_intro_warning.txt","build/title_song_warning.txt",
 }
 
 local function assetRead(mod,assets,path)
@@ -122,8 +107,6 @@ if not ok or type(value)~="table" or type(value.entries)~="table" then return {}
 local out={}
 for path,info in pairs(value.entries) do
 
-
-
 if type(path)=="string" and path~="" and not path:find("cache/preserved/",1,true) and type(info)=="table" then
 out[#out+1]=path
 end
@@ -146,12 +129,6 @@ end
 end
 walk(value,0);table.sort(out);return out
 end
-
-
-
-
-
-
 
 function R.resetArenas(mod,assets)
 local seen={};local stats={deleted=0,scope="arenas",preservedArchives=true,importedSourcePreserved=true}
@@ -191,29 +168,21 @@ function R.reset(mod,assets)
 local seen={};local stats={deleted=0,pokemonSpecies=POKEMON_SPECIES_COUNT,pokemonManifestShards=POKEMON_MANIFEST_SHARDS,
 preservedArchives=true,importedSourcePreserved=true}
 
-
 local ok,why=deletePokemonManifest(mod,assets,"cache/pokemon/manifest.lua",seen,stats);if not ok then return false,why,stats end
 for index=1,POKEMON_MANIFEST_SHARDS do
 ok,why=deletePokemonManifest(mod,assets,("cache/pokemon/manifest_v2/%02d.lua"):format(index),seen,stats)
 if not ok then return false,why,stats end
 end
 
-
 for dex=1,POKEMON_SPECIES_COUNT do
 ok,why=deleteOnce(mod,assets,("cache/pokemon/%d/metadata_v1.lua"):format(dex),seen,stats)
 if not ok then return false,why,stats end
 end
 
-
-
 local generatedRaw=assetRead(mod,assets,"build/generated_paths.lua")
 for _,path in ipairs(manifestPaths(generatedRaw)) do
 ok,why=deleteOnce(mod,assets,path,seen,stats);if not ok then return false,why,stats end
 end
-
-
-
-
 
 for _,path in ipairs(registryPaths(assetRead(mod,assets,"build/hard_cache_registry_v1.lua"))) do
 ok,why=deleteOnce(mod,assets,path,seen,stats);if not ok then return false,why,stats end
@@ -231,13 +200,6 @@ ok,why=deleteOnce(mod,assets,"build/stage_"..id..".pending",seen,stats);if not o
 end
 return true,"Generated CBE runtime cleared; imported GC6E01 source and preservation archive retained.",stats
 end
-
-
-
-
-
-
-
 
 local function scopedLoveWipe(mod,cache)
 if not (love and love.filesystem and type(love.filesystem.getDirectoryItems)=="function"
@@ -262,8 +224,6 @@ else
 local ok,why=love.filesystem.remove(path);if ok==false or ok==nil then return false,why or ("could not remove "..path) end
 removed=removed+1
 
-
-
 if removed%128==0 and love.event and type(love.event.pump)=="function" then pcall(love.event.pump) end
 end
 return true
@@ -282,8 +242,6 @@ return true,("All Colosseum Overhaul generated caches and historical iterations 
 {complete=true,deleted=tonumber(b) or 0,preservedArchives=false,importedSourcePreserved=true,hostScopedWipe=true}
 end
 
-
-
 local fsOK,fsCount=scopedLoveWipe(mod,cache)
 if fsOK==true then
 return true,("All Colosseum Overhaul generated caches and historical iterations were wiped (%d files). Imported GC6E01 source was preserved."):format(tonumber(fsCount) or 0),
@@ -294,9 +252,5 @@ stats=stats or {};stats.complete=false;stats.legacyHost=true;stats.preservedArch
 if not ok then return false,why,stats end
 return false,"Known CBE cache files were cleared, but this launcher is too old for a guaranteed whole-cache wipe. Update Gen1Recomp, then use WIPE ALL CBE CACHES again to remove legacy preservation archives.",stats
 end
-
-R._test={pokemonSpeciesCount=POKEMON_SPECIES_COUNT,pokemonManifestShards=POKEMON_MANIFEST_SHARDS,
-explicitGeneratedPaths=EXPLICIT_GENERATED_PATHS,hardCacheMarkers=HARD_CACHE_MARKERS,stages=STAGES,registryPaths=registryPaths,
-runtimeBinPaths=runtimeBinPaths,arenaCachePaths=ARENA_CACHE_PATHS,arenaIds=ARENA_IDS,scopedLoveWipe=scopedLoveWipe}
 
 return R

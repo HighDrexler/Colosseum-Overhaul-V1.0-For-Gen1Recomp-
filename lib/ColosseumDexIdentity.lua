@@ -1,6 +1,3 @@
-
-
-
 local I={}
 
 function I.originGeneration(dex)
@@ -23,11 +20,6 @@ dex=assert(tonumber(dex),"dex required")
 local suffix=tostring(name or ("DEX_"..dex)):upper():gsub("[^A-Z0-9_]","_")
 return ("NDEX_%03d_%s"):format(dex,suffix)
 end
-
-
-
-
-
 
 function I.storageClass(hostGeneration,dex)
 local origin=I.originGeneration(dex)

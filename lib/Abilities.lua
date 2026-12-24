@@ -1,8 +1,3 @@
-
-
-
-
-
 local V=... or {}
 local AbilityData=V.AbilityData or error("Abilities.lua requires AbilityData to load first")
 local Source=V.ColosseumPokemonMoveData
@@ -11,7 +6,6 @@ local A={}
 local function prefs(game)
 local owner=game and (game.save and game or (game.game and game.game.save and game.game)
 or (game.host and game.host.save and game.host))
-
 
 if owner and V.BattleSettings and V.BattleSettings.prefs then
 return V.BattleSettings.prefs(owner)
@@ -23,10 +17,6 @@ function A.enabled(game)
 local p=prefs(game)
 return p and p.abilitiesEnabled==true
 end
-
-
-
-
 
 local function mixInto(h, n)
 n=math.floor(tonumber(n) or 0)
@@ -61,12 +51,6 @@ if #out==0 then return nil end
 return out
 end
 
-
-
-
-
-
-
 function A.resolve(mon, dex)
 dex=tonumber(dex)
 local options=dex and AbilityData.bySpecies[dex]
@@ -82,9 +66,6 @@ if #raw>1 then slot=(hashMon(mon,dex)%#raw)+1 end
 local id=AbilityData.byNumeric and AbilityData.byNumeric[raw[slot]]
 return id and AbilityData.byId[id] and id or nil
 end
-
-
-
 
 function A.ensure(mon, dex)
 if not mon then return nil end
@@ -142,12 +123,6 @@ local d=mon and battle.data and battle.data.pokemon and battle.data.pokemon[mon.
 return (value and value.curTypes) or (mon and mon.types) or (d and d.types) or {}
 end
 
-
-
-
-
-
-
 function A.sourceMoveRow(move)
 if type(move)~="table" then return nil end
 local raw=tonumber(move.colosseumMoveId or move.index)
@@ -159,7 +134,6 @@ end
 
 function A.isSoundMove(move)
 if type(move)~="table" then return false end
-
 
 if move.colosseumSoundBased~=nil then return move.colosseumSoundBased==true end
 local row=A.sourceMoveRow(move)
@@ -200,8 +174,6 @@ if id and AbilityData.byId[id] and not seen[id] then seen[id]=true;out[#out+1]=i
 end
 return #out>0 and out or nil
 end
-
-
 
 function A.speciesLabel(dex)
 local options=A.speciesOptions(dex)

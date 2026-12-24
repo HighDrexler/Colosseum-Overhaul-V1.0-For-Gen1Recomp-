@@ -1,9 +1,3 @@
-
-
-
-
-
-
 local AbilityData = {}
 
 AbilityData.bySpecies = {
@@ -300,7 +294,6 @@ PLUS = {display="Plus", category="field_partner_special_boost", partnerAbility="
 POISON_POINT = {display="Poison Point", category="contact_reactive", effect="PSN", chance=0.3333333333333333},
 PRESSURE = {display="Pressure", category="pp_cost", extra=1},
 
-
 PURE_POWER = {display="Pure Power", category="flat_stat_double", stat="attack"},
 MINUS = {display="Minus", category="field_partner_special_boost", partnerAbility="PLUS", multiplier=1.5},
 ROUGH_SKIN = {display="Rough Skin", category="contact_damage", fraction=0.0625},
@@ -332,16 +325,8 @@ WATER_ABSORB = {display="Water Absorb", category="type_absorb_heal", moveType="W
 WATER_VEIL = {display="Water Veil", category="status_veto", status="BRN"},
 WHITE_SMOKE = {display="White Smoke", category="stat_veto", stat="ALL"},
 
-
-
-
 WONDER_GUARD = {display="Wonder Guard", category="wonder_guard"},
 }
-
-
-
-
-
 
 AbilityData.byNumeric = {
 [1]="STENCH",[2]="DRIZZLE",[3]="SPEED_BOOST",[4]="BATTLE_ARMOR",

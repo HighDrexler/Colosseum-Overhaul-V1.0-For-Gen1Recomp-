@@ -1,6 +1,3 @@
-
-
-
 local V=... or {}
 local req=V.engineRequire or require
 local AbilityEffectsGen1=V.AbilityEffectsGen1
@@ -13,12 +10,7 @@ local sideMoves=set([[REFLECT LIGHT_SCREEN MIST SAFEGUARD HEAL_BELL]])
 local fieldMoves=set([[HAZE PERISH_SONG RAIN_DANCE SUNNY_DAY SANDSTORM]])
 local foesMoves=set([[SWIFT RAZOR_LEAF BLIZZARD POWDER_SNOW ICY_WIND ROCK_SLIDE ACID TWISTER GROWL LEER TAIL_WHIP STRING_SHOT SWEET_SCENT]])
 
-
-
-
 local allMoves=set([[SURF EARTHQUAKE MAGNITUDE SELFDESTRUCT SELF_DESTRUCT EXPLOSION]])
-
-
 
 local unsupported=set([[]])
 local gen1Unsupported=set([[]])
@@ -29,6 +21,7 @@ local self=setmetatable({host=host,generation=generation,data=assert(host.data),
 messages={},screens={player={},enemy={}},spikes={player=false,enemy=false}},A)
 self.native=generation==2 and req('src.battle.gen2.Battle') or req('src.battle.BattleState')
 self.k=setmetatable(copy(host),{__index=self.native})
+self.cues=V.StatusCues and V.StatusCues.doubles(self)
 local k=self.k
 k.__cbeAbilityActives=function()
 local out={}
@@ -43,10 +36,6 @@ self.screens={player=copy(host.screens and host.screens.player),enemy=copy(host.
 self.spikes={player=host.spikes and host.spikes.player or false,enemy=host.spikes and host.spikes.enemy or false}
 k.stages={};k.screens=self.screens
 
-
-
-
-
 local psych=self.native.moveEffectRecordFor(self.data,'EFFECT_PSYCH_UP')
 if not (psych and type(psych.run)=='function') then
 k.data=copy(self.data);k.data.gen2MoveEffects=copy(self.data.gen2MoveEffects)
@@ -59,18 +48,10 @@ if not changed or not destination then
 kernel:markMissed();self:message('But it failed!');return
 end
 
-
 for _,key in ipairs(keys) do destination.stages[key]=source.stages[key] or 0 end
 self:message(self:name(user)..' copied '..self:name(target).."'s stat changes!")
 end}
 end
-
-
-
-
-
-
-
 
 k.sideOf=function(_,mon) local s=self.core and self.core:slotFor(mon);return s and s.id or 'enemy' end
 k.sideRecord=function(_,mon)
@@ -78,7 +59,8 @@ local s=self.core and self.core:slotFor(mon)
 return (s and s.side=='player') and self.host.sides[1] or self.host.sides[2]
 end
 k.emit=function(_,event)
-if event.kind=='message' or event.kind=='weather' then self:message(event.text) end
+if self.cues then self.cues:event(event)
+elseif event.text and (event.kind=='message' or event.kind=='weather' or event.kind=='stage' or event.kind=='status') then self:message(event.text) end
 if event.kind=='move' then self:announce(event) end
 return event
 end
@@ -93,9 +75,7 @@ kernel.player=(s and s.side=='player') and mon or nil
 local n=self.native.badgeTypeBoost(kernel,mon,kind);kernel.player=old;return n
 end
 
-
 k.consumeLockOn=function(kernel,mon)
-
 
 if self.action and self.action.moveId=='PSYCH_UP' then return false end
 local target=self.core and self.core:slotFor(mon)
@@ -114,15 +94,13 @@ self.status=req('src.battle.Status');self.order=req('src.battle.TurnOrder')
 k.ruleset=copy(host.ruleset);k.ruleset.enemyUnlimitedPP=false;k.ruleset.residualAfterMove=false
 k.ruleset.hyperBeamSkipRechargeOnKO=false
 
-
 for _,name in ipairs({'say','sayNext','sayAuto','sayNextAuto','sayNextWaitSfx','sayNextAutoWaitSfx'}) do
 k[name]=function(_,text) self:message(text) end
 end
 for _,name in ipairs({'animBeforeMove','waitBeforeMoveAnim','waitNext','waitSfxNext','drainNext','onFaint'}) do k[name]=function() end end
 
-
-
 k.animNext=function(_,name,isPlayer,shakes,ball)
+if self.cues then self.cues:row(name) end
 return {anim=name,attackerIsPlayer=isPlayer,shakes=shakes,ball=ball}
 end
 k.act=function(_,fn) if fn then fn() end end;k.actNext=k.act
@@ -143,9 +121,8 @@ function A:performItem(action)return V.DoublesItems.perform(self,action)end
 function A:message(text)
 if not text or text=='' then return end
 
-
 if self.suppressAnnouncement and tostring(text):lower():find('used ',1,true) then return end
-self.core:message(text)
+if self.generation==1 and self.cues then self.cues:line(text) else self.core:message(text) end
 end
 function A:announce(event)
 if self.announced then return end
@@ -175,6 +152,7 @@ local lead=s.side=='player' and self.host.player or self.host.enemy
 if opening and lead and lead.mon==s.mon then return lead end
 local b=self.native.makeBattler(self.data,s.mon,s.side=='player',self.host.game and self.host.game.save)
 for _,key in ipairs({'reflect','lightScreen','mist'}) do if self.screens[s.side][key] then b[key]=true end end
+if self.cues then self.cues:meet(b) end
 return b
 end
 function A:withdraw(s)
@@ -184,7 +162,6 @@ self.k:clearVolatile(s.mon)
 elseif AbilityEffectsGen1 then
 AbilityEffectsGen1.onLeave(self.k, s)
 end
-
 
 for _,peer in pairs(self.core.slots) do
 if peer.trappedBy==s.battlerId then peer.trappedBy=nil end
@@ -386,14 +363,10 @@ end
 return true
 end
 
-
-
 function A:structuralHidden(s)
 if self.generation==2 then return (s.mon and s.mon.volatile or {}).vanished==true end
 return s.battler and s.battler.invulnerable==true or false
 end
-
-
 
 function A:performNoTarget(s,action)
 local k=self.k;local foe
@@ -432,7 +405,6 @@ v.confuseCount=v.confuseCount or self.core.rng(2,3)
 end
 end
 
-
 v.rolloutLock=nil;v.rampCount=nil;v.lastMove=action.moveId
 else
 local b=s.battler
@@ -460,7 +432,6 @@ self.suppressAnnouncement=true;self.spread=false
 local def=self:moveDef(action.moveId);local k=self.k;local first=targets[1]
 local wasCharging=self.generation==2 and (s.mon.volatile or {}).chargeMove or s.battler.charging
 
-
 if first==s then local foes=self.core:aliveSlots(s.side=='player' and 'enemy' or 'player');first=foes[1] or s end
 self:bind(s,first)
 if self.generation==2 then
@@ -473,7 +444,6 @@ end
 if k:statusInterrupt(s.battler,first.battler,action.moveId) then return end
 end
 local move=self:moves(s)[action.moveIndex]
-
 
 if move and self:disabled(s,action.moveIndex,move) then
 self:message(self:name(s.mon).."'s "..(def.name or action.moveId)..' is disabled!');return
@@ -501,20 +471,10 @@ local wasWrapped=nativeTarget.mon.volatile and nativeTarget.mon.volatile.wrapCou
 local wasTrapping=(s.mon.volatile or {}).trapsTarget
 k.moveEvent=nil
 
-
-
-
-
-
 local repeatPP=index>1 and move and move.pp or nil
 if repeatPP~=nil and repeatPP<=0 then move.pp=1 end
 local function useNativeTarget()
 if action.moveId=='PSYCH_UP' then
-
-
-
-
-
 
 local volatile=nativeTarget.mon.volatile or k:volatile(nativeTarget.mon)
 local protect,vanished=volatile.protect,volatile.vanished
@@ -560,7 +520,6 @@ if seeded then nativeTarget.seedSource=s.id end
 end
 end
 
-
 if V.Abilities and V.Abilities.enabledBattle(k) and move and type(beforeAbilityPP)=="number" and move.pp<beforeAbilityPP then
 local extra=0;local visited={}
 for _,t in ipairs(targets) do
@@ -603,13 +562,10 @@ local d=k:speciesDef(s.mon)
 if not k:volatile(s.mon).vanished and E.sandstormHits((d and d.types) or s.mon.types) then
 s.mon.hp=math.max(0,s.mon.hp-E.sandstormDamage(self:maxHP(s.mon)))
 self:message(self:name(s.mon)..' is buffeted by the sandstorm!')
+self.core:settle()
 end
 end
 end
-
-
-
-
 
 if AbilityEffectsGen2 and AbilityEffectsGen2.enabled(k) then
 local mons={};for _,slot in ipairs(living) do mons[#mons+1]=slot.mon end
@@ -618,22 +574,33 @@ elseif k.weather=='sandstorm' and k.weatherAbilityLocked then
 sandstormChip(true)
 elseif k.weather and not k.weatherAbilityLocked then
 k.weatherTurns=(k.weatherTurns or 1)-1
-if k.weatherTurns<=0 then self:message('The '..k.weather..' ended.');k.weather=nil
-elseif k.weather=='sandstorm' then
-sandstormChip(false)
+if k.weatherTurns<=0 then self:message(V.AbilityWeather.line(k,2,'end',k.weather));k.weather=nil
+else
+self:message(V.AbilityWeather.line(k,2,'turn',k.weather))
+if k.weather=='sandstorm' then sandstormChip(false) end
 end
 end
 for _,s in ipairs(living) do
+self.core:settle(true)
+if self.core.outcome then return end
 self:bind(s,s)
 if s.mon.hp>0 then k:tickStatus(s.mon) end
 local v=k:volatile(s.mon)
 if v.leechSeed and s.mon.hp>0 then
-local n=math.min(s.mon.hp,math.max(1,math.floor(self:maxHP(s.mon)/8)));s.mon.hp=s.mon.hp-n
+local n=math.min(s.mon.hp,math.max(1,math.floor(self:maxHP(s.mon)/8)))
+k:emit({kind='message',text=k:romText('LeechSeedSapsText',s.mon,s.mon)})
+s.mon.hp=s.mon.hp-n
+k:emit({kind='damage',side=s.id,amount=n,hp=s.mon.hp,anim='ANIM_SAP'})
 local source=s.seedSource and self.core.slots[s.seedSource]
 if source and source.mon and source.mon.hp>0 then k:heal(source.mon,n) end
-self:message('LEECH SEED saps '..self:name(s.mon)..'!')
 end
-if v.cursed and s.mon.hp>0 then s.mon.hp=math.max(0,s.mon.hp-math.max(1,math.floor(self:maxHP(s.mon)/4)));self:message(self:name(s.mon)..' is hurt by CURSE!') end
+for _,row in ipairs({{v.nightmare,'HasANightmareText'},{v.cursed,'HurtByCurseText'}}) do
+if row[1] and s.mon.hp>0 then
+local n=math.max(1,math.floor(self:maxHP(s.mon)/4));s.mon.hp=math.max(0,s.mon.hp-n)
+k:emit({kind='message',text=k:romText(row[2],s.mon,s.mon)})
+k:emit({kind='damage',side=s.id,amount=n,hp=s.mon.hp,anim='ANIM_IN_NIGHTMARE'})
+end
+end
 k:tickWrap(s.mon);k:tickHeldItem(s.mon);k:tickPerish(s.mon);k:tickCounters(s.mon)
 end
 
@@ -646,6 +613,8 @@ if fields[key]<=0 then fields[key]=nil;for _,p in ipairs(self.core:aliveSlots(si
 end
 end
 for _,s in ipairs(living) do
+self.core:settle(true)
+if self.core.outcome then return end
 local source=s.seedSource and self.core.slots[s.seedSource]
 local foes=self.core:aliveSlots(s.side=='player' and 'enemy' or 'player')
 local t=(source and source.mon and source.mon.hp>0 and source) or foes[1]
@@ -653,9 +622,17 @@ if s.mon.hp>0 then
 self:bind(s,t or s)
 local seeded=s.battler.leechSeeded
 if not (source and source.mon and source.mon.hp>0) then s.battler.leechSeeded=nil end
-local msgs=self.status.residual(s.battler,(t or s).battler,k)
-s.battler.leechSeeded=seeded
+local St,foe=self.status,(t or s).battler
+local suffers=V.StatusEffects and V.StatusEffects.conditionName(s.battler.toxicCounter and 'toxic' or s.mon.status)
+for _,part in ipairs(St.residualStatus and St.residualSeed and {{St.residualStatus,suffers},{St.residualSeed,'seed'}} or {{St.residual,suffers}}) do
+local msgs=part[1](s.battler,foe,k)
 for _,text in ipairs(msgs or {}) do self:message(text) end
+if #(msgs or {})>0 then
+if self.cues then self.cues:cue(s,part[2]) end
+self.core:settle()
+end
+end
+s.battler.leechSeeded=seeded
 end
 s.battler.skipMove=nil;s.battler.residualDone=nil;s.battler.flinched=false
 if s.battler.disabledTurns then s.battler.disabledTurns=s.battler.disabledTurns-1;if s.battler.disabledTurns<=0 then s.battler.disabledSlot=nil;s.battler.disabledTurns=nil end end
@@ -669,14 +646,9 @@ AbilityEffectsGen2.onEndOfTurn(k, mons)
 end
 elseif AbilityEffectsGen1 then
 
-
-
-
-
 AbilityEffectsGen1.onEndOfTurn(k, living)
 end
 end
-
 
 function A:onReveal(s)
 if s.side~='enemy' then return end
@@ -694,13 +666,10 @@ end
 end
 function A:onFaint(s,source)
 
-
 local cause=s.faintCause
 local foe=cause and self.core.slots[cause.slot]
 if not (foe and foe.mon and foe.battlerId==cause.battlerId and foe.side~=s.side) then
 foe=nil
-
-
 
 for _,id in ipairs(self.core.positions) do local peer=self.core.slots[id]
 if peer.side~=s.side and peer.mon then foe=peer;break end
@@ -728,18 +697,6 @@ local b=s.battler
 b.curMoves=s.mon.moves;b.curStats=s.mon.stats
 b.def=self.data.pokemon[s.mon.species] or b.def
 if levels and levels[s.mon]~=s.mon.level then
-
-
-
-
-
-
-
-
-
-
-
-
 
 b.badgeExtraBoosts=nil
 end

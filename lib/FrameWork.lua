@@ -1,6 +1,4 @@
-
-
-
+local V=...
 local F={version=1}
 local attached=setmetatable({}, {__mode="k"})
 local unpackArgs=table.unpack or unpack
@@ -16,7 +14,6 @@ local inner=game.update
 local row={callback=callback}
 row.wrapper=function(self,dt,...)
 
-
 local nested=self.__cbeAssetUpdateDepth or 0
 self.__cbeAssetUpdateDepth=nested+1
 local before=top(self)
@@ -26,6 +23,10 @@ if not result[1] then error(result[2],0) end
 if nested==0 then
 local ok,err=pcall(row.callback,self,before,top(self),dt)
 if not ok then self.__cbeAssetUpdateError=tostring(err) end
+if V and V.Crowd then
+local heard,why=pcall(V.Crowd.tick)
+if not heard then V.Crowd.error=tostring(why) end
+end
 end
 return unpackArgs(result,2,result.n)
 end

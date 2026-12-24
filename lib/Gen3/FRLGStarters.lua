@@ -1,6 +1,3 @@
-
-
-
 local V=...
 local req=V.engineRequire or require
 local S={rows={},installed=false}
@@ -80,55 +77,12 @@ end
 end
 for _,row in pairs(S.rows) do if row.actor then row.actor:update(dt or 1/60) end end
 end
-local function modelCanvas(w,h)
-local g=G();local cw,ch=math.max(1,math.ceil(w)),math.max(1,math.ceil(h))
-if not S.canvas or S.canvas:getWidth()~=cw or S.canvas:getHeight()~=ch then
-if S.canvas then S.canvas:release() end
-S.canvas=g.newCanvas(cw,ch,{dpiscale=1})
-S.canvas:setFilter('linear','linear')
-end
-return S.canvas,cw,ch
-end
 local function drawModel(row,x,y,w,h)
 if not row.actor then return false end
-local g=G();local canvas,cw,ch=modelCanvas(w,h)
-local actor=row.actor
-local bounds=actor.scene and actor.scene.bounds
-local span=actor.height or 16
-if bounds and bounds.min and bounds.max then
-span=math.max(span,bounds.max[1]-bounds.min[1],bounds.max[3]-bounds.min[3])
-end
-local scale=actor.worldScale or 1
-local radius=span*scale*.62
-local center=9
-if bounds and bounds.min and bounds.max then
-local lo,hi=bounds.min,bounds.max
-local rx=math.max(math.abs(lo[1]),math.abs(hi[1]))
-local rz=math.max(math.abs(lo[3]),math.abs(hi[3]))
-radius=math.sqrt(rx*rx+rz*rz+((hi[2]-lo[2])*.5)^2)*scale
-center=((lo[2]+hi[2])*.5+math.max(0,-(actor.scene.floorMinY or lo[2])))*scale
-end
-local halfFov=math.atan(math.tan(math.rad(20))*math.min(1,cw/ch))
-local distance=math.max(33,radius/math.sin(halfFov)*1.12)
-local eye,focus={0,center+distance*.13,distance},{0,center,0}
-local vp=V.Mat4.mul(V.Mat4.perspective(math.rad(40),cw/ch,.1,
-math.max(300,distance*3.2+radius*2)),
-V.Mat4.lookAt(eye,focus,{0,1,0}))
-vp=V.Mat4.mul(V.Mat4.scale(1,-1,1),vp)
-local target=g.getCanvas()
-g.push('all');g.setCanvas({canvas,depth=true});g.origin();g.setShader()
-g.clear(0,0,0,0,0,1)
-local ok,err=pcall(function()
-V.PokemonActors.service.withRenderer(vp,function()
-actor:draw(actor:matrix(0,0,0,math.sin(.22),math.cos(.22)))
-return true
-end,{eye=eye,focus=focus,width=cw,height=ch,
-context={services={informationSurface=true}}})
-end)
-g.setCanvas(target);g.pop()
-if not ok then row.error=tostring(err);return false end
-g.setColor(1,1,1,1)
-g.draw(canvas,x,y,0,w/cw,h/ch)
+local canvas,err=V.ModelStage.paint('frlg:starter',row.actor,w,h,{})
+if not canvas then row.error=err;return false end
+V.ModelStage.present(canvas,x,y,w,h)
+G().setColor(1,1,1,1)
 return true
 end
 function S.draw(Pic)
@@ -156,7 +110,7 @@ if S.installed then return end
 local Pic=req('src.ui.game3.mon_pic')
 local nativeDraw=Pic.draw
 Pic.draw=function(...)
-if not (Pic.active and DEX[Pic.species] and lab() and V.Gen3Overlay.available()) then
+if not (Pic.active and DEX[Pic.species] and lab() and V.Gen3Overlay.wanted('revampedStarterUI')) then
 return nativeDraw(...)
 end
 return S.draw(Pic)
@@ -171,5 +125,4 @@ return unpack(result)
 end
 S.installed=true
 end
-S._test={lab=lab,release=release,rowFor=rowFor,starter=DEX}
 return S

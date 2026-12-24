@@ -1,5 +1,6 @@
 local V=...
 local FSYS,GX,HSD=V.FSYS,V.GXTexture,V.HSD
+local PosePack=V.PosePack
 local Waza=V.WazaSequenceExtractor
 local Persist=V.PayloadPreserver
 local SpeciesIndex=V.ColosseumSpeciesIndex
@@ -32,10 +33,6 @@ tackle=33,poisonsting=40,growl=45,ember=52,flamethrower=53,surf=57,blizzard=59,h
 peck=64,stringshot=81,thunderbolt=85,harden=106,flamewheel=172,foresight=193,
 }
 
-
-
-
-
 local DIRECT={}
 for _,name in ipairs({
 "karatechop","cometpunch","sonicboom","counter","megadrain","solarbeam",
@@ -43,12 +40,6 @@ for _,name in ipairs({
 "machpunch","lockon","gigadrain","endure","spark","present","megahorn",
 "encore","irontail","metalclaw","crosschop","mirrorcoat","shadowball",
 }) do DIRECT[name]=name end
-
-
-
-
-
-
 
 local SOURCE_STEM_ALIASES={
 [1]={"hataku"},
@@ -303,15 +294,6 @@ local SOURCE_STEM_ALIASES={
 [250]={"uzushio","uzusio"},
 [251]={"fukurodataki","hukuro"},
 
-
-
-
-
-
-
-
-
-
 [257]={"neppuu"},
 [292]={"tsuppari"},
 [295]={"lusterpurge"},
@@ -326,12 +308,6 @@ local SOURCE_STEM_ALIASES={
 [350]={"rockblast"},
 [352]={"mizunohadou"},
 
-
-
-
-
-
-
 [302]={"needlearm"},
 [310]={"odorokasu"},
 [326]={"jintsuriki"},
@@ -339,9 +315,6 @@ local SOURCE_STEM_ALIASES={
 [329]={"zettaireido"},
 [336]={"tooboe"},
 }
-
-
-
 
 local SOURCE_STEM_ALIASES_COUNT=0
 for _ in pairs(SOURCE_STEM_ALIASES) do SOURCE_STEM_ALIASES_COUNT=SOURCE_STEM_ALIASES_COUNT+1 end
@@ -353,8 +326,6 @@ end
 local function stemVariants(value,out,seen)
 value=tostring(value or ""):lower():gsub("[^%w]","")
 addUnique(out,seen,value)
-
-
 
 local swaps={
 {"sha","sya"},{"shu","syu"},{"sho","syo"},{"shi","si"},
@@ -369,9 +340,6 @@ end
 local function sourceStemCandidates(p,id,move)
 local out,seen={},{}
 
-
-
-
 local sourceRow=M.sourceMoveRows and M.sourceMoveRows[tonumber(id)] or nil
 if sourceRow and sourceRow.primaryStem then stemVariants(sourceRow.primaryStem,out,seen) end
 for _,animationId in ipairs(sourceRow and {sourceRow.primaryAnimationId,sourceRow.secondaryAnimationId} or {}) do
@@ -383,9 +351,6 @@ for _,v in ipairs(SOURCE_STEM_ALIASES[tonumber(id)] or {}) do stemVariants(v,out
 if type(move)=="table" then stemVariants(move.name or move.id or move.move,out,seen) end
 return out
 end
-
-
-
 
 local SOURCE_STYLE_OVERRIDES={
 [17]="contact",
@@ -415,15 +380,12 @@ return tostring(s or ""):lower():gsub("[^%w]","")
 end
 local function profile(moveId,move)
 
-
-
 local id=tonumber(moveId) or (type(move)=="table" and (tonumber(move.index) or tonumber(move.colosseumMoveId)))
 local p=id and MOVE[id] or nil
 local sourceRow=M.sourceMoveRows and M.sourceMoveRows[id]
 if not p and sourceRow and sourceRow.primaryStem then
 p=inferredProfile(sourceRow.primaryStem,move);p.candidate=true
 end
-
 
 if not p and id and id>=252 and id<=354 then
 p=inferredProfile('move'..id,move);p.candidate=true
@@ -439,10 +401,6 @@ if not p and id and SOURCE_STEM_ALIASES[id] then
 p=inferredProfile(SOURCE_STEM_ALIASES[id][1],move);p.stems=SOURCE_STEM_ALIASES[id];p.candidate=true
 end
 if not p and DIRECT[key] then p=inferredProfile(DIRECT[key],move) end
-
-
-
-
 
 if not p and key~="" then
 p=inferredProfile(key,move);p.candidate=true
@@ -474,14 +432,7 @@ local a,b,c,d=s:byte(p+1,p+4); if not d then return nil end
 return ((a*256+b)*256+c)*256+d
 end
 
-
-
 local write,serialize,cacheReadLua,extractSourceMoveRows
-
-
-
-
-
 
 local function dolReadVirtual(disc,address,size)
 if not (disc and type(disc.read)=="function") then return nil,"disc raw reader unavailable" end
@@ -512,13 +463,6 @@ local data,why=seekSections(0x00,0x48,0x90,7);if data then return data end
 data,why=seekSections(0x1C,0x64,0xAC,11);if data then return data end
 return nil,why or ("DOL VA not mapped: 0x%08X"):format(address)
 end
-
-
-
-
-
-
-
 
 local function extractRetailModelOverrides(disc)
 local blob,why=dolReadVirtual(disc,0x80373750,0x16F0)
@@ -559,8 +503,6 @@ if tonumber(bank.resourceGroup) then phasesByResource[tonumber(bank.resourceGrou
 end
 local mapped,blocked,details,forms={}, {}, {}, {}
 for _,row in ipairs((overrides and overrides[animationGroup]) or {}) do
-
-
 
 if tonumber(row.variant)==0 then
 local modelId=tonumber(row.modelId);local phase=phasesByResource[tonumber(row.resourceGroup)]
@@ -612,10 +554,6 @@ saveRetailSelectorCache(true)
 return true
 end
 
-
-
-
-
 local function ensureSpecRetailModelMove(spec,moveId)
 moveId=tonumber(moveId)
 if not (type(spec)=="table" and moveId and M.sourceMoveRows and M.retailModelOverrides) then return false end
@@ -641,7 +579,6 @@ spec.retailModelSelectionDone[moveId]=true
 spec.retailModelIdentityRevisionByMove[moveId]=RETAIL_MODEL_IDENTITY_REVISION
 spec.retailResourceSelectionDone=spec.retailResourceSelectionDone or {}
 spec.retailResourceSelectionDone[moveId]=true
-
 
 if tonumber(spec.moveId)==moveId then
 spec.retailModelPhases=mapped;spec.retailModelOverrideBlockers=blocked;spec.retailModelOverrideSource=source
@@ -684,91 +621,12 @@ if exp==0 then return sign*(mant/8388608)*(2^-126) end
 return sign*(1+mant/8388608)*(2^(exp-127))
 end
 
-
-
-
-
-
-
-
-
-local RUNTIME_MESH_VERSION=2
-local function runtimeRoot(path) return tostring(path or "cache/movefx/model.lua"):gsub("%.lua$","").."_runtime_v2_r"..tostring(M.runtimeRevision or M.revision) end
-local function runtimeBinPath(path,i) return runtimeRoot(path)..("/base_%02d.f32"):format(tonumber(i) or 0) end
-local function runtimeMetaPath(path) return runtimeRoot(path).."/base.lua" end
-local function cacheSize(path)
-local mod=M.mod;if not (mod and mod.cache and type(mod.cache.info)=="function") then return nil end
-local ok,info=pcall(mod.cache.info,mod.cache,path);return ok and type(info)=="table" and tonumber(info.size) or nil
-end
-
-local PACK_SCALAR_LIMIT=192
-local function packPackedRows(group,stride)
-local lovePack=love and love.data and type(love.data.pack)=="function" and love.data.pack or nil
-local luaPack=type(string.pack)=="function" and string.pack or nil
-if not lovePack and not luaPack then return nil,"float32 pack unavailable" end
-local packed=type(group)=="table" and group.verticesPacked or nil
-if type(packed)~="string" then return nil,"packed vertices unavailable" end
-local unpackArgs=table.unpack or unpack
-local batch=math.max(1,math.floor(PACK_SCALAR_LIMIT/stride))
-local rowFmt=string.rep("f",stride);local fullFmt=string.rep(rowFmt,batch)
-local chunks={};local n=0;local values={};local rows=0;local valueCount=0;local totalRows=0
-local function flush()
-if rows==0 then return true end
-local fmt=rows==batch and fullFmt or string.rep(rowFmt,rows)
-local ok,bytes
-if lovePack then ok,bytes=pcall(lovePack,"string",fmt,unpackArgs(values,1,valueCount)) end
-if (not ok or type(bytes)~="string") and luaPack then
-
-
-ok,bytes=pcall(luaPack,"<"..fmt,unpackArgs(values,1,valueCount))
-end
-if not ok or type(bytes)~="string" then return false,tostring(bytes or "float32 pack failed") end
-n=n+1;chunks[n]=bytes;rows=0;valueCount=0
-return true
-end
-for line in packed:gmatch("[^\r\n]+") do
-local count=0
-for token in line:gmatch("[^,]+") do count=count+1;valueCount=valueCount+1;values[valueCount]=tonumber(token) or 0 end
-if count~=stride then return nil,("packed stride mismatch %d/%d"):format(count,stride) end
-rows=rows+1;totalRows=totalRows+1
-if rows==batch then local ok,why=flush();if not ok then return nil,why end end
-end
-local ok,why=flush();if not ok then return nil,why end
-if n==0 then return nil,"no packed vertex rows" end
-return table.concat(chunks),totalRows
-end
-local function prebuildRuntimeMesh(path,cache,stride,knownSourceSize,prepared)
-local size=tonumber(knownSourceSize) or cacheSize(path)
-if not ((love and love.data and type(love.data.pack)=="function") or type(string.pack)=="function") then return false end
-
-
-
-local compact={runtimeMeshVersion=RUNTIME_MESH_VERSION,sourcePath=path,extractorRevision=M.runtimeRevision or M.revision}
-if size and size>0 then compact.sourceSize=size end
-for k,v in pairs(cache or {}) do if k~="groups" then compact[k]=v end end
-compact.groups={}
-local chunks={};local offset=0
-for i,g in ipairs(cache.groups or {}) do
-local bytes,count
-if prepared and prepared[i]then bytes,count=prepared[i].bytes,prepared[i].count
-else bytes,count=packPackedRows(g,stride)end
-if type(bytes)~="string" or not count then return false end
-chunks[#chunks+1]=bytes
-local bin=runtimeBinPath(path,i)
-local row={};for k,v in pairs(g) do if k~="vertices" and k~="verticesPacked" then row[k]=v end end
-row.runtimeBin=bin;row.vertexCount=count;row.runtimeOffset=offset;row.runtimeBytes=#bytes
-compact.groups[i]=row;offset=offset+#bytes
-end
-if offset<=0 or offset>64*1024*1024 then return false end
-compact.runtimeStorage="bundle-f32-v1"
-compact.runtimeBundle=runtimeRoot(path).."/vertices.cbb";compact.runtimeBundleBytes=offset
-local ok=write(compact.runtimeBundle,table.concat(chunks));if not ok then return false end
-return write(runtimeMetaPath(path),"return "..serialize(compact).."\n")
-end
-
+local RESERVED={}
+for word in ("and break do else elseif end false for function goto if in local nil not or repeat return then true until while"):gmatch("%a+") do RESERVED[word]=true end
+local HEX={} for i=0,255 do HEX[i]=("%02X"):format(i) end
 local function hex(bytes)
 local out={}
-for i=1,#bytes do out[#out+1]=string.format("%02X",bytes:byte(i)) end
+for i=1,#bytes do out[i]=HEX[bytes:byte(i)] end
 return table.concat(out)
 end
 local function saneRange(off,size,n)
@@ -819,26 +677,31 @@ if not seen[path] then seen[path]=true;M.buildGenerated[#M.buildGenerated+1]=pat
 end
 return true
 end
-serialize=function(v)
+local function serializeInto(out,n,v)
 local t=type(v)
-if t=="nil" then return "nil" elseif t=="number" then return ("%.9g"):format(v)
-elseif t=="boolean" then return v and "true" or "false" elseif t=="string" then return string.format("%q",v)
-elseif t=="table" then
-local out={"{"};local n=#v
-for i=1,n do out[#out+1]=serialize(v[i]);out[#out+1]="," end
+if t=="number" then
+if v%1==0 and v<1e9 and v>-1e9 then out[n+1]=("%d"):format(v) else out[n+1]=("%.9g"):format(v) end
+return n+1
+elseif t=="string" then out[n+1]=("%q"):format(v);return n+1
+elseif t=="boolean" then out[n+1]=v and "true" or "false";return n+1
+elseif t~="table" then out[n+1]="nil";return n+1 end
+n=n+1;out[n]="{"
+local size=#v
+for i=1,size do n=serializeInto(out,n,v[i])+1;out[n]="," end
 for k,x in pairs(v) do
-if not (type(k)=="number" and k>=1 and k<=n and k%1==0) then
-out[#out+1]="["..serialize(k).."]="..serialize(x).."," end
+if not (type(k)=="number" and k>=1 and k<=size and k%1==0) then
+if type(k)=="string" and k:find("^[%a_][%w_]*$") and not RESERVED[k] then n=n+1;out[n]=k.."="
+else n=n+1;out[n]="[";n=serializeInto(out,n,k)+1;out[n]="]=" end
+n=serializeInto(out,n,x)+1;out[n]=","
 end
-out[#out+1]="}";return table.concat(out)
 end
-return "nil"
+n=n+1;out[n]="}"
+return n
 end
-
-
-
-
-
+serialize=function(v)
+local out={}
+return table.concat(out,"",1,serializeInto(out,0,v))
+end
 
 local function refreshEmbeddedCameraCache(meta,stem)
 local target=tonumber(HSD and HSD.cameraRevision) or 0
@@ -855,6 +718,7 @@ local raw=nil
 if type(rawPath)=="string" and cache and type(cache.read)=="function" then
 local ok,v=pcall(cache.read,cache,rawPath);if ok and type(v)=="string" then raw=v end
 end
+if not raw and stem and M.openDisc then raw=M.sourceBlob(stem,phase.name) end
 if type(raw)=="string" and 0xA0+size<=#raw then
 local ok,newCamera,why=pcall(HSD.extractCameraAnimation,raw:sub(0xA0+1,0xA0+size),
 {phase=phase.name,wazaOffsetWorldUp=true})
@@ -865,8 +729,6 @@ phase.sourceCamera=nil
 phase.sourceCameraError="embedded camera cache refresh failed: "..tostring(ok and why or newCamera)
 end
 else
-
-
 
 if type(camera)=="table" then
 camera.complete=false;camera.cacheStale=true
@@ -880,12 +742,6 @@ end
 if changed and stem then write(M.cachePath(stem),"return "..serialize(meta).."\n",true) end
 return meta,changed
 end
-
-
-
-
-
-
 
 local GS_TO_GX={
 [0x00]=8,[0x01]=9,[0x30]=10,[0x40]=0,[0x41]=2,[0x42]=1,
@@ -937,15 +793,19 @@ end
 local function textureTraits(rgba,w,h)
 local minx,miny,maxx,maxy=w,h,-1,-1
 local live=0;local alphaSum=0
-for i=0,w*h-1 do
-local a=rgba:byte(i*4+4) or 0
+local byte=string.byte
+for y=0,h-1 do
+local at=y*w*4+4;local seen=false
+for x=0,w-1 do
+local a=byte(rgba,at+x*4) or 0
 alphaSum=alphaSum+a
 if a>10 then
-live=live+1
-local x=i%w;local y=math.floor(i/w)
-if x<minx then minx=x end;if x>maxx then maxx=x end
-if y<miny then miny=y end;if y>maxy then maxy=y end
+live=live+1;seen=true
+if x<minx then minx=x end
+if x>maxx then maxx=x end
 end
+end
+if seen then if y<miny then miny=y end;maxy=y end
 end
 local cw,ch=w,h
 if live>0 then cw=maxx-minx+1;ch=maxy-miny+1 end
@@ -954,22 +814,17 @@ local contentScale=math.max(w,h)/math.max(1,math.max(cw,ch))
 return {coverage=coverage,meanAlpha=alphaSum/math.max(1,w*h*255),
 contentW=cw,contentH=ch,contentScale=math.max(1,math.min(4,contentScale))}
 end
+local INTENSITY={} for i=0,255 do INTENSITY[i]=string.char(i,i,i,i) end
 local function intensityAlpha(rgba)
-local out={};local n=#rgba
-for p=1,n,4 do
-local r=rgba:byte(p) or 0
-local g=rgba:byte(p+1) or r
-local b=rgba:byte(p+2) or r
-local i=math.max(r,g,b)
-out[#out+1]=string.char(r,g,b,i)
+local out,k={},0
+local byte,char=string.byte,string.char
+for p=1,#rgba,4 do
+local r,g,b=byte(rgba,p,p+2)
+k=k+1
+if r==g and g==b then out[k]=INTENSITY[r] else out[k]=char(r,g,b,math.max(r,g,b)) end
 end
 return table.concat(out)
 end
-
-
-
-
-
 
 local function scanSequenceGPT1(blob)
 local map={}
@@ -981,9 +836,6 @@ if type(entry)=="table" and entry.kind=="particle" then
 if entry.gptOffset~=nil then
 map[tonumber(entry.gptOffset) or entry.gptOffset]=entry
 end
-
-
-
 
 local first=tonumber(entry.dataOffset);local size=tonumber(entry.dataSize) or 0
 if first and size>0 and first>=0 and first+size<=#blob then
@@ -1002,11 +854,6 @@ end
 
 local function parseGPT1(blob,gptOff,bank,out,sequence)
 local n=#blob
-
-
-
-
-
 
 local rootSelector=type(sequence)=="table" and tonumber(sequence.selector) or nil
 local descRel,objRel,bankRel=be32(blob,gptOff+4),be32(blob,gptOff+8),be32(blob,gptOff+0x10)
@@ -1049,8 +896,6 @@ end
 out.lookupTables=out.lookupTables or {}
 out.lookupTables[bank]=out.lookupTables[bank] or {}
 
-
-
 local resourceEnd=n
 if type(sequence)=="table" then
 local ro,rs=tonumber(sequence.dataOffset),tonumber(sequence.dataSize)
@@ -1078,15 +923,11 @@ out.programs[#out.programs+1]={
 bank=bank,bankIndex=scriptId,scriptId=scriptId,ordinal=ordinal-1,
 angleFlags=be16(blob,ga) or 0,
 
-
 animIndex=be16(blob,ga+2) or 0,texGroup=be16(blob,ga+2) or 0,
 maxLife=maxLife,repeatCount=repeatCount,particleLife=repeatCount,
 flags=be32(blob,ga+8) or 0,
 gravity=params[1],friction=params[2],velocityX=params[3],velocityY=params[4],velocityZ=params[5],
 radius=params[6],angle=params[7],
-
-
-
 
 random=params[8],emissionRate=params[8],particleSize=params[9],
 shapeX=params[10],shapeY=params[11],shapeZ=params[12],
@@ -1097,9 +938,6 @@ sourceContract="GC6E01 FieldParticleFile/PSGeneratorState",
 }
 end
 out.generators=out.generators+#scripts
-
-
-
 
 local txg=objects
 local groupCount=be32(blob,txg) or 0
@@ -1144,135 +982,91 @@ bank=bank+1
 local gptOff=s-1
 out.gptBanks[gptOff]=bank
 
-
-
 parseGPT1(blob,gptOff,bank,out,sequenceMap[gptOff])
 pos=s+4
 end
 end
 
-
-
-
-
 local function scanSoundEntries(blob,out)
-
-
-
 
 return
 end
 
-
-
-
 local WAZA_MODEL_PAGE_SLOTS=12
-
-local function wazaModelTopologyMatches(a,b)
-if not (a and b and #(a.groups or {})==#(b.groups or {})) then return false end
-for gi,g in ipairs(a.groups or {}) do
-local h=b.groups[gi]
-if not h or #(g.vertices or {})~=#(h.vertices or {}) then return false end
+-- How the GameCube mixes one surface: gradient ends, texture blending, what the vertices colour and how it lands on the picture.
+local function surfaceOf(g)
+local t,pe=g.texture,g.pe
+if t and not t.colorMap then return nil end
+local flags=tonumber(g.renderFlags) or 0
+local out={rgb=flags%4,a=math.floor(flags/8192)%4,blend=g.xlu==true and "alpha" or "solid",write=g.noz~=true}
+if out.a==0 then out.a=out.rgb end
+if pe then
+if pe.type==1 then out.blend=pe.dstFactor==1 and "add" or (pe.dstFactor==0 and "solid" or "alpha")
+elseif pe.type==3 then out.blend="subtract"
+elseif pe.type==0 then out.blend="solid" end
+out.write=math.floor(pe.flags/32)%2==1
+if pe.alphaComp0==4 or pe.alphaComp0==6 then out.cut=(pe.ref0+(pe.alphaComp0==4 and 1 or 0))/255 end
 end
-return true
+if t then
+out.color,out.alpha,out.mix=t.colorMap,t.alphaMap,t.blending
+out.intensity=(t.format==0 or t.format==1) or nil
+local tev=t.tev
+if tev and tev.active>=0x40000000 and tev.active%0x80000000>=0x40000000 then
+local b=tev.bytes
+out.high={b[17]/255,b[18]/255,b[19]/255};out.low={b[21]/255,b[22]/255,b[23]/255}
 end
-
-local function wazaModelMotion(a,b)
-if not wazaModelTopologyMatches(a,b) then return math.huge end
-local maxd=0
-for gi,g in ipairs(a.groups or {}) do
-local h=b.groups[gi]
-for vi,v in ipairs(g.vertices or {}) do
-local q=h.vertices[vi]
-local dx=(tonumber(v[1]) or 0)-(tonumber(q[1]) or 0)
-local dy=(tonumber(v[2]) or 0)-(tonumber(q[2]) or 0)
-local dz=(tonumber(v[3]) or 0)-(tonumber(q[3]) or 0)
-local d=math.sqrt(dx*dx+dy*dy+dz*dz)
-if d>maxd then maxd=d end
+local uv=HSD.textureRest and HSD.textureRest(t)
+if uv and (math.abs(uv[1]-1)+math.abs(uv[2])+math.abs(uv[3])+math.abs(uv[4])+math.abs(uv[5]-1)+math.abs(uv[6]))>1e-5 then out.uv=uv end
 end
+return out
 end
-return maxd
-end
-
 local function wazaModelGroupShell(g,texSpec)
-return {vertices={},texture=texSpec,diffuse=g.diffuse,ambient=g.ambient,specular=g.specular,
+return {texture=texSpec,diffuse=g.diffuse,ambient=g.ambient,specular=g.specular,
 alpha=g.alpha,shininess=g.shininess,xlu=g.xlu==true,noz=g.noz==true,renderFlags=g.renderFlags,
 textureSlot=g.textureSlot,textureTexgen=texSpec and texSpec.texgen or nil,shadow=g.shadow==true,effect=g.effect==true,
 useConstant=g.useConstant==true,useVertexColor=g.useVertexColor==true,
-useDiffuseLighting=g.useDiffuseLighting~=false}
+useDiffuseLighting=g.useDiffuseLighting~=false,surface=surfaceOf(g)}
 end
-
-
-
-
-
-
-local function packedWazaVertices(vertices,stride)
-local rows={}
-stride=tonumber(stride) or 8
-local pack=love and love.data and type(love.data.pack)=="function"and love.data.pack
-local batch=math.max(1,math.floor(PACK_SCALAR_LIMIT/stride));local format=string.rep("f",stride*batch)
-local chunks,values={},{};local buffered=0
-local function flush()
-if buffered==0 or not pack then return end
-local n=buffered*stride;local fmt=buffered==batch and format or string.rep("f",n)
-local ok,bytes=pcall(pack,"string",fmt,(table.unpack or unpack)(values,1,n))
-if ok and type(bytes)=="string"then chunks[#chunks+1]=bytes else pack=nil;chunks={}end
-buffered=0
+local function sameValue(a,b)
+if type(a)~="table" or type(b)~="table" then return a==b end
+for k,v in pairs(a) do if not sameValue(v,b[k]) then return false end end
+for k in pairs(b) do if a[k]==nil then return false end end
+return true
 end
-for _,v in ipairs(vertices or {}) do
-local parts={}
-for i=1,stride do
-parts[i]=("%.9g"):format(tonumber(v[i]) or 0)
-
-
-if pack then values[buffered*stride+i]=tonumber(parts[i])or 0 end
+local function settledFrames(frames)
+for i=2,#frames do if not sameValue(frames[1],frames[i]) then return frames end end
+return {frames[1]}
 end
-rows[#rows+1]=table.concat(parts,",")
-if pack then buffered=buffered+1;if buffered==batch then flush()end end
+local function wazaPoseSource(model,decodeOpts)
+local options={jointMatrices=decodeOpts.preserveJointMatrices==true}
+local sampler=type(HSD.poseSampler)=="function" and HSD.poseSampler(model) or nil
+return function(clip,frame)
+checkpoint("Decoding move model pose")
+if sampler then return sampler.sample(clip,frame,nil,options) end
+if clip==nil then return HSD.flatPose(model) end
+local pose,why=HSD.extractNativePose(model,clip,frame,decodeOpts)
+if not pose then return nil,why end
+return HSD.flatPose(pose)
 end
-flush()
-return table.concat(rows,"\n"),pack and {bytes=table.concat(chunks),count=#(vertices or {})}or nil
 end
-local function packWazaGroups(groups,stride)
-local out,prepared={},{}
-for gi,g in ipairs(groups or {}) do
-local copy={}
-for k,v in pairs(g) do if k~="vertices" then copy[k]=v end end
-copy.vertexStride=stride
-local packed,binary=packedWazaVertices(g.vertices,stride)
-copy.verticesPacked=packed;prepared[gi]=binary
-out[gi]=copy
-end
-return out,prepared
-end
-
-local function wazaModelPage(base,poses,startFrame,endFrame,textureSpecs)
-local slotCount=math.max(0,math.min(WAZA_MODEL_PAGE_SLOTS,endFrame-startFrame))
+local function writeWazaModel(path,cache,shells,sources,poses,slots)
+local pack=PosePack.new()
 local groups={}
-for gi,g in ipairs(base.groups or {}) do
-local out=wazaModelGroupShell(g,textureSpecs[gi])
-for vi,v in ipairs(g.vertices or {}) do
-local row={v[1] or 0,v[2] or 0,v[3] or 0,v[4] or 0,v[5] or 0,v[6] or 0,v[7] or 1,v[8] or 0}
-for slot=1,WAZA_MODEL_PAGE_SLOTS do
-local frame=startFrame+math.min(slot,slotCount)
-local pose=poses[frame]
-local q=pose and pose.groups and pose.groups[gi] and pose.groups[gi].vertices and pose.groups[gi].vertices[vi] or v
-row[#row+1]=q[1] or v[1] or 0;row[#row+1]=q[2] or v[2] or 0;row[#row+1]=q[3] or v[3] or 0
+for gi,shell in ipairs(shells) do
+sources[gi].set=sources[gi].set or {sources[gi]}
+local bytes,count,indices=PosePack.group(sources[gi].set,poses,slots,HSD,checkpoint)
+shell.runtimeOffset=PosePack.append(pack,bytes);shell.runtimeBytes=#bytes
+shell.vertexCount=count;shell.indexCount=indices;shell.vertexStride=(cache.vertexColors and 12 or 8)+slots*3
+groups[gi]=shell
 end
-out.vertices[vi]=row
+cache.groups=groups
+if pack.size>0 then
+cache.runtimeStorage="bundle-f32-v1";cache.runtimeBundleBytes=pack.size
+cache.runtimeBundle=path:gsub("%.lua$",".cbb")
+local ok,why=write(cache.runtimeBundle,PosePack.bytes(pack));if not ok then return nil,why end
 end
-groups[gi]=out
+return write(path,"return "..serialize(cache).."\n")
 end
-local packed,prepared=packWazaGroups(groups,44)
-return {revision=3,source="GC6E01 WazaSequence type-2 HSD animated page",startFrame=startFrame,endFrame=endFrame,
-morphFrames=slotCount,groups=packed,bounds=base.bounds,vertexCount=base.vertexCount},prepared
-end
-
-
-
-
-
 
 local function compileWazaModelBody(blob,entry,stem,phase,opts)
 if not (HSD and type(HSD.extractModel)=="function" and type(blob)=="string"
@@ -1283,33 +1077,27 @@ local off,size=tonumber(entry.dataOffset),tonumber(entry.dataSize)
 if off<0 or size<=0 or off+size>#blob then return nil,"Waza model source range invalid" end
 local source=blob:sub(off+1,off+size)
 
-
-
 local keepParts=opts and opts.partIndices and #opts.partIndices>0
 
-
-
-
-
-
-
-
-
-local decodeOpts={decodeSession={},checkpoint=checkpoint,textures=true,sourceTextureAnimation=true,allowTransformOnly=true,preserveJointMatrices=keepParts,semanticRootsOnly=true,minVertices=3,maxRoots=48,maxVertices=90000,maxDisplayOps=300000,maxJobjs=4096,maxDobjs=12000,maxPobjs=20000}
+local decodeOpts={decodeSession={},checkpoint=checkpoint,textures=true,sourceTextureAnimation=true,preserveVertexColors=true,allowTransformOnly=true,preserveJointMatrices=keepParts,semanticRootsOnly=true,minVertices=3,maxRoots=48,maxVertices=90000,maxDisplayOps=300000,maxJobjs=4096,maxDobjs=12000,maxPobjs=20000}
 local model,err=HSD.extractModel(source,decodeOpts)
 if not model then return nil,err or "Waza HSD model decode failed" end
 local bindModel=model
 local animInfo=type(HSD.nativeAnimationInfo)=="function" and select(1,HSD.nativeAnimationInfo(bindModel,0)) or nil
 local materialInfo=type(HSD.nativeMaterialAnimationInfo)=="function" and select(1,HSD.nativeMaterialAnimationInfo(bindModel,0)) or nil
 local frameZeroApplied=false
+local pose=wazaPoseSource(bindModel,decodeOpts)
+local rest,restWhy=pose()
+if not rest then return nil,restWhy or "Waza bind pose unavailable" end
+local zero
 if animInfo and (tonumber(animInfo.endFrame) or 0)>0 and not (opts and opts.staticOnly) then
 
-
-local zero,why=HSD.extractNativePose(bindModel,0,0,decodeOpts)
-if not zero or not wazaModelTopologyMatches(bindModel,zero) then
+local why
+zero,why=pose(0,0)
+if not zero or not PosePack.sameTopology(rest,zero) then
 return nil,"Waza authored frame zero unavailable: "..tostring(why or "topology mismatch")
 end
-model=zero;frameZeroApplied=true
+frameZeroApplied=true
 end
 
 local ident=tonumber(entry.identifier) or tonumber(entry.index) or 0
@@ -1335,7 +1123,7 @@ local textureAnimation,textureAnimationBlocker=nil,nil
 if endFrame>0 and type(HSD.nativeTexturePose)=="function" then
 local probe,why=HSD.nativeTexturePose(bindModel,0,0)
 if probe and probe.animated==true then
-local groups={};local complete=true
+local groups={};local ends={};local complete=true
 for fr=0,endFrame do
 local pose,pwhy=HSD.nativeTexturePose(bindModel,0,fr)
 if not pose then complete=false;textureAnimationBlocker=("frame %d: %s"):format(fr,tostring(pwhy));break end
@@ -1343,21 +1131,24 @@ for gi,state in ipairs(pose.groups or {}) do
 if state and type(state.affine)=="table" then
 groups[gi]=groups[gi] or {}
 groups[gi][fr+1]=state.affine
+if state.ends then
+local base=(model.groups[gi].texture or {}).tev;local b=base and base.bytes or {}
+local row={};for k=1,8 do row[k]=state.ends[k] or (b[16+k] or 255)/255 end
+ends[gi]=ends[gi] or {};ends[gi][fr+1]=row
+end
 end
 end
 end
 if complete then
-textureAnimation={revision=1,source="GC6E01 HSD_TexAnim + MakeTextureMtx",clip=0,endFrame=endFrame,frameCount=endFrame+1,groups=groups}
+for gi,frames in pairs(groups) do groups[gi]=settledFrames(frames) end
+for gi,frames in pairs(ends) do ends[gi]=settledFrames(frames) end
+textureAnimation={revision=1,ends=next(ends) and ends or nil,source="GC6E01 HSD_TexAnim + MakeTextureMtx",clip=0,endFrame=endFrame,frameCount=endFrame+1,groups=groups}
 end
 elseif not probe and why then
-
 
 textureAnimationBlocker=tostring(why)
 end
 end
-
-
-
 
 local materialAnimation,materialAnimationBlocker=nil,nil
 if type(HSD.nativeMaterialPose)=="function" then
@@ -1372,10 +1163,14 @@ groups[gi]=groups[gi] or {}
 groups[gi][fr+1]={diffuse=state.diffuse,ambient=state.ambient,specular=state.specular,alpha=state.alpha}
 end
 end
-if complete then materialAnimation={revision=1,source="GC6E01 HSD_MatAnimJoint",clip=0,endFrame=endFrame,groups=groups} end
+if complete then
+for gi,frames in pairs(groups) do groups[gi]=settledFrames(frames) end
+materialAnimation={revision=1,source="GC6E01 HSD_MatAnimJoint",clip=0,endFrame=endFrame,groups=groups}
+end
 elseif why then materialAnimationBlocker=tostring(why) end
 end
-local animated=false;local poses={[0]=model};local maxMotion=0;local partsMotion=0
+local first=zero or rest
+local animated=false;local poses={[0]=first};local maxMotion=0;local partsMotion=0
 local normalizationBounds={min={math.huge,math.huge,math.huge},max={-math.huge,-math.huge,-math.huge}}
 local partTracks={}
 local function observe(fr,pose)
@@ -1389,52 +1184,53 @@ partTracks[index]=partTracks[index]or{}
 partTracks[index][fr+1]=pose.jointMatrices and pose.jointMatrices[index+1]
 end end
 end
-observe(0,model)
-if endFrame>0 and type(HSD.extractNativePose)=="function" then
-
+observe(0,first)
+if endFrame>0 then
 
 local probeFrames={math.max(1,math.floor(endFrame*.25)),math.max(1,math.floor(endFrame*.5)),
 math.max(1,math.floor(endFrame*.75)),endFrame}
 for _,fr in ipairs(probeFrames) do
 if not poses[fr] then
-local pose=select(1,HSD.extractNativePose(bindModel,0,fr,decodeOpts))
-if pose and wazaModelTopologyMatches(model,pose) then
-poses[fr]=pose;observe(fr,pose);maxMotion=math.max(maxMotion,wazaModelMotion(model,pose))
+local sample=pose(0,fr)
+if sample and PosePack.sameTopology(first,sample) then
+poses[fr]=sample;observe(fr,sample);maxMotion=math.max(maxMotion,PosePack.motion(first,sample))
 for _,part in ipairs((opts and opts.partIndices) or {}) do
-local a=model.jointMatrices and model.jointMatrices[part+1]
-local b=pose.jointMatrices and pose.jointMatrices[part+1]
+local a=first.jointMatrices and first.jointMatrices[part+1]
+local b=sample.jointMatrices and sample.jointMatrices[part+1]
 if a and b then for k=1,12 do partsMotion=math.max(partsMotion,math.abs(a[k]-b[k])) end end
 end
 end
 end
 end
+if opts and opts.carries then partsMotion=math.max(partsMotion,1) end
 animated=maxMotion>1e-5
 end
-
 local pages={}
+local sources={}
+for gi,g in ipairs(model.groups or {}) do sources[gi]=PosePack.source(gi,g.vertices,true) end
+local function shells()
+local out={};for gi,g in ipairs(model.groups or {}) do out[gi]=wazaModelGroupShell(g,textureSpecs[gi]) end
+return out
+end
 local function framePose(fr)
 if poses[fr]then return poses[fr]end
-local pose,why=HSD.extractNativePose(bindModel,0,fr,decodeOpts)
-if not pose then return nil,("Waza model animation frame %d decode failed: %s"):format(fr,tostring(why))end
-if not wazaModelTopologyMatches(model,pose)then return nil,("Waza model animation topology changed at frame %d"):format(fr)end
-poses[fr]=pose;observe(fr,pose);return pose
+local sample,why=pose(0,fr)
+if not sample then return nil,("Waza model animation frame %d decode failed: %s"):format(fr,tostring(why))end
+if not PosePack.sameTopology(first,sample)then return nil,("Waza model animation topology changed at frame %d"):format(fr)end
+poses[fr]=sample;observe(fr,sample);return sample
 end
 if animated then
 local start=0
 while start<endFrame do
 local stop=math.min(endFrame,start+WAZA_MODEL_PAGE_SLOTS)
 
-
-
 for fr=start+1,stop do local pose,why=framePose(fr);if not pose then return nil,why end end
-local page,prepared=wazaModelPage(poses[start] or model,poses,start,stop,textureSpecs)
 local path=("cache/movefx/%s/models/%s_%03d_anim_%03d.lua"):format(stem,phase,ident,#pages+1)
-local body="return "..serialize(page).."\n"
-local okWrite,why=write(path,body)
+local slots={[0]=poses[start]}
+for slot=1,WAZA_MODEL_PAGE_SLOTS do slots[slot]=poses[math.min(stop,start+slot)] end
+local okWrite,why=writeWazaModel(path,{revision=4,vertexColors=true,source="GC6E01 WazaSequence type-2 HSD animated page",startFrame=start,endFrame=stop,
+morphFrames=stop-start,bounds=slots[0].bounds,vertexCount=model.vertexCount},shells(),sources,slots,WAZA_MODEL_PAGE_SLOTS)
 if not okWrite then return nil,why end
-
-
-pcall(prebuildRuntimeMesh,path,page,44,#body,prepared)
 pages[#pages+1]={cache=path,startFrame=start,endFrame=stop,morphFrames=stop-start}
 for fr=start,stop-1 do poses[fr]=nil end
 start=stop
@@ -1446,13 +1242,7 @@ poses[fr]=nil
 end
 end
 
-
-
-
-if normalizationBounds.min[1]==math.huge then normalizationBounds=model.bounds end
-
-
-
+if normalizationBounds.min[1]==math.huge then normalizationBounds=first.bounds end
 
 local parts=nil
 if decodeOpts.preserveJointMatrices then
@@ -1472,26 +1262,18 @@ if not okParts then return nil,why end
 parts={path=path,endFrame=frames,count=#opts.partIndices}
 end
 
-
-
-local groups={}
-for gi,g in ipairs(model.groups or {}) do
-groups[#groups+1]=wazaModelGroupShell(g,textureSpecs[gi]);groups[#groups].vertices=g.vertices
-end
+local groups=shells()
 if #groups==0 and not model.transformOnly then return nil,"Waza effect model has no drawable groups" end
 local cachePath=("cache/movefx/%s/models/%s_%03d.lua"):format(stem,phase,ident)
-local packedGroups,prepared=packWazaGroups(groups,8)
-local cache={revision=4,source="GC6E01 WazaSequence type-2 HSD",phase=phase,identifier=entry.identifier,
-transformOnly=model.transformOnly==true,parts=parts,frameZeroApplied=frameZeroApplied,normalizationBounds=normalizationBounds,bounds=model.bounds,vertexCount=model.vertexCount,groups=packedGroups,
+local cache={revision=5,vertexColors=true,source="GC6E01 WazaSequence type-2 HSD",phase=phase,identifier=entry.identifier,
+transformOnly=model.transformOnly==true,parts=parts,frameZeroApplied=frameZeroApplied,normalizationBounds=normalizationBounds,bounds=first.bounds,vertexCount=model.vertexCount,
 textureAnimation=textureAnimation,textureAnimationBlocker=textureAnimationBlocker,
 materialAnimation=materialAnimation,materialAnimationBlocker=materialAnimationBlocker,
 animation={clip=0,endFrame=endFrame,frameCount=endFrame+1,animated=animated,textureAnimated=textureAnimation~=nil,
 materialAnimated=materialAnimation~=nil,partsAnimated=partsMotion>1e-5,maxMotion=maxMotion,pages=pages}}
-local cacheBody="return "..serialize(cache).."\n"
-local okWrite,why=write(cachePath,cacheBody)
+local okWrite,why=writeWazaModel(cachePath,cache,groups,sources,{[0]=first},0)
 if not okWrite then return nil,why end
-if not model.transformOnly then pcall(prebuildRuntimeMesh,cachePath,cache,8,#cacheBody,prepared) end
-return {cache=cachePath,groups=#groups,vertices=tonumber(model.vertexCount) or 0,textures=textureCount,bounds=model.bounds,
+return {cache=cachePath,groups=#groups,vertices=tonumber(model.vertexCount) or 0,textures=textureCount,bounds=first.bounds,
 transformOnly=model.transformOnly==true,parts=parts,frameZeroApplied=frameZeroApplied,normalizationBounds=normalizationBounds,
 textureAnimation=textureAnimation,textureAnimationBlocker=textureAnimationBlocker,
 materialAnimation=materialAnimation,materialAnimationBlocker=materialAnimationBlocker,
@@ -1504,13 +1286,10 @@ local cache=M.mod and M.mod.cache
 if cache and type(cache.bundleModel)=="function"then
 local ident=tonumber(entry and entry.identifier)or tonumber(entry and entry.index)or 0
 local path=("cache/movefx/%s/models/%s_%03d.lua"):format(stem,phase,ident)
-return cache:bundleModel(path,function()return compileWazaModelBody(blob,entry,stem,phase,opts)end,M.buildGenerated)
+return cache:bundleModel(path,function()return compileWazaModelBody(blob,entry,stem,phase,opts)end,M.buildGenerated,M.building)
 end
 return compileWazaModelBody(blob,entry,stem,phase,opts)
 end
-
-
-
 
 local function compileDecodedCaptureModel(model,stem,phase,tag)
 if type(model)~="table" then return nil,"decoded capture model unavailable" end
@@ -1526,32 +1305,33 @@ textureCount=textureCount+1
 end
 textureSpecs[gi]=texSpec
 end
-local groups={}
+local groups,sources={},{}
 for gi,g in ipairs(model.groups or {}) do
-groups[#groups+1]=wazaModelGroupShell(g,textureSpecs[gi]);groups[#groups].vertices=g.vertices
+groups[gi]=wazaModelGroupShell(g,textureSpecs[gi]);sources[gi]=PosePack.source(gi,g.vertices)
 end
 if #groups==0 then return nil,"capture member HSD root has no drawable groups" end
 local cachePath=("cache/movefx/%s/models/%s_member_%s.lua"):format(stem,phase,safe)
-local packedGroups,prepared=packWazaGroups(groups,8)
-local cache={revision=4,source="GC6E01 snatch member HSD static root",phase=phase,identifier=safe,
-bounds=model.bounds,vertexCount=model.vertexCount,groups=packedGroups,
+local cache={revision=5,source="GC6E01 snatch member HSD static root",phase=phase,identifier=safe,
+bounds=model.bounds,vertexCount=model.vertexCount,
 animation={clip=0,endFrame=0,frameCount=1,animated=false,maxMotion=0,pages={}}}
-local cacheBody="return "..serialize(cache).."\n"
-local okWrite,why=write(cachePath,cacheBody);if not okWrite then return nil,why end
-pcall(prebuildRuntimeMesh,cachePath,cache,8,#cacheBody,prepared)
+local okWrite,why=writeWazaModel(cachePath,cache,groups,sources,{[0]=HSD.flatPose(model)},0);if not okWrite then return nil,why end
 return {cache=cachePath,groups=#groups,vertices=tonumber(model.vertexCount) or 0,textures=textureCount,bounds=model.bounds,
 animation={clip=0,endFrame=0,frameCount=1,animated=false,maxMotion=0,pages={}},staticSource=true,memberRoot=true}
 end
 
+-- The disc spells the going-under half of Dig differently from the coming-up half.
+local MISSPELT={["anawohoru/special"]="wzx_anowohoru_special.fsys"}
 local function sourcePhaseArchivePath(stem,phase,disc)
+local other=MISSPELT[tostring(stem).."/"..tostring(phase)]
+if other then return other end
 local ordinary="wzx_"..stem.."_"..phase..".fsys"
 local number,suffix=tostring(phase or ""):match("^(%d+)_(.+)$")
 if number and not (disc and disc:file(ordinary)) then return "wzx_"..stem..number.."_"..suffix..".fsys" end
 return ordinary
 end
 
-local function extractWZX(disc,stem,phase)
-local file=disc and disc:file(sourcePhaseArchivePath(stem,phase,disc))
+local function extractWZX(disc,stem,phase,archive)
+local file=disc and disc:file(archive or sourcePhaseArchivePath(stem,phase,disc))
 if not file then return nil,"source FSYS missing" end
 local resourceGroup=fsysResourceGroup(disc,file)
 local okArc,arc=pcall(FSYS.open,disc,file); if not okArc or not arc then return nil,tostring(arc) end
@@ -1571,10 +1351,11 @@ scanGPT1(blob,out)
 scanSoundEntries(blob,out)
 return out
 end
-
-
-
-
+function M.sourceBlob(stem,phase)
+local ok,disc=pcall(M.openDisc);if not ok or not disc then return nil end
+local found,fx=pcall(extractWZX,disc,stem,phase)
+return found and fx and fx.blob or nil
+end
 
 extractSourceMoveRows=function(disc)
 local commonFile=disc and disc:file("common.fsys");if not commonFile then return nil,"common.fsys unavailable" end
@@ -1592,9 +1373,6 @@ local okBlob,blob=pcall(arc.extract,arc,member,{maxOutput=64*1024*1024})
 if not okBlob or type(blob)~="string" then return nil,tostring(blob) end
 local base,stride=0x11E010,0x38
 if #blob<base+(354+1)*stride then return nil,"common_rel move table truncated" end
-
-
-
 
 local tableBytes,tableWhy=dolReadVirtual(disc,0x8036E150,355*28)
 if not tableBytes then return nil,tableWhy end
@@ -1629,11 +1407,6 @@ end
 return rows,{archive="common.fsys",member=member.name,base=base,stride=stride,count=354}
 end
 
-
-
-
-
-
 local function migrateCachedSpec34(spec,stem,disc)
 if type(spec)~="table" or tonumber(spec.revision)~=34 then return nil,"not a revision-34 effect cache" end
 if tonumber(spec.wazaRevision)~=(Waza and Waza.revision or 12) then return nil,"Waza cache revision changed" end
@@ -1652,7 +1425,6 @@ end
 phaseGroups[name]=group
 end
 
-
 for _,phase in ipairs(spec.phases or {}) do
 local name=tostring(phase.name or phase.phase or "")
 if phase.resourceGroup==nil and phaseGroups[name] then phase.resourceGroup=phaseGroups[name] end
@@ -1667,7 +1439,6 @@ return spec
 end
 
 function M.migrateRevision34(mod,disc,progress,generated)
-
 
 if M.revision>=36 then return nil,"numbered Waza banks require source extraction" end
 if not (mod and mod.cache and disc) then return nil,"MoveFX metadata migration source unavailable" end
@@ -1724,15 +1495,6 @@ M.sourceMoveRows=oldRows;M.retailModelOverrides=oldOverrides;M.retailModelOverri
 M.memory={};M.negative={}
 if not ok then return nil,tostring(result) end
 return result
-end
-
-
-local function directEmbeddedType3(entry)
-
-
-
-
-return false
 end
 
 local function entryParticleReady(spec,entry)
@@ -1805,8 +1567,6 @@ local phase=base:match("^"..prefix:gsub("([^%w])","%%%1").."(.+)%.fsys$")
 if phase then found[phase]=true;if not CANONICAL[phase] then variants[#variants+1]=phase end end
 end
 
-
-
 local numbered="wzx_"..stem
 for _,file in ipairs(disc:find(numbered)) do
 local base=tostring(file.path or ""):lower():match("([^/]+)$") or ""
@@ -1817,9 +1577,6 @@ found[phase]=true;variants[#variants+1]=phase
 end
 end
 end
-
-
-
 
 local out,seen={},{}
 local function add(phase)
@@ -1836,13 +1593,6 @@ return out,variants
 end
 
 M._internal={scanSequenceGPT1=scanSequenceGPT1,scanGPT1=scanGPT1,compileWazaModel=compileWazaModel,phasesFor=phasesFor,decodeGSTexture=decodeGSTexture}
-
-
-
-
-
-
-
 
 local CAPTURE_BALLS={
 poke={suffix="monster",aliases={"POKE_BALL","POKEBALL","MONSTER_BALL","BALL"}},
@@ -1872,9 +1622,6 @@ local file=disc and disc:file(archiveName);if not file then return nil,"source a
 local okArc,arc=pcall(FSYS.open,disc,file);if not okArc or not arc then return nil,("FSYS open failed [%s]: %s"):format(tostring(archiveName),tostring(arc)) end
 local list=arc:list() or {};local entry
 
-
-
-
 for _,candidate in ipairs(list) do
 if tostring(candidate.name or ""):lower():find("%.fdat$",1,false) then entry=candidate;break end
 end
@@ -1892,8 +1639,6 @@ return {blob=blob,timeline=timeline,member=entry.name,archive=archiveName}
 end
 local CAPTURE_BALL_EXPECTED_BYTES=7168
 local CAPTURE_PHASE_ORDER={"shake","throw","land","miss"}
-
-
 
 local function captureHash(bytes)
 if type(bytes)~="string" then return "0:00000000" end
@@ -1950,8 +1695,6 @@ else score=score-math.min(50,(aspect-3)*8) end
 if vertices>=24 and vertices<=12000 then score=score+20 elseif vertices>50000 then score=score-30 end
 score=score+math.min(4,textures)*8
 
-
-
 if sizeHint and tonumber(size) and tonumber(size)>0 then
 local ratio=math.max(size,1)/CAPTURE_BALL_EXPECTED_BYTES
 score=score+12/(1+math.abs(math.log(ratio)))
@@ -1971,10 +1714,6 @@ local model,err=HSD.extractModel(source,CAPTURE_DECODE_OPTS)
 if not model then return nil,err or "HSD decode failed" end
 return capturePreviewFromModel(model,size,captureEmbeddedFingerprint(blob,entry),true)
 end
-
-
-
-
 
 local function captureMemberCandidates(src)
 local out={}
@@ -2064,17 +1803,11 @@ if type(progress)=="function" then pcall(progress,"CAPTURE BALLS / "..id:upper()
 local def=CAPTURE_BALLS[id];local row={id=id,suffix=def.suffix,phases={},sourceReady=false,fallback=false}
 local sources={};local all={};local identifierPhases={};local visualPhases={};local embeddedPhases={}
 
-
-
-
 for _,phase in ipairs(CAPTURE_PHASE_ORDER) do
 local base=CAPTURE_PHASES[phase];local archive=captureArchiveName(base,def.suffix)
 local src,why=captureSource(disc,archive)
 if src then
 sources[phase]=src;timelineDiagnostics[#timelineDiagnostics+1]=captureTimelineDump(src,id,phase)
-
-
-
 
 local memberCandidates,memberWhy=captureMemberCandidates(src)
 src.memberCandidates=memberCandidates
@@ -2094,8 +1827,6 @@ end
 if #(memberCandidates or {})==0 then
 candidateDiagnostics[#candidateDiagnostics+1]=(tostring(id).."/"..tostring(phase).." MEMBER_HSD none: "..tostring(memberWhy or "no roots"))
 end
-
-
 
 local candidates=captureBallCandidates(src);src.captureCandidates=candidates
 for ci,c in ipairs(candidates) do
@@ -2118,15 +1849,6 @@ recordFailure(id,phase,why)
 end
 end
 
-
-
-
-
-
-
-
-
-
 local function phaseCount(set)local n=0;for _ in pairs(set or {}) do n=n+1 end;return n end
 local phaseBonus={shake=260,land=120,throw=90,miss=35}
 local ranked={}
@@ -2144,12 +1866,9 @@ local shapeEvidence=(aspect<=1.8 and 90) or (aspect<=2.4 and 45) or (aspect<=3.0
 local vertexEvidence=(vertices>=24 and vertices<=20000) and 30 or ((vertices>0 and vertices<=50000) and 5 or -60)
 local recurrenceEvidence=exactN*80+visualN*120+identN*18
 
-
 local memberEvidence=x.memberRoot and 420 or 0
 local score=(tonumber(x.candidate.score) or 0)+(phaseBonus[x.phase] or 0)+textureEvidence+shapeEvidence+vertexEvidence+recurrenceEvidence+memberEvidence
 x.exactPhaseCount=exactN;x.visualPhaseCount=visualN;x.identifierPhaseCount=identN;x.lockScore=score
-
-
 
 x.strongBallCandidate=(textures>0 and vertices>=24 and vertices<=50000 and aspect<=3.0)
 ranked[#ranked+1]=x
@@ -2160,11 +1879,6 @@ if a.lockScore~=b.lockScore then return a.lockScore>b.lockScore end
 if a.phase~=b.phase then return (phaseBonus[a.phase] or 0)>(phaseBonus[b.phase] or 0) end
 return (a.candidate.size or math.huge)<(b.candidate.size or math.huge)
 end)
-
-
-
-
-
 
 local compiledAny,canonical,chosenAsset,lastErr=nil,nil,nil,nil
 for ai,x in ipairs(ranked) do
@@ -2205,10 +1919,6 @@ local rawPath=("cache/capture/source/%s_%s.wzx"):format(id,canonical.phase)
 local wrote,werr=write(rawPath,canonical.src.blob);if not wrote then error(tostring(werr),0) end
 chosenAsset.rawPath=rawPath
 
-
-
-
-
 for _,phase in ipairs(CAPTURE_PHASE_ORDER) do
 local asset=shallowCopy(chosenAsset)
 asset.capturePhase=phase
@@ -2233,8 +1943,6 @@ end
 
 index.sourceComplete=(index.sourceReady==#ids and index.fallbackBalls==0)
 
-
-
 index.ready=true
 local okIndex,indexErr=write("cache/capture/index.lua","return "..serialize(index).."\n");if not okIndex then error(tostring(indexErr),0) end
 local candidateText=flushCaptureDiagnostics();local failText=table.concat(failures,"\n");if failText~="" then failText=failText.."\n" end
@@ -2256,32 +1964,42 @@ fallbackBalls=index.fallbackBalls,failures=failures,index="cache/capture/index.l
 message=index.sourceComplete and nil or ("capture bank ready with "..tostring(index.sourceReady).."/"..tostring(#ids).." retail HSD balls; unresolved rows use explicit procedural fallback")}
 end
 
-
-
-
-
-
-
-function M.extractAllMoves(mod,disc,progress,generated,options)
+local function beginBuild(mod,disc,generated,preserve)
 assert(mod and mod.cache,"MoveFX full build: cache unavailable")
 assert(disc,"MoveFX full build: disc unavailable")
-local previousMod,previousOpen,previousGenerated=M.mod,M.openDisc,M.buildGenerated
-local previousSeen,previousSourceRows,previousOverrides,previousOverridesMeta,previousIndex,previousPreserve=
-M.buildGeneratedSeen,M.sourceMoveRows,M.retailModelOverrides,M.retailModelOverridesMeta,M.indexMemory,M.preserveExistingWrites
-M.mod=mod;M.openDisc=function() return disc end;M.buildGenerated=generated;M.buildGeneratedSeen={};M.preserveExistingWrites=options and options.preserveExisting==true or false
-local sourceRows,sourceRowsMeta=extractSourceMoveRows(disc)
-if not sourceRows then
-M.mod=previousMod;M.openDisc=previousOpen;M.buildGenerated=previousGenerated;M.buildGeneratedSeen=previousSeen
-M.sourceMoveRows=previousSourceRows;M.retailModelOverrides=previousOverrides;M.retailModelOverridesMeta=previousOverridesMeta;M.indexMemory=previousIndex;M.preserveExistingWrites=previousPreserve
-return nil,"Colosseum move animation table unavailable: "..tostring(sourceRowsMeta)
+local keys={"mod","openDisc","building","buildGenerated","buildGeneratedSeen","sourceMoveRows","retailModelOverrides","retailModelOverridesMeta","indexMemory","preserveExistingWrites"}
+local previous={}
+for _,k in ipairs(keys) do previous[k]=M[k] end
+local function finish() for _,k in ipairs(keys) do M[k]=previous[k] end end
+M.mod=mod;M.openDisc=function() return disc end;M.buildGenerated=generated;M.buildGeneratedSeen={};M.preserveExistingWrites=preserve==true;M.building=true
+local rows,rowsMeta=extractSourceMoveRows(disc)
+if not rows then finish();return nil,"Colosseum move animation table unavailable: "..tostring(rowsMeta) end
+local overrides,overridesMeta=extractRetailModelOverrides(disc)
+if not overrides then finish();return nil,"Colosseum model-specific attack table unavailable: "..tostring(overridesMeta) end
+M.sourceMoveRows=rows;M.retailModelOverrides=overrides;M.retailModelOverridesMeta=overridesMeta;M.indexMemory=nil
+return finish,nil,rows,rowsMeta,overridesMeta
 end
-local retailOverrides,retailOverridesMeta=extractRetailModelOverrides(disc)
-if not retailOverrides then
-M.mod=previousMod;M.openDisc=previousOpen;M.buildGenerated=previousGenerated;M.buildGeneratedSeen=previousSeen
-M.sourceMoveRows=previousSourceRows;M.retailModelOverrides=previousOverrides;M.retailModelOverridesMeta=previousOverridesMeta;M.indexMemory=previousIndex;M.preserveExistingWrites=previousPreserve
-return nil,"Colosseum model-specific attack table unavailable: "..tostring(retailOverridesMeta)
+-- Works from the last move towards a worker that started at the first. Moves that share a bank are left to the worker.
+function M.buildFromEnd(mod,disc,generated,reached,progress,preserve)
+local finish,why,rows=beginBuild(mod,disc,generated,preserve)
+if not finish then return nil,why end
+local owners={}
+for _,row in pairs(rows) do owners[row.primaryStem]=(owners[row.primaryStem] or 0)+1 end
+local built=0
+local ok,err=pcall(function()
+for id=354,1,-1 do
+if id-reached()<30 then break end
+if owners[rows[id].primaryStem]==1 and M.acquire(id,nil) then built=built+1 end
+if progress then progress(built) end
+if id%8==0 then M.memory={};collectgarbage("step",220) end
 end
-M.sourceMoveRows=sourceRows;M.retailModelOverrides=retailOverrides;M.retailModelOverridesMeta=retailOverridesMeta;M.indexMemory=nil
+end)
+finish();M.memory={};M.negative={}
+return ok and built or nil,err
+end
+function M.extractAllMoves(mod,disc,progress,generated,options)
+local finish,beginWhy,sourceRows,sourceRowsMeta,retailOverridesMeta=beginBuild(mod,disc,generated,options and options.preserveExisting)
+if not finish then return nil,beginWhy end
 saveRetailSelectorCache()
 M.memory={};M.negative={};M.pending={};M.pendingKeys={};M.prefetchStats={queued=0,completed=0,failed=0}
 local index={revision=M.revision,wazaRevision=Waza and Waza.revision or nil,source="GC6E01 common_rel move animation selection + retail WZX",
@@ -2293,8 +2011,6 @@ if type(progress)=="function" then pcall(progress,("MOVEFX %03d/354"):format(id)
 local spec,err=M.acquire(id,nil)
 if type(spec)=="table" then
 ready=ready+1
-
-
 
 local rowUnsupported={}
 for _,u in ipairs((spec.coverage and spec.coverage.unsupported) or {}) do
@@ -2332,10 +2048,10 @@ table.sort(index.soundIds)
 index.ready=ready;index.fullVisualReady=fullReady;index.missing=missing;index.total=354;index.uniqueSounds=#index.soundIds
 write("cache/movefx/index.lua","return "..serialize(index).."\n")
 write("build/movefx_coverage.txt",table.concat(report,"\n").."\n")
+if ready==354 then write(M.surfaceMarkerPath,tostring(M.surfaceRevision)) end
 if type(progress)=="function" then pcall(progress,("MOVEFX SOURCE %d/354 / FULL VISUAL %d/354 / %d source SFX ids"):format(ready,fullReady,#index.soundIds),354,354) end
 end)
-M.mod=previousMod;M.openDisc=previousOpen;M.buildGenerated=previousGenerated;M.buildGeneratedSeen=previousSeen
-M.sourceMoveRows=previousSourceRows;M.retailModelOverrides=previousOverrides;M.retailModelOverridesMeta=previousOverridesMeta;M.indexMemory=previousIndex;M.preserveExistingWrites=previousPreserve
+finish()
 if not okRun then return nil,tostring(runErr) end
 return {ready=(ready==354 and missing==0),fullVisualReady=(fullReady==354),fullVisualCount=fullReady,total=354,sourceReady=ready,missing=missing,soundIds=index.soundIds,index=index}
 end
@@ -2344,11 +2060,6 @@ function M.install(mod,openDisc)
 M.mod=mod;M.openDisc=openDisc;ensureRetailSelectorSources(nil);return true
 end
 function M.cachePath(stem) return "cache/movefx/"..stem.."/effect.lua" end
-
-
-
-
-
 
 local function type4RangeStale(spec)
 local want=Waza and tonumber(Waza.type4RangeRevision) or nil
@@ -2372,7 +2083,9 @@ local isolated=options and options.isolated==true
 local function metadataPath(candidate)
 return (options and options.metadataPath) or M.cachePath(candidate)
 end
-local p,id=profile(moveId,move);if not p then return nil,"unmapped move" end
+local p,id
+if options and options.archive then p={stem=options.stem,style="impact"} else p,id=profile(moveId,move) end
+if not p then return nil,"unmapped move" end
 if id and not M.sourceMoveRows then
 local ready=ensureRetailSelectorSources(nil)
 if not ready and M.openDisc then
@@ -2381,7 +2094,7 @@ local ok,why=ensureRetailSelectorSources(disc);if not ok then return nil,why end
 end
 end
 end
-local candidates=includeIndexedStem(sourceStemCandidates(p,id,move),id)
+local candidates=options and options.archive and {options.stem} or includeIndexedStem(sourceStemCandidates(p,id,move),id)
 if #candidates==0 then return nil,"no source stem candidates" end
 local selectorDisc
 local function prepareCachedSelector(cached,candidate)
@@ -2413,7 +2126,7 @@ if ready then refreshEmbeddedCameraCache(cached,candidate);return cached end
 end
 else
 local cached=cacheReadLua(metadataPath(candidate))
-if type(cached)=="table" and cached.revision==M.revision and cached.wazaRevision==(Waza and Waza.revision or nil) and cached.stem==candidate
+if type(cached)=="table" and cached.revision==M.revision and M.currentSurfaces(cached) and cached.wazaRevision==(Waza and Waza.revision or nil) and cached.stem==candidate
 and not type4RangeStale(cached) then
 local ready=prepareCachedSelector(cached,candidate)
 if ready then refreshEmbeddedCameraCache(cached,candidate);if not isolated then M.memory[candidate]=cached end;return cached end
@@ -2429,18 +2142,12 @@ local okDisc,value=pcall(M.openDisc);if not okDisc or not value then return nil,
 disc=value
 end
 
-
-
-
-
 if id then
 local selectorsReady,selectorWhy=ensureRetailSelectorSources(disc)
 if not selectorsReady then return nil,selectorWhy end
 end
 
-
-
-do
+if not (options and options.archive) then
 local seen={};for _,v in ipairs(candidates) do seen[v]=true end
 for _,v in ipairs(includeIndexedStem(sourceStemCandidates(p,id,move),id)) do
 if not seen[v] then candidates[#candidates+1]=v;seen[v]=true end
@@ -2449,7 +2156,9 @@ end
 local key,phases,variants
 local attempted={}
 for _,candidate in ipairs(candidates) do
-local found,var=phasesFor(disc,candidate,p.phases,(id and MOVE[id]~=nil and p.candidate~=true) and true or false)
+local found,var
+if options and options.archive then found,var=disc:file(options.archive) and {"attack"} or {},{}
+else found,var=phasesFor(disc,candidate,p.phases,(id and MOVE[id]~=nil and p.candidate~=true) and true or false) end
 attempted[#attempted+1]=candidate
 if #found>0 then key=candidate;phases=found;variants=var;break end
 if not isolated then M.memory[candidate]=false end
@@ -2469,14 +2178,14 @@ phases=filtered
 end
 for _,phase in ipairs(phases) do
 checkpoint("Decoding move effect "..tostring(key).." / "..phase)
-local fx,err=extractWZX(disc,key,phase)
+local fx,err=extractWZX(disc,key,phase,options and options.archive)
 if fx and (#fx.textures>0 or #fx.sounds>0 or #fx.programs>0
 or (type(fx.waza)=="table" and (#(fx.waza.entries or {})>0 or (tonumber(fx.waza.hsdSize) or 0)>0))) then
 banks[#banks+1]=fx
 else errors=err or errors end
 end
 local sourceAnimation=M.sourceMoveRows and M.sourceMoveRows[tonumber(id)] or nil
-local meta={revision=M.revision,wazaRevision=Waza and Waza.revision or nil,type4RangeRevision=Waza and Waza.type4RangeRevision or nil,stem=key,moveId=id,style=p.style,tint=p.tint,stemCandidates=candidates,
+local meta={revision=M.revision,surfaceRevision=M.surfaceRevision,wazaRevision=Waza and Waza.revision or nil,type4RangeRevision=Waza and Waza.type4RangeRevision or nil,stem=key,moveId=id,style=p.style,tint=p.tint,stemCandidates=candidates,
 phase=banks[1] and banks[1].phase or nil,generators=0,maxLifetime=0,
 textures={},phases={},variants=variants or {},sounds={},generatorPrograms={},lookupTables={},wazaPhases={},wazaModels=0,wazaModelErrors={},wazaEffects=0,wazaEffectModels=0,wazaEffectArtifacts=0,wazaEffectErrors={},
 sourceAnimation=sourceAnimation,retailModelPhasesByMove={},retailModelOverrideBlockersByMove={},retailModelOverrideSourceByMove={},retailModelSelectionDone={},
@@ -2490,11 +2199,6 @@ resourceGroup=bankFx.resourceGroup}
 meta.generators=meta.generators+(bankFx.generators or 0)
 meta.maxLifetime=math.max(meta.maxLifetime,bankFx.maxLifetime or 0)
 
-
-
-
-
-
 local bankMap={}
 local function globalBank(localBank)
 localBank=tonumber(localBank) or 1
@@ -2502,26 +2206,14 @@ if not bankMap[localBank] then nextGlobalBank=nextGlobalBank+1;bankMap[localBank
 return bankMap[localBank]
 end
 
-
-
-
-
 local rawWazaPath=("cache/movefx/%s/%s.wzx"):format(key,bankFx.phase)
-if type(bankFx.blob)=="string" then write(rawWazaPath,bankFx.blob) end
 if type(bankFx.waza)=="table" then
 local timeline={}
 for k,v in pairs(bankFx.waza) do if k~="entries" then timeline[k]=v end end
 
-
-
-
 timeline.name=bankFx.phase
 timeline.rawPath=rawWazaPath
 timeline.resourceGroup=bankFx.resourceGroup
-
-
-
-
 
 local cameraSize=math.max(0,math.floor(tonumber(bankFx.waza.hsdSize or (bankFx.waza.root and bankFx.waza.root.embeddedSize)) or 0))
 if cameraSize>0 and HSD and type(HSD.extractCameraAnimation)=="function" and type(bankFx.blob)=="string" then
@@ -2545,17 +2237,8 @@ local copy={phase=bankFx.phase};for k,v in pairs(entry) do copy[k]=v end
 copy.rawPath=rawWazaPath
 local localBank=entry.gptOffset and bankFx.gptBanks and bankFx.gptBanks[entry.gptOffset] or nil
 
-
-
-
-
-
 local directEmbeddedParticle=false
 if copy.kind=="particle" then copy.resourceKind="particle-bank" end
-
-
-
-
 
 if not directEmbeddedParticle and not localBank and entry.kind=="particle" and (tonumber(entry.state) or 0)~=0 then
 local wantedState=tonumber(entry.state)
@@ -2573,8 +2256,6 @@ end
 if not directEmbeddedParticle and not localBank and entry.kind=="particle" and (entry.selector~=nil or entry.rootRef~=nil) then
 local wanted=tonumber(entry.selector~=nil and entry.selector or entry.rootRef)
 local matchedOffset
-
-
 
 for _,program in ipairs(bankFx.programs or {}) do
 if tonumber(program.scriptId)==wanted or tonumber(program.bankIndex)==wanted then
@@ -2599,8 +2280,12 @@ parts[#parts+1]=part;seenParts[part]=true
 end
 end
 end
+-- The Pokemon itself may ride on one of the joints.
+local words=entry.modelWords or {};local carries=(tonumber(words[5]) or 0)~=0
+local seat=carries and tonumber(words[6])
+if seat and not seenParts[seat] then parts[#parts+1]=seat end
 table.sort(parts)
-local asset,assetErr=compileWazaModel(bankFx.blob,entry,key,bankFx.phase,{partIndices=parts})
+local asset,assetErr=compileWazaModel(bankFx.blob,entry,key,bankFx.phase,{partIndices=parts,carries=carries})
 if asset then
 copy.modelAsset=asset;meta.wazaModels=meta.wazaModels+1
 else
@@ -2608,7 +2293,6 @@ copy.modelError=tostring(assetErr or "Waza model decode unavailable")
 meta.wazaModelErrors[#meta.wazaModelErrors+1]={phase=bankFx.phase,identifier=copy.identifier,error=copy.modelError}
 end
 elseif copy.kind=="particle" then
-
 
 elseif copy.kind=="type4" then
 meta.wazaEffects=meta.wazaEffects+1
@@ -2669,8 +2353,6 @@ end
 end
 elseif copy.kind=="sound" then
 
-
-
 meta.sounds[#meta.sounds+1]={phase=bankFx.phase,identifier=copy.identifier,
 soundId=copy.soundId,soundMode=copy.soundMode,soundParam=copy.soundParam,
 rawPath=rawWazaPath,sourceType=5}
@@ -2706,9 +2388,6 @@ end
 end
 for i,spec in ipairs(bankFx.raw) do
 local texPath=("cache/movefx/%s/%s_%02d.rgba"):format(key,bankFx.phase,i)
-
-
-
 
 local runtimeBytes=spec.gray and intensityAlpha(spec.bytes) or spec.bytes
 local okWrite=write(texPath,runtimeBytes)
@@ -2765,8 +2444,6 @@ end
 end
 if #meta.textures==0 then meta.duration=.6;meta.note=errors or "WZX has no decoded GPT1 texture bank" end
 
-
-
 local path=metadataPath(key)
 local saved,saveWhy=write(path,"return "..serialize(meta).."\n")
 if not saved then return nil,saveWhy end
@@ -2775,16 +2452,11 @@ end
 local meta,why
 local cache=M.mod and M.mod.cache
 if cache and type(cache.bundleModel)=="function"then
-meta,why=cache:bundleModel(metadataPath(key),buildBank,M.buildGenerated)
+meta,why=cache:bundleModel(metadataPath(key),buildBank,M.buildGenerated,M.building)
 else meta,why=buildBank()end
 if meta and not isolated then M.memory[key]=meta end
 return meta,why
 end
-
-
-
-
-
 
 M.lookupPlans={}
 function M.lookupPlan(moveId,move)
@@ -2821,20 +2493,27 @@ local selectorMissing=false
 for _,key in ipairs(plan.candidates) do
 if M.memory[key]~=nil then
 if M.memory[key] then
-if specRetailSelectionReady(M.memory[key],id) then refreshEmbeddedCameraCache(M.memory[key],key);return M.memory[key] end
+if specRetailSelectionReady(M.memory[key],id) then refreshEmbeddedCameraCache(M.memory[key],key);M.lastUse[M.memory[key]]=M.battles;return M.memory[key] end
 selectorMissing=true
 end
 else
 local cached=cacheReadLua(M.cachePath(key))
-if type(cached)=="table" and cached.revision==M.revision and cached.wazaRevision==(Waza and Waza.revision or nil) and cached.stem==key
+if type(cached)=="table" and cached.revision==M.revision and M.currentSurfaces(cached) and cached.wazaRevision==(Waza and Waza.revision or nil) and cached.stem==key
 and not type4RangeStale(cached) then
 M.memory[key]=cached
-if specRetailSelectionReady(cached,id) then refreshEmbeddedCameraCache(cached,key);return cached end
+if specRetailSelectionReady(cached,id) then refreshEmbeddedCameraCache(cached,key);M.lastUse[cached]=M.battles;return cached end
 selectorMissing=true
 end
 end
 end
+M.missed[moveId or false]=M.memory
 return nil,selectorMissing and "retail attack selector not prefetched" or "not prefetched"
+end
+-- True when peek can answer from memory, or has already found that there is nothing to read.
+M.missed={}
+function M.settled(moveId,move)
+local plan=M.lookupPlan(moveId,move)
+return plan==nil or M.loaded(moveId,move)~=nil or M.missed[moveId or false]==M.memory
 end
 
 local function slotMoveId(slot)
@@ -2862,11 +2541,15 @@ local plan=M.lookupPlan(id,def)
 return plan and tostring(plan.first or id or (type(def)=="table" and def.name) or "unknown") or nil
 end
 
-
-
-
-
-
+-- What is already in memory; peek may read and compile a bank, which belongs in the paced prefetch.
+function M.loaded(moveId,move)
+local plan=M.lookupPlan(moveId,move);if not plan then return nil end
+for _,key in ipairs(plan.candidates) do
+local spec=M.memory[key]
+if spec and specRetailSelectionReady(spec,plan.id) then M.lastUse[spec]=M.battles;return spec end
+end
+return nil
+end
 function M.runtimeSpecReady(spec)
 return not M.runtime or not M.runtime.WazaHandlers or
 (M.preparedSpecs and M.preparedSpecs[spec] and M.runtime.WazaHandlers.specPrepared(spec)) or false
@@ -2876,7 +2559,7 @@ local def=resolveMoveDef(battle,moveId,move)
 local key=prefetchKey(moveId,def)
 if not key then return false,"unmapped move" end
 if M.prefetchFailures[key] then return false,M.prefetchFailures[key] end
-local cached=M.peek(moveId,def)
+local cached=M.loaded(moveId,def)
 if type(cached)=="table" and M.runtimeSpecReady(cached) then return true,"cached" end
 if M.pendingKeys[key] then
 if priority then for i,job in ipairs(M.pending) do
@@ -2906,7 +2589,7 @@ local id,def=slotMoveId(slot);def=resolveMoveDef(battle,id,def)
 local key=prefetchKey(id,def)
 if key and not seen[key] then
 seen[key]=true;out.requested=out.requested+1
-local spec=M.peek(id,def)
+local spec=M.loaded(id,def)
 if type(spec)=="table" and M.runtimeSpecReady(spec) then out.ready=out.ready+1
 else
 local ok=M.queuePrefetch(id,def,battle,priority)
@@ -2935,7 +2618,6 @@ M.prefetchStats.queued=M.prefetchStats.queued+1
 return true,'queued'
 end
 
-
 local function gameParty(game)
 if type(game)~="table" then return nil end
 if type(game.session)=="table" and type(game.session.party)=="table" then return game.session.party end
@@ -2959,11 +2641,6 @@ end
 total.mons=used
 return total
 end
-
-
-
-
-
 
 function M.partySignature(game,maxMons)
 if not gameParty(game) then
@@ -2992,10 +2669,6 @@ table.sort(keys)
 return ("movefx-party-v1|revision=%s|waza=%s|mons=%d|moves=%s")
 :format(tostring(M.revision),tostring(Waza and Waza.revision or "nil"),used,table.concat(keys,","))
 end
-
-
-
-
 
 function M.partySpecs(game,maxMons)
 local out,seen={},{}
@@ -3038,15 +2711,8 @@ end
 return total
 end
 
-
-
 M.prefetchBattler=M.queueBattler
 M.prefetchBattle=M.queueBattle
-
-
-
-
-
 
 local androidRuntimeCached=nil
 local function androidRuntime()
@@ -3066,7 +2732,7 @@ for _,slot in pairs(mon and mon.moves or {}) do
 local id,def=slotMoveId(slot);def=resolveMoveDef(battle,id,def)
 local key=prefetchKey(id,def)
 if key and not M.prefetchFailures[key] then
-local spec=M.peek(id,def)
+local spec=M.loaded(id,def)
 if not spec or not M.runtimeSpecReady(spec) then return false end
 end
 end
@@ -3104,7 +2770,7 @@ if M.runtime.WazaHandlers then M.runtime.WazaHandlers.prewarmSpec(source) end
 if M.runtime.CurrentSpriteModels then M.runtime.CurrentSpriteModels.prewarmMoveFxSpec(source) end
 if M.runtime.WazaAudioRuntime then M.runtime.WazaAudioRuntime.prewarmSpec(source,checkpoint) end
 M.preparedSpecs=M.preparedSpecs or setmetatable({},{__mode='k'})
-M.preparedSpecs[source]=true
+M.preparedSpecs[source]=true;M.lastUse[source]=M.battles
 return source
 end,"Preparing move effects "..job.key)
 end
@@ -3129,8 +2795,6 @@ end
 if W then break end
 if androidRuntime() and type(collectgarbage)=="function" then
 
-
-
 pcall(collectgarbage,"step",48)
 end
 end
@@ -3138,20 +2802,46 @@ out.pending=#M.pending
 return out
 end
 
+-- A long run of battles meets most moves there are. Between battles, let go of those not seen for longest;
+-- they are prepared again like any other move when somebody turns up with them.
+M.lastUse=setmetatable({},{__mode='k'})
+M.battles=0
+function M.trim(limit)
+local pictures=M.runtime and M.runtime.CurrentSpriteModels
+if not (pictures and pictures.moveFxBytes) then return 0 end
+limit=limit or (androidRuntime() and 64 or 128)*1048576
+local rows,seen,total={},{},0
+for _,spec in pairs(M.memory) do
+if spec and not seen[spec] then
+seen[spec]=true
+local bytes=pictures.moveFxBytes(spec)
+rows[#rows+1]={spec=spec,bytes=bytes,use=M.lastUse[spec] or 0};total=total+bytes
+end
+end
+local now=M.battles;M.battles=now+1
+if total<=limit then return 0 end
+table.sort(rows,function(a,b) return a.use<b.use end)
+local dropped,kept,n={},{},0
+for _,row in ipairs(rows) do
+if total>limit*.75 and row.use<now then dropped[row.spec]=true;total=total-row.bytes;n=n+1 else kept[row.spec]=true end
+end
+for _,memory in ipairs({M.faintReturnMemory,M.statusMemory or {}}) do for _,spec in pairs(memory) do if spec then kept[spec]=true end end end
+for key,spec in pairs(M.memory) do if spec and dropped[spec] then M.memory[key]=nil end end
+if M.preparedSpecs then for spec in pairs(dropped) do M.preparedSpecs[spec]=nil end end
+pictures.dropMoveFx(dropped,kept)
+if M.runtime.WazaHandlers then M.runtime.WazaHandlers.dropSpecs(dropped,kept) end
+return n
+end
+
 function M.clear()
 if M.prefetchTask and M.runtime and M.runtime.WorkBudget then M.runtime.WorkBudget.cancel(M.prefetchTask) end
 M.prefetchTask=nil;M.prefetchCurrent=nil
 M.preparedSpecs=nil
-M.memory={};M.faintReturnMemory={};M.negative={};M.pending={};M.pendingKeys={};M.prefetchFailures={};M.prefetchStats={queued=0,completed=0,failed=0};return true
+M.memory={};M.faintReturnMemory={};M.statusMemory={};M.negative={};M.pending={};M.pendingKeys={};M.prefetchFailures={};M.prefetchStats={queued=0,completed=0,failed=0};return true
 end
 function M.status() return {revision=M.revision,wazaRevision=Waza and Waza.revision or nil,cached=M.memory,negative=M.negative,sourceAliases=SOURCE_STEM_ALIASES_COUNT,prefetch=true,peek=true,pending=#M.pending,prefetchFailures=M.prefetchFailures,prefetchStats=M.prefetchStats,
 retailModelOverrideSource=M.retailModelOverridesMeta,
 prefetchPolicy="party WZX cache promotion is paced by the stable-overworld resident scheduler; current battle banks complete before CBE world presentation; no source extraction on visible move/damage frames"} end
-M._test={extractSourceMoveRows=extractSourceMoveRows,sourceStemCandidates=sourceStemCandidates,
-dolReadVirtual=dolReadVirtual,extractRetailModelOverrides=extractRetailModelOverrides,retailModelPhaseMap=retailModelPhaseMap,
-ensureSpecRetailModelMove=ensureSpecRetailModelMove,fsysResourceGroup=fsysResourceGroup,migrateCachedSpec34=migrateCachedSpec34,
-directEmbeddedType3=directEmbeddedType3,runtimeRoot=runtimeRoot,runtimeMetaPath=runtimeMetaPath,
-packPackedRows=packPackedRows,prebuildRuntimeMesh=prebuildRuntimeMesh,androidRuntime=androidRuntime}
 M.releaseStems={"monsterball","superball","hyperball","masterball","safariball","netball","diveball","nestball","repeatball","timerball","gorgeousball","puremiyaball"}
 M.faintReturnMemory={}
 function M.faintReturnPath(stem)
@@ -3178,7 +2868,7 @@ stem=norm(stem);if stem=="" then return nil,"missing ball stem" end
 local cached=M.faintReturnMemory[stem]
 if cached~=nil then return cached or nil,cached and nil or "faint-return cache unavailable" end
 cached=cacheReadLua(M.faintReturnPath(stem))
-if validFaintReturnSpec(cached,stem) then M.faintReturnMemory[stem]=cached;return cached end
+if validFaintReturnSpec(cached,stem) and M.currentSurfaces(cached) then M.faintReturnMemory[stem]=cached;return cached end
 M.faintReturnMemory[stem]=false
 return nil,"source downin WZX cache not prepared"
 end
@@ -3194,14 +2884,65 @@ function M.faintReturnBanksReady(mod)
 if not (mod and mod.cache and type(mod.cache.info)=="function" and type(mod.cache.read)=="function") then return false end
 local okMarker,marker=pcall(mod.cache.read,mod.cache,M.faintReturnMarkerPath)
 
-
-
 if not okMarker or marker~=M.faintReturnMarkerValue then return false end
 for _,stem in ipairs(M.releaseStems) do
 local ok,info=pcall(mod.cache.info,mod.cache,M.faintReturnPath(stem))
 if not ok or type(info)~="table" then return false end
 end
 return true
+end
+-- What the disc shows on a Pokemon outside of moves: conditions, changes of stats, berries, the weather's turn.
+M.statusEffects={
+poison="doku_status",toxic="dokudoku_status",burn="yakedo_status",paralysis="mahi_status",freeze="koori_status",
+sleep="nemuri_status",confusion="konran_status",attraction="meromero_status",curse="noroi_status",
+nightmare="akumu_status",seed="yadorigi_status",roots="neoharu_status",item="kinomi_status",hurt="selfdamage",
+asleep="nemuri_loop",frozen="koori_loop",
+red_up="redup_status",red_down="reddown_status",green_up="greenup_status",green_down="greendown_status",
+blue_up="blueup_status",blue_down="bluedown_status",gray_up="grayup_status",gray_down="graydown_status",
+rain="amagoi_all",sun="hare_all",hail="arare_all",sand="sunaarashi_all",
+}
+M.statusNames={};for name in pairs(M.statusEffects) do M.statusNames[#M.statusNames+1]=name end;table.sort(M.statusNames)
+M.statusMemory={}
+M.statusMarkerPath="cache/movefx/status_v1.complete"
+M.statusMarkerValue=("cbe-status=1\nextractor=%d\nwaza=%s\nnames=%s\n"):format(M.revision,
+tostring(Waza and Waza.revision or "none"),table.concat(M.statusNames,","))
+function M.statusPath(name) return "cache/movefx/status_"..name.."/effect.lua" end
+function M.peekStatus(name)
+if not M.statusEffects[name] then return nil,"unknown status effect" end
+local spec=M.statusMemory[name]
+if spec==nil then
+spec=cacheReadLua(M.statusPath(name))
+if type(spec)~="table" or spec.revision~=M.revision or spec.wazaRevision~=(Waza and Waza.revision or nil) then spec=false end
+M.statusMemory[name]=spec
+end
+return spec or nil,not spec and "status effect not in the cache" or nil
+end
+function M.statusReady(mod)
+local cache=mod and mod.cache
+if not cache or not cache:info("cache/movefx/index.lua") then return true end
+return cache:read(M.statusMarkerPath)==M.statusMarkerValue
+end
+function M.buildStatus(mod,disc,progress)
+local oldMod,oldOpen,oldGenerated,oldSeen,oldBuilding=M.mod,M.openDisc,M.buildGenerated,M.buildGeneratedSeen,M.building
+M.mod=mod;M.openDisc=function() return disc end;M.buildGenerated=nil;M.buildGeneratedSeen={};M.building=true
+local sounds,seen={},{}
+local ok,why=pcall(function()
+for i,name in ipairs(M.statusNames) do
+if progress then progress("STATUS EFFECTS",i,#M.statusNames) end
+M.statusMemory[name]=nil
+local spec,reason=M.acquire(nil,nil,nil,{isolated=true,stem="status_"..name,archive="wzx_"..M.statusEffects[name]..".fsys",
+metadataPath=M.statusPath(name)})
+assert(spec,name..": "..tostring(reason))
+for _,row in ipairs(spec.sounds or {}) do
+local id=tonumber(row.sourceType)==5 and tonumber(row.soundId)
+if id and not seen[id] then seen[id]=true;sounds[#sounds+1]=id end
+end
+end
+end)
+M.mod=oldMod;M.openDisc=oldOpen;M.buildGenerated=oldGenerated;M.buildGeneratedSeen=oldSeen;M.building=oldBuilding
+M.statusMemory={}
+if not ok then return nil,tostring(why) end
+return sounds
 end
 M.releaseMarkerPath="cache/movefx/release_banks_v1.complete"
 local function releaseMarker()
@@ -3214,21 +2955,41 @@ if not (mod and mod.cache and type(mod.cache.read)=="function" and type(mod.cach
 local ok,raw=pcall(mod.cache.read,mod.cache,M.releaseMarkerPath)
 if not ok or raw~=releaseMarker() then return false end
 
-
 for _,stem in ipairs(M.releaseStems) do
 local good,info=pcall(mod.cache.info,mod.cache,M.cachePath(stem))
 if not good or type(info)~="table" then return false end
 end
 return true
 end
-function M.ensureReleaseBanks(mod,openDisc,progress,generated)
-local releaseReady=M.releaseBanksReady(mod)
-local faintReady=M.faintReturnBanksReady(mod)
+-- Effects imported before their colours were kept: the same models once more, with nothing for the player to do.
+M.surfaceRevision=2
+M.surfaceMarkerPath="cache/movefx/surfaces.txt"
+function M.currentSurfaces(spec) return not M.building or spec.surfaceRevision==M.surfaceRevision end
+function M.surfacesReady(mod)
+local cache=mod and mod.cache
+if not cache or not cache:info("cache/movefx/index.lua") then return true end
+return cache:read(M.surfaceMarkerPath)==tostring(M.surfaceRevision)
+end
+function M.refreshSurfaces(mod,disc,progress)
+local index=mod.cache:read("cache/movefx/index.lua")
+M.memory={};M.negative={};M.faintReturnMemory={}
+local fx,why=M.extractAllMoves(mod,disc,progress,nil)
+if not (fx and fx.ready) then
+if type(index)=="string" then mod.cache:write("cache/movefx/index.lua",index) end
+return nil,why or "move effect refresh incomplete"
+end
+M.ensureReleaseBanks(mod,function() return disc end,progress,nil,true)
+return true
+end
+function M.ensureReleaseBanks(mod,openDisc,progress,generated,again)
+local releaseReady=not again and M.releaseBanksReady(mod)
+local faintReady=not again and M.faintReturnBanksReady(mod)
 if releaseReady and faintReady then return true,"cached" end
-local oldMod,oldOpen,oldGenerated,oldSeen,oldPreserve=M.mod,M.openDisc,M.buildGenerated,M.buildGeneratedSeen,M.preserveExistingWrites
-M.mod=mod;M.openDisc=openDisc;M.buildGenerated=generated;M.buildGeneratedSeen={};M.preserveExistingWrites=true
+local oldMod,oldOpen,oldGenerated,oldSeen,oldPreserve,oldBuilding=M.mod,M.openDisc,M.buildGenerated,M.buildGeneratedSeen,M.preserveExistingWrites,M.building
+M.mod=mod;M.openDisc=openDisc;M.buildGenerated=generated;M.buildGeneratedSeen={};M.preserveExistingWrites=not again;M.building=true
 local ok,result=pcall(function()
 for i,stem in ipairs(M.releaseStems)do
+local function build()
 if not releaseReady then
 local spec=M.peek(nil,{name=stem})
 if not spec then
@@ -3244,15 +3005,20 @@ if progress then progress("BUILDING SOURCE FAINT RETURNS",i,#M.releaseStems) end
 local why;down,why=M.acquireFaintReturn(stem);assert(down,why)
 end
 
-
 assert(validFaintReturnSpec(cacheReadLua(M.faintReturnPath(stem)),stem),
 "Source downin WZX sidecar was not committed: "..stem)
+return true
+end
+-- One archive holds a ball's opening and its return, instead of some sixty loose files.
+local built,why
+if mod.cache.bundleModel then built,why=mod.cache:bundleModel(M.cachePath(stem),build,generated,again) else built=build() end
+assert(built,why)
 end
 if not releaseReady then local wrote,why=write(M.releaseMarkerPath,releaseMarker());assert(wrote,why) end
 if not faintReady then local wrote,why=write(M.faintReturnMarkerPath,M.faintReturnMarkerValue);assert(wrote,why) end
 return true
 end)
-M.mod=oldMod;M.openDisc=oldOpen;M.buildGenerated=oldGenerated;M.buildGeneratedSeen=oldSeen;M.preserveExistingWrites=oldPreserve
+M.mod=oldMod;M.openDisc=oldOpen;M.buildGenerated=oldGenerated;M.buildGeneratedSeen=oldSeen;M.preserveExistingWrites=oldPreserve;M.building=oldBuilding
 if not ok then error(result) end;return result
 end
 return M

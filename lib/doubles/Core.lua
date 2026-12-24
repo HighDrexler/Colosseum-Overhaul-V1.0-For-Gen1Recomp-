@@ -1,13 +1,9 @@
-
-
-
 local Core={VERSION=1}; Core.__index=Core
 local positions={"player-left","player-right","enemy-left","enemy-right"}
 local function copy(t) local n={} for k,v in pairs(t or {}) do n[k]=v end return n end
 local function healthy(m) return m and not m.isEgg and not m.egg and (tonumber(m.hp) or 0)>0 end
 local function count(t) local n=0 for _ in pairs(t or {}) do n=n+1 end return n end
 local function other(side) return side=="player" and "enemy" or "player" end
-
 
 local function clean(s)
 return (tostring(s or ""):gsub("{[Pp][Rr][Oo][Mm][Pp][Tt]}",""):gsub("{[Dd][Oo][Nn][Ee]}","")
@@ -23,7 +19,7 @@ log={},defeated={},seenFaints={},spawn=0,rng=opts.rng or math.random,
 playerParty=opts.playerParty or {},enemyParty=opts.enemyParty or {},
 display={},clock=0,actionQueue={},actionIndex=1,finishPending=false,
 pendingReplacements={},participants={},nativeRules=opts.generation==2 and "gen2" or "gen1",
-generation=opts.generation or 1},Core)
+generation=opts.generation or 1,opponent=clean(opts.opponent or "Opponent"),tactician=opts.tactician,aiSkill=opts.aiSkill or 0},Core)
 self.adapter.core=self
 for i,id in ipairs(positions) do
 self.slots[id]={id=id,side=i<=2 and "player" or "enemy",position=(i-1)%2+1}
@@ -45,12 +41,11 @@ if self.adapter.onOpeningAbilities then
 local before=self:captureVitals();self.adapter:onOpeningAbilities();self:recordVitals(before);self:noteFaints()
 end
 self:markParticipants()
-self:message("Double battle! Choose an action for each active Pokemon.")
+
 self.afterEvents=self.afterEvents or "command"
 return self
 end
 function Core:bump() self.revision=self.revision+1 end
-
 
 local function portraitMon(m,adapter)
 if not m then return nil end
@@ -125,7 +120,7 @@ if s.side=="enemy" then self.participants[mon]={} end
 self:markParticipants()
 self:enqueue({kind="send",slot=id,battlerId=s.battlerId,mon=mon,battler=s.battler,
 opening=opening==true,
-text=(s.side=="player" and "Go! " or "Opponent sent out ")..self.adapter:name(mon).."!"})
+text=self:sendLine(s.side,self.adapter:name(mon))})
 if self.adapter.onReveal then self.adapter:onReveal(s,old,opening) end
 if not opening and self.adapter.onEnter then
 local before=self:captureVitals();self.adapter:onEnter(s);self:recordVitals(before);self:noteFaints()
@@ -141,7 +136,6 @@ end
 end
 function Core:checkOutcome()
 local function any(p) for _,m in ipairs(p) do if healthy(m) then return true end end return false end
-
 
 if not any(self.playerParty) then return "lose" end
 if not any(self.enemyParty) then return "win" end
@@ -171,7 +165,6 @@ if self.adapter.onFaint then self.adapter:onFaint(s,source) end
 end
 end
 self.outcome=self:checkOutcome()
-
 
 if self.outcome then self.afterEvents="finished" end
 return found
@@ -279,6 +272,13 @@ end
 function Core:aiCommand(s)
 local options={}
 for _,m in ipairs(self:legalMoves(s)) do if m.enabled then options[#options+1]=m end end
+if self.tactician and self.aiSkill>0 and #options>0 then
+local pick=self.tactician.choose(self,s,options,self.aiSkill)
+if pick then
+return {kind="move",slot=s.id,battlerId=s.battlerId,moveIndex=pick.option.index,
+moveId=pick.option.id,target=pick.target,targetMode=pick.mode}
+end
+end
 local choice=options[self.rng(1,#options)]
 local def=self.adapter:moveDef(choice.id);local targets,mode=self:targets(s,def)
 local foes={}
@@ -322,11 +322,9 @@ if mode=="self" or mode=="field" or mode=="side" then return {s},mode end
 local selected=self.slots[a.target]
 if selected and healthy(selected.mon) and selected~=s then return {selected},mode end
 
-
 if selected and selected.side==s.side then return {},mode end
 local foes=self:aliveSlots(other(s.side));return foes[1] and {foes[1]} or {},mode
 end
-
 
 function Core:targetDiagnostics()
 local out={};for i,row in ipairs(self.targetTrace or {}) do
@@ -365,10 +363,9 @@ if not a then
 self.phase="present"
 if not self.turnEnded then
 self.turnEnded=true
-local before=self:captureVitals()
+self.vitals=self:captureVitals();self.settling=true
 self.adapter:endTurn()
-self:recordVitals(before)
-self:noteFaints()
+self:settle(true);self.settling=false;self.vitals=nil
 end
 self.afterEvents=self.outcome and "finished" or (next(self.pendingReplacements) and "replace" or "next-turn")
 self.resumeAfterReplace="next-turn"
@@ -394,7 +391,6 @@ self:noteFaints()
 return
 end
 
-
 local forced=self.adapter:forced(s)
 if forced and forced.id and forced.id~=a.moveId then
 for i,move in ipairs(self.adapter:moves(s))do if move.id==forced.id then
@@ -405,12 +401,11 @@ end
 local def=self.adapter:moveDef(a.moveId)
 local targets,targetMode=self:resolvedTargets(s,a,def)
 
-
 local selected=self.adapter:moves(s)[a.moveIndex]
 if a.moveIndex~=0 and (not selected or selected.id~=a.moveId) then
 self:message(self.adapter:name(s.mon).." can no longer use the selected move.");return
 end
-local before=self:captureVitals()
+local before=self:captureVitals();self.vitals=before
 local ids={} for _,t in ipairs(targets) do ids[#ids+1]=t.id end
 local source
 if #targets==0 then
@@ -418,8 +413,21 @@ if self.adapter.performNoTarget then source=self.adapter:performNoTarget(s,a)
 else self:message("There is no target for "..self.adapter:name(s.mon)..".") end
 else source=self.adapter:perform(s,targets,a) end
 self:recordTargetResolution(s,a,targetMode,targets,source,before)
-self:recordVitals(before,source)
+self:recordVitals(before,source);self.vitals=nil
 self:noteFaints(source)
+end
+-- A turn's suffering shows line by line: whatever changed since the last look is told now.
+function Core:settle(faints)
+if not self.settling then return end
+self:recordVitals(self.vitals)
+if faints then self:noteFaints() end
+self.vitals=self:captureVitals()
+end
+function Core:showStatus(s)
+local old=self.vitals and s and self.vitals[s.id]
+if old and old.id==s.battlerId and old.status~=s.mon.status and old.shown~=(s.mon.status or false) then
+old.shown=s.mon.status or false;self:enqueue({kind="status",slot=s.id,battlerId=s.battlerId,status=s.mon.status or false,duration=0,automatic=true,continued=true})
+end
 end
 function Core:captureVitals()
 local out={} for _,id in ipairs(positions) do local s=self.slots[id]
@@ -437,12 +445,10 @@ source.structuralHiddenAfter=hidden==true
 end
 if hidden~=(old.structuralHidden==true) then
 
-
 self:enqueue({kind="visibility",slot=id,battlerId=s.battlerId,
 hidden=hidden==true,duration=0,automatic=true})
 end
 if old.hp~=s.mon.hp then
-
 
 local impact=source and source.slot~=id and source.targetBattlers
 and source.targetBattlers[id]==s.battlerId and source.stage~='charge' and source or nil
@@ -459,7 +465,7 @@ impact.impacts=impact.impacts or {};impact.impacts[#impact.impacts+1]=receiving
 end
 end
 local statusChanged=old.status~=s.mon.status
-if statusChanged then self:enqueue({kind="status",slot=id,battlerId=s.battlerId,status=s.mon.status or false}) end
+if statusChanged and old.shown~=(s.mon.status or false) then self:enqueue({kind="status",slot=id,battlerId=s.battlerId,status=s.mon.status or false}) end
 local stagesChanged=false
 for key,value in pairs(s.stages or {}) do
 if (tonumber(value) or 0)~=(tonumber((old.stages or {})[key]) or 0) then stagesChanged=true;break end
@@ -467,8 +473,6 @@ end
 local impact=source and source.slot~=id and source.stage~='charge' and source.targetBattlers
 and source.targetBattlers[id]==s.battlerId and source
 if impact and old.hp==s.mon.hp and (statusChanged or stagesChanged) then
-
-
 
 local receiving={kind="reaction",slot=id,battlerId=s.battlerId,mon=s.mon,battler=s.battler,
 hp=s.mon.hp,amount=0,sourceSlot=impact.slot,sourceBattlerId=impact.battlerId,
@@ -493,7 +497,8 @@ end
 for _,id in ipairs({"enemy-left","enemy-right"}) do local s=self.slots[id]
 local bench=self:bench("enemy")
 if not s.mon and bench[1] then
-self:occupy(id,bench[1],false);self.phase="present"
+local index=self.tactician and self.aiSkill>=.5 and self.tactician.replacement(self,"enemy",bench) or bench[1]
+self:occupy(id,index,false);self.phase="present"
 self.afterEvents=self.outcome and "finished" or "replace";return
 end
 end
@@ -510,8 +515,9 @@ self.turn=self.turn+1;self.commands={};self.actionQueue={};self.actionIndex=1;se
 self:markParticipants();self:nextCommand()
 end
 
-
-
+function Core:sendLine(side,names)
+return (side=="player" and "Go! " or self.opponent.." sent out ")..names.."!"
+end
 function Core:presentImpact(e,duration)
 if not e or e.presentationConsumed or not e.impactOf then return false end
 local current=self.currentEvent
@@ -529,7 +535,9 @@ function Core:presentNext()
 local e=self.queue[self.qhead]
 if e then
 self.queue[self.qhead]=false;self.qhead=self.qhead+1
-self.currentEvent=e;self.eventTime=0;self.messageText=e.text or ""
+self.currentEvent=e;self.eventTime=0
+-- The line that was up stays while its effect plays.
+if not e.continued or e.text then self.messageText=e.text or "" end
 if e.subject then
 local d=self.display[e.battlerId]
 e.previousHP=d and d.hp or e.subject.hp
@@ -541,14 +549,13 @@ local d=self.display[e.battlerId] or {};self.display[e.battlerId]=d;d.hp=e.hp
 elseif e.kind=="status" then
 local d=self.display[e.battlerId] or {};self.display[e.battlerId]=d;d.status=e.status
 end
-self.log[#self.log+1]={turn=e.turn,kind=e.kind,slot=e.slot,move=e.move,text=e.text,hp=e.hp}
+if e.kind~="cue" then self.log[#self.log+1]={turn=e.turn,kind=e.kind,slot=e.slot,move=e.move,text=e.text,hp=e.hp} end
 if #self.log>80 then table.remove(self.log,1) end
 if self.onEvent then self.onEvent(e) end
 self:bump();return true
 end
 self.queue={};self.qhead=1;self.currentEvent=nil;self.messageText=""
 local phase=self.afterEvents;self.afterEvents=nil
-
 
 if self.onProgression and self.onProgression(phase) then return false end
 self:continueAfterEvents(phase)
@@ -584,8 +591,6 @@ elseif self.phase=="resolving" then self:performNext() end
 end
 function Core:snapshot(options)
 
-
-
 local render=type(options)=="table" and options.view=="render"
 local page=render and options.page or nil
 local selecting=self.phase=="command" or self.phase=="replace"
@@ -597,13 +602,24 @@ format="double",turn=self.turn,phase=self.phase,commandSlot=self.commandSlot,
 message=self.messageText or "",outcome=self.outcome,slots={},party={},nativeRules=self.nativeRules,
 items=itemsNeeded and self.adapter.itemList and self.adapter:itemList() or {},itemApiVersion=1,abilityApiVersion=1,
 limitations={bag=self.adapter.itemList~=nil,sourceMoveFX=self.sourceMoveFX==true,inBattleCheckpoint=false},commandsCommitted=count(self.commands)}
+local unsent={}
+for i=self.qhead,#self.queue do local e=self.queue[i];if e and e.kind=="send" and e.slot then unsent[e.slot]=true end end
+local live=self.currentEvent
+if live and live.kind=="send" and live.presentationPending then unsent[live.slot]=true end
+snap.partyBalls={player={},enemy={}}
+for side,party in pairs({player=self.playerParty,enemy=self.enemyParty}) do
+for i,m in ipairs(party or {}) do
+local shown=self.byMon[m];local d=shown and shown.battlerId and self.display[shown.battlerId]
+snap.partyBalls[side][i]={hp=d and d.hp or m.hp or 0,egg=m.isEgg or m.egg}
+end
+end
 for _,id in ipairs(positions) do local s=self.slots[id];local m=s.mon
 local d=s.battlerId and self.display[s.battlerId]
 snap.slots[#snap.slots+1]={id=id,side=s.side,position=s.position,battlerId=s.battlerId,
 partyIndex=s.partyIndex,name=m and self.adapter:name(m) or "EMPTY",species=m and m.species,
 level=m and m.level,hp=m and ((d and d.hp) or m.hp) or 0,
 maxHP=m and self.adapter:maxHP(m) or 1,status=m and ((d and d.status) or m.status),
-portrait=portraitMon(m,self.adapter),gender=m and m.gender,empty=m==nil,active=m and healthy(m) or false,
+portrait=portraitMon(m,self.adapter),gender=m and m.gender,empty=m==nil,unsent=unsent[id] or nil,active=m and healthy(m) or false,
 committed=self.commands[id]~=nil}
 end
 local event=self.currentEvent
@@ -614,8 +630,8 @@ subject.portrait=copy(subject.portrait)
 if subject.portrait.dvs then subject.portrait.dvs=copy(subject.portrait.dvs) end
 end
 snap.presentation={kind=event.kind,slot=event.slot,battlerId=event.battlerId,
-subject=subject,text=event.text or "",move=event.move,
-elapsed=self.eventTime or 0,duration=event.duration or durations[event.kind] or .6,
+subject=subject,text=event.text or (event.continued and self.messageText) or "",move=event.move,
+elapsed=(self.eventTime or 0)+(event.continued and 10 or 0),duration=event.duration or durations[event.kind] or .6,
 previousHP=event.previousHP,targets=event.targets and copy(event.targets) or nil,
 presentationConsumed=event.presentationConsumed or nil,impacts={}}
 for _,e in ipairs(event.impacts or {}) do

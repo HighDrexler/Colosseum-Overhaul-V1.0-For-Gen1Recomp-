@@ -1,22 +1,3 @@
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 local M={}
 
 local IMPORT_ID="pokemon_colosseum_usa"
@@ -92,8 +73,6 @@ end
 if not info.size or offset+length>info.size then return nil,"import read exceeds source" end
 if length==0 then return "" end
 if sourceBlob==nil then
-
-
 
 if (tonumber(info.size) or 0) > 128*1024*1024 then
 status.largeImportBlocked=true
@@ -265,7 +244,6 @@ if not blockPhysical[0] then return nil,"CISO does not contain logical disc bloc
 local minimum=prefix+CISO_HEADER+used*bs
 if physicalSize<minimum then return nil,("CISO is truncated (needs at least %d bytes, got %d)"):format(minimum,physicalSize) end
 
-
 if physicalSize>minimum+bs+MAX_PREFIX_SCAN then
 return nil,("CISO trailing payload is implausibly large (%d bytes)"):format(physicalSize-minimum)
 end
@@ -285,6 +263,33 @@ if payload>EXPECTED_SIZE then d.trailingBytes=payload-EXPECTED_SIZE end
 return d
 end
 
+-- What the player picked, in words that say how to fix it.
+local function explain(physicalSize,reason)
+local head=readPhysical(0,math.min(64,physicalSize),physicalSize) or ""
+local four=head:sub(1,4)
+local packed=(four:sub(1,3)=="RVZ" and "RVZ") or (four:sub(1,3)=="WIA" and "WIA") or (four=="\1\192\11\177" and "GCZ")
+if packed then
+return "This is a compressed "..packed.." image. In Dolphin, right-click the game, choose Convert File and pick ISO, then import the ISO."
+end
+if four:sub(1,2)=="PK" or four:sub(1,2)=="7z" or four:sub(1,4)=="Rar!" then
+return "This is an archive. Unpack it and import the disc image inside."
+end
+if #head>=0x20 and be32(head,0x1C+1)==0xC2339F3D then
+local id=head:sub(1,6)
+local region=({P="European",J="Japanese"})[id:sub(4,4)]
+if id:sub(1,3)=="GC6" and region then
+return "This is the "..region.." version of Pokemon Colosseum. The mod reads the USA version (GC6E01)."
+end
+if id:sub(1,3)~="GC6" then
+return "This is a different GameCube game ("..id:gsub("[^%w]","?").."). The mod needs Pokemon Colosseum (USA)."
+end
+return "This copy of Pokemon Colosseum (USA) is incomplete or damaged. Make a fresh copy of your disc and import that. ("..tostring(reason)..")"
+end
+if head:sub(1,4)=="CISO" then
+return "This CISO file is incomplete or damaged. Make a fresh copy of your disc and import that. ("..tostring(reason)..")"
+end
+return "This file is not a GameCube disc image. Import your copy of Pokemon Colosseum (USA) as .iso, .gcm or .ciso."
+end
 local function detect()
 if descriptor then return descriptor end
 local upstream,physicalSize=baseInfo();if not upstream then return nil,physicalSize end
@@ -307,7 +312,7 @@ elseif why then lastReason=why end
 end
 end
 if not descriptor then
-return nil,lastReason or "source is not a structurally valid Pokemon Colosseum USA GC6E01 ISO/GCM/CISO"
+return nil,explain(physicalSize,lastReason or "unreadable header"),true
 end
 local d=descriptor
 status.container=(d.container=="ciso" and "CISO")
@@ -324,7 +329,7 @@ end
 local imports={}
 function imports:info(id)
 if id~=IMPORT_ID then return nil,"unknown import: "..tostring(id) end
-local d,err=detect();if not d then return nil,err end
+local d,err,rejected=detect();if not d then return nil,err,rejected end
 local out=copyInfo(d.upstream)
 out.id=IMPORT_ID;out.size=EXPECTED_SIZE;out.logicalSize=EXPECTED_SIZE
 out.physicalSize=d.physicalSize;out.container=d.container;out.validated=true;out.normalized=true
@@ -343,12 +348,6 @@ descriptor=nil
 if type(base.release)=="function" then pcall(base.release,base) end
 status.sourceBuffered=false
 return true
-end
-function imports:physicalInfo()
-local d,err=detect();if not d then return nil,err end
-return {container=d.container,physicalSize=d.physicalSize,logicalSize=EXPECTED_SIZE,
-containerOffset=d.containerOffset or d.rawOffset or 0,blockSize=d.blockSize,
-usedBlocks=d.usedBlocks,fstFiles=d.fst and d.fst.fileCount or 0,structuralValidated=true}
 end
 return imports
 end

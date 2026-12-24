@@ -1,11 +1,7 @@
-
-
-
 local V=...
 local M={version=2,starts=0,sourceStarts=0,nativeAudioFallbacks=0,joinedImpacts=0,lastError=nil}
 local function copy(t)local out={};for k,v in pairs(t or {})do out[k]=v end;return out end
 local function record(s,id,token)
-
 
 if token then return s.actors[token] end
 local slot=s.core.slots[id];return slot and s.actors[slot.battlerId]
@@ -25,15 +21,12 @@ end
 local records={player=record(s,m.source,m.sourceBattlerId),enemy=record(s,m.target,m.targetBattlerId)}
 for side,id in pairs({player=m.source,enemy=m.target})do
 
-
 local x,z,dx,dz=V.DoublesPresenter.actorAnchor(s.context,id)
 ctx.arena[side]={x,z}
 local a=records[side] and records[side].actor
 if a and a.matrix then a:matrix(x,ctx.groundY or 0,z,dx,dz) end
 end
 local C,W,H=V.CurrentSpriteModels,V.WazaSequenceRuntime,V.WazaHandlers
-
-
 
 ctx.cbeRetailScaleSelectors={};ctx.cbeRetailScaleSelectorsComplete=true
 if C and type(C.retailScaleSelector)=="function" then
@@ -51,7 +44,6 @@ local world=m.world
 if not world then
 world={active={},particles={},models={},effects={},controllers={player={},enemy={}}};m.world=world
 end
-
 
 local active,last,particles=W and W.active,W and W.last,C.moveFxActive
 local models,effects,controllers,lastModel
@@ -96,21 +88,7 @@ sourceBattlerId=e.kind=='move' and e.battlerId or e.sourceBattlerId or e.battler
 targetBattlerId=e.kind=='move' and (e.targetBattlers or {})[target] or e.battlerId,
 age=0,role=(e.kind=='damage' or e.kind=='reaction') and 'damage' or 'attack'}
 end
-local function hasSourceTransit(spec,moveId)
-local C=V.CurrentSpriteModels
-if not (type(spec)=='table' and C and C.particleTransitSpan) then return false end
-for _,phase in ipairs(spec.wazaPhases or {})do
-local name=tostring(phase.name or ''):lower()
-if not name:match('^damage') and name~='status' then
-for _,entry in ipairs(phase.entries or {})do
-if entry.kind=='particle' and C:particleTransitSpan(moveId,'attack',entry)~=100 then return true end
-end
-end
-end
-return false
-end
 function M.begin(s,e)
-
 
 if e.presentationConsumed then e.presentationPending=nil;e.duration=0;e.automatic=true;return end
 M.finish(s)
@@ -134,18 +112,11 @@ local duration=a and a.stateDuration and a:stateDuration(m.role=='damage' and 'h
 m.bodyDuration=math.max(.4,tonumber(duration) or .95)
 local sourcePoints
 
-
-
-
-
 if spec then
 local points=a and a.wazaTimingPoints and a:wazaTimingPoints()
 m.timingPoints=points
 sourcePoints=points
 if m.role=='damage' and type(points)=='table' and tonumber(points[1]) and points[1]>0 then
-
-
-
 
 sourcePoints={};for i,v in ipairs(points)do sourcePoints[i]=v-points[1]end
 m.receivingOrigin=points[1]
@@ -156,15 +127,11 @@ allowPartial=not sourceOwned,globalTimingPoints=sourcePoints,presentationFrames=
 end)
 if m.instance then M.sourceStarts=M.sourceStarts+1 elseif m.role=='attack' then M.lastError=tostring(m.error) end
 
-
 local H=V.WazaHandlers
 if m.instance and m.world and H and H.sideWorlds then H.sideWorlds[m.world]=true end
 elseif e.move then M.lastError='Source move not cached: '..tostring(e.move) end
 if not m.instance and sourceOwned and V.Gen3Presentation and V.Gen3Presentation.failSourceMove then
 local fellBack=V.Gen3Presentation.failSourceMove(rootEvent,m.error or M.lastError or 'source Waza chapter could not start')
-
-
-
 
 if fellBack and spec and V.WazaSequenceRuntime and V.WazaSequenceRuntime.hasVisibleRole
 and V.WazaSequenceRuntime:hasVisibleRole(spec,m.role) then
@@ -187,23 +154,16 @@ if not ready then nativeAudio(s,m) end
 end
 if m.parent and not e.statusVisual then
 
-
 if s.core.presentImpact and s.core:presentImpact(e,m.bodyDuration) then
 M.joinedImpacts=M.joinedImpacts+1
 m.parent.impactStarted=true;m.parent.impactAge=0
 end
 else e.duration=m.bodyDuration end
 if m.role=='attack' then
-local points=m.timingPoints or {}
-local timing=tonumber(points[2])
-if not timing or timing<=0 then timing=tonumber(points[1]) end
-if not timing or timing<=0 or timing/60>m.bodyDuration then timing=m.bodyDuration*60*.58;m.impactTimingFallback=true end
-m.impactTime=math.max(.08,timing/60)
+m.impactTime,m.impactTimingFallback=V.BattleDirector.impactTime(m.timingPoints,m.bodyDuration)
 local id=tonumber(m.spec and m.spec.moveId)
 
-
-
-m.awaitTransit=hasSourceTransit(m.spec,id)
+m.awaitTransit=V.BattleDirector.sourceTransit(m.spec,id)
 end
 end
 local function updateChannel(s,m,dt)
@@ -262,8 +222,6 @@ if not a then start(s,m,nil) end
 end
 end
 
-
-
 if m.startReady and not m.started then start(s,m,m.startActor);m.startReady=nil end
 if m.requested and not m.started and m.age>2 then start(s,m,nil) end
 if not m.started then return end
@@ -283,7 +241,6 @@ local particlePending=scope(s,m,function()
 return V.CurrentSpriteModels.hasDoublesWazaParticles and V.CurrentSpriteModels:hasDoublesWazaParticles(m.instance)
 end)
 
-
 local hold=m.role=='damage' and math.min(m.bodyDuration,M.DAMAGE_HOLD) or m.bodyDuration
 if (sourceDone and not particlePending and not m.audioRunner and m.chapterAge>=hold) or m.chapterAge>32 then
 if m.chapterAge>32 then M.timeouts=(M.timeouts or 0)+1;M.lastError='Doubles source chapter timeout: '..tostring(m.event.move);s.presentationError=M.lastError end
@@ -294,42 +251,21 @@ local function readyForImpact(m)
 local timingReady=(m.chapterAge or 0)>=(m.impactTime or .5)
 if not m.awaitTransit then return timingReady end
 
-
-
 if not timingReady then return false end
 
-
-
-local C=V.CurrentSpriteModels
-if C and C.particleTransitSpan then
-for _,fx in ipairs(m.world and m.world.particles or {})do
-local span=C:particleTransitSpan(m.spec and m.spec.moveId,'attack',fx.wazaEntry)
-if span~=100 and not fx.modelLinked then
-for _,p in ipairs(fx.vm and fx.vm.particles or {})do
-local progress=C.particleTransitProgress and C:particleTransitProgress(fx,p)
-local arrived=(progress~=nil and progress>=.90) or (progress==nil and p.position and (tonumber(p.position[3]) or 0)>=span*.90)
-if p.alive~=false and arrived then
+if V.BattleDirector.arrived(m.world and m.world.particles,m.spec and m.spec.moveId) then
 m.impactTimingSource='source-waza+particle-arrival';return true
 end
-end
-end
-end
-end
-
-
 if m.done or (not m.instance and (m.chapterAge or 0)>=(m.impactTime or .5)) then
 m.impactTimingSource='source-unavailable-or-finished';return true
 end
 return false
 end
 
-
-
 M.DAMAGE_HOLD=.50
 function M.presentationDt(s,dt)
 local TP=V.TrainerPerformance
 local speed=TP and TP.speed and TP.speed(s and s.context) or 1
-
 
 local T=V.BattleTempo
 local ctx=s and s.context
@@ -349,8 +285,6 @@ local child=channel(e);child.parent=m
 m.channels[#m.channels+1]=child
 end
 end
-
-
 
 if #(m.event.impacts or {})==0 and m.event.statusMove and m.spec and m.spec.phaseSelection
 and m.spec.phaseSelection.damage then
@@ -377,11 +311,6 @@ end
 if m.impactStarted then m.impactAge=(m.impactAge or 0)+dt end
 if allDone and (m.impactsQueued or #(m.event.impacts or {})==0) then M.finish(s,true) end
 end
-
-
-
-
-
 
 function M.sourceCameraPose(s)
 local m=s and s.movePresentation;local H=V.WazaHandlers
@@ -419,7 +348,6 @@ end)
 end
 end
 end
-
 
 function M.applyOwnerModulation(s,m)
 local H=V.WazaHandlers
@@ -483,6 +411,29 @@ if not track.done and side and c and c[side] and c[side].motionFrozen then retur
 end
 return dt
 end
+-- A move that takes a Pokemon along: where to, for the one being drawn.
+function M.carry(s,r)
+local m=s and s.movePresentation;local H=V.WazaHandlers
+if not (m and H and H.carry and r.actor) or r.actor.state=='faint' then return nil end
+for _,track in ipairs(m.channels or {m}) do
+local side=(r.battlerId==track.sourceBattlerId) and 'player' or ((r.battlerId==track.targetBattlerId) and 'enemy')
+local carried=side and track.world and H.carry(r.actor,side,track.world)
+if carried then return carried end
+end
+end
+-- For the doll of a substitute, as the single battles ask it of WazaHandlers.
+function M.doll(s,r)
+local m=s and s.movePresentation;local H=V.WazaHandlers
+if not (m and H and H.dollCue) then return false,false end
+local cued,busy=false,false
+for _,track in ipairs(m.channels or {m}) do
+if not track.done and r.battlerId==track.sourceBattlerId and track.role~='damage' then
+busy=true
+if track.world and H.dollCue('player',track.world) then cued=true end
+end
+end
+return cued,busy
+end
 function M.visible(s,r)
 if r.structuralHidden then return false end
 local m=s.movePresentation;if not m then return true end
@@ -502,5 +453,4 @@ particles=track.world and #track.world.particles or 0}
 end
 return {version=M.version,channels=channels,joinedImpacts=M.joinedImpacts,timeouts=M.timeouts or 0,lastError=M.lastError}
 end
-M._test={scope=scope,channel=channel,readyForImpact=readyForImpact,hasSourceTransit=hasSourceTransit}
 return M

@@ -1,7 +1,7 @@
 {
   "id": "COLOSSEUM_OVERHAUL",
   "name": "Colosseum Overhaul",
-  "version": "3.3.11",
+  "version": "4.0.0",
   "author": "Community",
   "api": 2,
   "entry": "main.lua",
@@ -45,8 +45,14 @@
     {
       "id": "pokemon_colosseum_usa",
       "name": "Pokemon Colosseum (USA) Disc",
-      "description": "Pokemon Colosseum USA GC6E01 source. Current Gen1Recomp validates required imports before this mod runs; this manifest accepts the canonical USA ISO and the specifically tested CISO digest listed below. Other scrubbed, trimmed, recompressed, or differently generated CISO images may be rejected by the launcher before the mod can inspect their structure. This mod continues to require the canonical 24/24 source-audio cache before its custom runtime is installed; a failed or interrupted audio render is retained for retry rather than silently downgraded to native music.",
+      "description": "Your own copy of Pokemon Colosseum (USA) as an .iso, .gcm or .ciso file. Trimmed and scrubbed copies work too. RVZ, WIA and GCZ files must be converted to ISO first (in Dolphin: right-click the game, Convert File).",
       "file": "pokemon_colosseum_usa.iso",
+      "verify": "mod",
+      "extensions": [
+        ".iso",
+        ".gcm",
+        ".ciso"
+      ],
       "md5": [
         "e3f389dc5662b9f941769e370195ec90",
         "a2d58d82c6b76b42653dcd25c8966de7"

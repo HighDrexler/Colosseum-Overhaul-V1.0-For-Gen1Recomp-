@@ -1,8 +1,3 @@
-
-
-
-
-
 local V=... or {}
 local R=assert(V.ColosseumDexRuntime,'ColosseumDexRuntime required')
 local Owned=assert(V.ColosseumDexOwnedStorage,'ColosseumDexOwnedStorage required')
@@ -58,10 +53,6 @@ if not isOurs(save) then return save,nil,{changed=false} end
 
 if not hasSidecar(save) and not hasExtended(save) then return save,nil,{changed=false} end
 
-
-
-
-
 local normalized=save
 if gen==1 and save.boxes==nil and save.box~=nil then
 local ok,Boxes=pcall(req,'src.pokemon.Boxes')
@@ -91,8 +82,6 @@ end
 local restored,err=Owned.hydrate(save,gen,registry)
 if not restored then return nil,err end
 
-
-
 restored.modData[Codec.BUCKET]=nil
 if DexState and DexState.reconcileOwned then
 local reconciled,e=DexState.reconcileOwned(restored,gen,registry)
@@ -113,10 +102,8 @@ if not delegate or not delegate.isOurs(save) then return record.save(save,...) e
 local ok,disk,err=pcall(delegate.prepare,save)
 if not ok or not disk then return false,delegate.report(ok and err or disk) end
 
-
 local encoded,why=pcall(record.serializer.encode,disk)
 if not encoded then return false,delegate.report(why) end
-
 
 if delegate.hasSidecar(disk) then
 local restored,e=delegate.restore(disk)
@@ -126,7 +113,6 @@ local ret=pack(pcall(record.save,disk,...))
 if not ret[1] then return false,delegate.report(ret[2]) end
 if ret[2]~=true then delegate.report(ret[3] or 'host writer returned failure');return unpack(ret,2,ret.n) end
 if disk~=save then
-
 
 if disk.meta~=nil then save.meta=disk.meta end
 if disk.savedAt~=nil then save.savedAt=disk.savedAt end
@@ -183,5 +169,4 @@ out.ready=false;out.blocker='save bridge was replaced after installation'
 end
 return out
 end
-B._test={hasExtended=hasExtended,isOurs=isOurs}
 return B

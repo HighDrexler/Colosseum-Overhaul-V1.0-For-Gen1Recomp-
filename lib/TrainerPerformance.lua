@@ -4,9 +4,6 @@ local A={}
 local function clamp(v,a,b) if v<a then return a elseif v>b then return b else return v end end
 local function smooth(t) t=clamp(t,0,1);return t*t*(3-2*t) end
 
-
-
-
 local BASE={
 label="BALANCED",tempo=1.00,energy=1.00,composure=1.00,lead=1,
 commandTurn=-.052,sendTurn=-.080,openingTurn=.045,lossTurn=.035,victoryTurn=-.045,
@@ -56,7 +53,6 @@ if not speed or speed~=speed or speed<1 then speed=1 end
 return speed
 end
 
-
 function A.realDt(ctx,dt,clock)
 local requested=math.max(0,tonumber(dt) or 0)
 local frame=ctx and ctx.services and ctx.services.presentationFrameClock
@@ -77,9 +73,6 @@ return step
 end
 function A.pokemonDt(ctx,dt,actor)
 
-
-
-
 if actor and actor.state=='idle' and not actor.pendingFaint and not actor.pendingRecall then
 return A.realDt(ctx,dt)
 end
@@ -92,9 +85,6 @@ if current=="defeat" or current=="victory" then return false end
 local duration=currentDuration or DURATIONS[current] or 0
 if current and age<duration and (current=="throw" or current=="sendout" or current=="recall")
 and newKind~="defeat" and newKind~="victory" then return false end
-
-
-
 
 if current==newKind and age<.88 then return false end
 local reactionFamily={brace=true,concern=true}
@@ -131,13 +121,6 @@ if type(v)=="number" and k~="armLead" and k~="headEnergy" and k~="weightEnergy" 
 end
 return m
 end
-
-
-
-
-
-
-
 
 local GESTURE_KIND={opening=true,throw=true,sendout=true,recall=true,command=true,approval=true,victory=true}
 local REACTION_KIND={brace=true,concern=true,frustration=true,defeat=true}
@@ -176,7 +159,6 @@ local amp=clamp(raw*(tonumber(p.gesture) or 1),0,1)
 local w=adjacentWeights(amp)
 for i=1,5 do out["gesture"..i]=w[i] or 0 end
 
-
 out.command=(w[1] or 0)+(w[2] or 0)*.55
 out.arm=(w[2] or 0)*.45+(w[3] or 0)+(w[4] or 0)*.55
 out.settle=(w[4] or 0)*.45+(w[5] or 0)
@@ -190,11 +172,9 @@ end
 return out
 end
 
-
-
 function A.motion(id,kind,t,strength,side)
 local p=cloneProfile(id);local m=zero(p)
-if not kind or (p.id=="red" and kind=="victory") then return m end
+if not kind then return m end
 local d=A.duration(id,kind);local u=clamp((tonumber(t) or 0)/math.max(.001,d),0,1)
 if kind=='defeat' then u=math.min(u,.58) end
 local e=p.energy or 1;local g=p.gesture or 1;local r=p.reaction or 1;local w=p.weight or 1
@@ -219,9 +199,6 @@ elseif u<.76 then local q=smooth((u-.52)/.24);m.arm=(.58*(1-q)+.14*q)*g;m.comman
 else local q=1-smooth((u-.76)/.24);m.arm=.14*g*q;m.settle=.62*q;m.turn=sendTurn*.28*q;m.forward=-.028*w*q;m.lean=-.010*q end
 elseif kind=="recall" then
 
-
-
-
 if u<.14 then local q=smooth(u/.14);m.shift=-.22*w*q;m.arm=.18*g*q;m.turn=-sendTurn*.55*q;m.forward=.030*w*q;m.lean=-.020*w*q;m.look=.08*q
 elseif u<.36 then local q=smooth((u-.14)/.22);m.shift=-.22*w;m.arm=(.18+.46*q)*g;m.command=.28*g*q;m.turn=-sendTurn*(.55+.45*q);m.forward=.030*w-.052*w*q;m.lean=-.020*w+.042*w*q;m.look=.10
 elseif u<.62 then m.shift=-.20*w;m.arm=.64*g;m.command=.28*g;m.turn=-sendTurn;m.forward=-.022*w;m.lean=.022*w;m.look=.10
@@ -234,8 +211,6 @@ elseif u<.58 then m.command=.78*g;m.arm=.12*g;m.turn=cmdTurn*1.12;m.forward=-.04
 elseif u<.84 then local q=smooth((u-.58)/.26);m.command=.78*g*(1-q);m.arm=.12*g*(1-q);m.settle=.46*q;m.turn=cmdTurn*1.12*(1-q);m.forward=-.046*w*(1-q);m.lean=.034*w*(1-q)-.010*q;m.look=.10*(1-q)
 else local q=1-smooth((u-.84)/.16);m.settle=.48*q;m.look=.025*q end
 elseif kind=="approval" then
-
-
 
 if u<.16 then local q=smooth(u/.16);m.command=.34*g*q;m.shift=-.08*w*q;m.turn=winTurn*.45*q;m.look=.08*q
 elseif u<.46 then local q=smooth((u-.16)/.30);m.command=(.34+.16*q)*g;m.arm=.12*g*q;m.shift=-.08*w;m.turn=winTurn*.45;m.look=.10;m.bob=.006*p.bounce*q
@@ -280,9 +255,6 @@ end
 function A.idle(id,age,kind,actionAge,strength,side)
 local p=cloneProfile(id);age=tonumber(age) or 0
 
-
-
-if p.id=="red" and kind=="victory" then kind=nil end
 local live=smooth((age-.48)/.70);local idle=p.idle or 1;local comp=p.composure or 1
 local phase=(#tostring(id or "")*0.37)%2.7
 local breath=clamp((.105+.032*math.sin(age*1.36+phase)+.012*math.sin(age*.51+1.2+phase))*live*idle,.015,.18)
@@ -314,9 +286,6 @@ out.hairSway=clamp(-bodyTurn*1.10-bodyShift*1.20,-.115,.115);out.hairBounce=clam
 end
 out.sourceAuthority=clamp(tonumber(p.sourceAuthority) or 0,0,1)
 
-
-
-
 if kind and out.sourceAuthority>=.75 then
 local src=sourceTimeline(id,kind,actionAge,strength)
 out.command=src.command;out.arm=src.arm;out.settle=src.settle
@@ -327,8 +296,6 @@ out["reaction"..i]=src["reaction"..i] or 0
 end
 end
 
-
-
 local residual=kind and (1-out.sourceAuthority*.995) or (1-out.sourceAuthority*.97)
 out.lean=(out.lean or 0)*residual;out.turn=(out.turn or 0)*residual
 out.bob=(out.bob or 0)*residual;out.sway=(out.sway or 0)*residual
@@ -337,11 +304,6 @@ out.nativeKind=kind;out.nativeAge=age;out.nativeActionAge=actionAge or 0
 out.nativeDuration=A.duration(id,kind);out.nativeStrength=strength or 1
 return out
 end
-
-
-
-
-
 
 local DYNAMIC_KEYS={
 "breath","look","arm","shift","settle","lean","turn","bob","sway",
@@ -360,7 +322,7 @@ return {id=tostring(id or "balanced"),current={},velocity={}}
 end
 function A.resetState(state,id)
 state=state or {}
-state.id=tostring(id or state.id or "balanced");state.current={};state.velocity={}
+state.id=tostring(id or state.id or "balanced");state.current={};state.velocity={};state.last=nil;state.from=nil;state.ahead=nil;state.whole=nil
 return state
 end
 function A.step(state,id,age,kind,actionAge,strength,side,dt)
@@ -368,8 +330,6 @@ state=state or A.newState(id);id=tostring(id or state.id or "balanced"):lower();
 dt=math.max(0,tonumber(dt) or 0)
 if dt~=dt or dt==math.huge then dt=0 end
 local target=A.idle(id,age,kind,actionAge,strength,side)
-
-
 
 local p=cloneProfile(id);local continuity=tonumber(p.continuity) or 1
 local sourceKeys={breath=true,look=true,arm=true,shift=true,settle=true,command=true,brace=true,
@@ -379,19 +339,14 @@ for _,k in ipairs(DYNAMIC_KEYS) do
 local x=tonumber(state.current[k]);local goal=tonumber(target[k]) or 0;if x==nil then x=goal end
 if sourceKeys[k] and kind and k~="breath" and k~="look" then
 
-
-
-
 x=goal;state.velocity[k]=0
 elseif sourceKeys[k] then
-
 
 local rate=(math.abs(goal)>math.abs(x) and 6.8 or 5.8)/continuity
 local q=1-math.exp(-rate*dt);x=x+(goal-x)*q;state.velocity[k]=0
 else
 local vel=tonumber(state.velocity[k]) or 0
 local tune=RESPONSE[k] or {10,7};local stiffness=tune[1]/continuity;local damping=tune[2]/math.sqrt(continuity)
-
 
 local remaining=math.min(dt,.5)
 while remaining>0 do
@@ -415,8 +370,6 @@ local p=cloneProfile(id);motion=motion or {};local w=p.weight or 1
 local authority=clamp(tonumber(motion.sourceAuthority) or tonumber(p.sourceAuthority) or 0,0,1)
 local residual=1-authority*.99
 return {
-
-
 
 pitch=((motion.command or 0)*.025-(motion.brace or 0)*.016-(motion.arm or 0)*.004-(motion.shift or 0)*.010+(motion.lean or 0)*.28)*w*residual,
 roll=((motion.shift or 0)*.016-(motion.command or 0)*.008+(motion.arm or 0)*.003+clamp((motion.sway or 0)*.10,-.006,.006))*w*residual,

@@ -1,7 +1,3 @@
-
-
-
-
 local N={}
 N[1]="BULBASAUR"
 N[2]="IVYSAUR"
@@ -124,9 +120,6 @@ N[118]="GOLDEEN"
 N[119]="SEAKING"
 N[120]="STARYU"
 N[121]="STARMIE"
-
-
-
 
 N[122]="MR_MIME"
 N[123]="SCYTHER"

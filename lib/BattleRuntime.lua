@@ -50,12 +50,6 @@ end
 return nil
 end
 
-
-
-
-
-
-
 local function mobileSinglesPrewarmSafe(battle)
 if type(battle)~="table" then return false end
 if battle.enemySendingOut or battle.sendingOut or battle.growIn or battle.shrinkOut then return false end
@@ -80,7 +74,6 @@ battle=Compat and Compat.prepare(battle) or battle
 return {battle=battle,game=(battle and battle.game) or mod.game}
 end
 
-
 local unpackArgs=table.unpack or unpack
 local function installCaptureSoundBridge()
 local req=V.engineRequire or require
@@ -96,8 +89,6 @@ R.captureSoundWrapper=function(...)
 local args={...}
 local requested
 
-
-
 for i=1,math.min(3,#args) do
 if type(args[i])=="string" and args[i]=="Caught_Mon" then requested=args[i];break end
 end
@@ -106,8 +97,6 @@ and type(PlayerTrainer.suppressesNativeCaughtAudio)=="function" then
 local okOwn,owned=pcall(PlayerTrainer.suppressesNativeCaughtAudio,PlayerTrainer,contextFor(R.activeBattle))
 if okOwn and owned==true then
 R.nativeCaughtSuppressed=(tonumber(R.nativeCaughtSuppressed) or 0)+1
-
-
 
 return nil
 end
@@ -122,9 +111,6 @@ if not (R.activeBattle and MoveFXOwnership and type(MoveFXOwnership.ownsNativeAu
 local okOwn,owned=pcall(MoveFXOwnership.ownsNativeAudio,MoveFXOwnership,R.activeBattle)
 return okOwn and owned==true
 end
-
-
-
 
 if type(Sound.playMove)=="function" and Sound.playMove~=R.movePlayWrapper then
 local innerMove=Sound.playMove;R.movePlayInner=innerMove
@@ -151,9 +137,6 @@ local battle=(type(payload)=="table" and payload.battle) or R.activeBattle
 battle=Compat and Compat.prepare(battle) or battle
 local ctx=contextFor(battle)
 
-
-
-
 if name=="battle.battler_switched" and PokemonActors and type(PokemonActors.prewarmSwitch)=="function" then
 local side
 if BattleSides and type(BattleSides.payload)=="function" then
@@ -176,10 +159,6 @@ pcall(MoveFXOwnership.event,MoveFXOwnership,ctx,name,payload)
 end
 if StandaloneHost then StandaloneHost.event(name,payload) end
 
-
-
-
-
 local standaloneActive=false
 if StandaloneHost and type(StandaloneHost.status)=="function" then
 local ok,status=pcall(StandaloneHost.status)
@@ -188,9 +167,6 @@ end
 if not standaloneActive and CurrentSpriteModels and type(CurrentSpriteModels.event)=="function" then
 pcall(CurrentSpriteModels.event,CurrentSpriteModels,ctx,name,payload)
 end
-
-
-
 
 if name=="battle.ball_thrown" and Camera and StadiumBridge and StadiumBridge.usesCamera(battle) then
 pcall(Camera.event,Camera,ctx,name,payload)
@@ -206,16 +182,12 @@ battle=Compat and Compat.prepare(battle) or battle
 if not battle then return end
 local entryStart=wallNow()
 
-
-
-
 if ArenaCatalog and ArenaCatalog.releaseBattle then ArenaCatalog.releaseBattle() end
 if ResidentPrewarm and ResidentPrewarm.cancelViewer then ResidentPrewarm.cancelViewer() end
 if PokemonActors and PokemonActors.cancelPartyPrewarm then PokemonActors.cancelPartyPrewarm() end
 R.activeBattle=battle
 R.pendingEnd=nil
 if MOBILE_RUNTIME then androidActionWarmNextAt=wallNow() end
-
 
 installCaptureSoundBridge()
 if BattleDirector and type(BattleDirector.begin)=="function" then
@@ -233,38 +205,13 @@ if BattleArtBridge and type(BattleArtBridge.install)=="function" then
 pcall(BattleArtBridge.install)
 end
 
-
-
-
-
-
-
-
 pcall(StandaloneHost.install,true)
 
-
-
-
-
-
-
-
-
-
-
-
 if StadiumBridge then StadiumBridge.setDelegated(false) end
-
-
-
-
 
 local hostStart=wallNow()
 local began=StandaloneHost.begin(battle)
 local hostEnd=wallNow()
-
-
-
 
 local modelStart=wallNow()
 if began and PokemonActors and type(PokemonActors.prewarmBattle)=="function" then
@@ -281,7 +228,6 @@ androidDeferred=ANDROID_RUNTIME and true or false,mobileDeferred=MOBILE_RUNTIME 
 if NativeTrainerSprites then
 if began then NativeTrainerSprites:begin({battle=battle})
 else
-
 
 NativeTrainerSprites:finish({battle=battle})
 end
@@ -303,8 +249,6 @@ pcall(PokemonActors.cancelBattlePrewarm,"battle-ended")
 end
 local hostFinishEnd=wallNow()
 
-
-
 if not standaloneWasActive and CurrentSpriteModels and type(CurrentSpriteModels.finish)=="function" then
 pcall(CurrentSpriteModels.finish,CurrentSpriteModels,contextFor(battle),reason or "battle.ended")
 end
@@ -317,51 +261,25 @@ if MoveFXOwnership and type(MoveFXOwnership.finish)=="function" then
 pcall(MoveFXOwnership.finish,MoveFXOwnership,contextFor(battle),reason or "battle.ended")
 end
 
-
-
-
-
-
 local pokemonTrimMs,wazaTrimMs,randomPrimeMs=0,0,0
 if MOBILE_RUNTIME then
 if PokemonActors and type(PokemonActors.trimRuntimeMemory)=="function" then
 local t0=wallNow()
 
-
-
-
-
 pcall(PokemonActors.trimRuntimeMemory,{game=battle and battle.game,keepParty=6,keepRecent=3,softLimit=9})
 pokemonTrimMs=math.max(0,(wallNow()-t0)*1000)
 end
-
-
-
-
 
 if WazaHandlers and type(WazaHandlers.trimRuntimeMemory)=="function" then
 local t0=wallNow();pcall(WazaHandlers.trimRuntimeMemory);wazaTrimMs=math.max(0,(wallNow()-t0)*1000)
 end
 
-
-
-
-
-
 end
-
-
-
-
-
-
-
 
 local game=battle and battle.game
 if game and ArenaCatalog and type(ArenaCatalog.selected)=="function" and ArenaCatalog.selected(game)=="random"
 and type(ArenaCatalog.primeRandom)=="function" then
 local t0=wallNow();pcall(ArenaCatalog.primeRandom,game);randomPrimeMs=math.max(0,(wallNow()-t0)*1000)
-
 
 if ResidentPrewarm and type(ResidentPrewarm.queueArena)=="function" then
 pcall(ResidentPrewarm.queueArena,game,"post-battle-random")
@@ -379,16 +297,6 @@ local function endBattle(payload)
 dispatch("battle.ended",payload)
 local battle=(type(payload)=="table" and payload.battle) or R.activeBattle
 battle=Compat and Compat.prepare(battle) or battle
-
-
-
-
-
-
-
-
-
-
 
 R.pendingEnd=battle
 R.pendingEndSince=wallNow()
@@ -428,33 +336,17 @@ if R.activeBattle and not stateChanged and MoveFXExtractor and MoveFXExtractor.p
 MoveFXExtractor.pumpPrefetch(1,2)
 end
 
-
-
-
 if not stateChanged and V.BattleCache and V.BattleCache.runtimeStatus
 and V.BattleCache.pumpRuntimePreparation then
 local held=V.BattleCache.runtimeStatus(game)
 if held and held.owner==topAfter and held.waitingForModels and not held.error then
-V.BattleCache.pumpRuntimePreparation(game,3)
+V.BattleCache.pumpRuntimePreparation(game,V.BattleCache.frameBudgetMs()*.75)
 return
 end
 end
 if not R.activeBattle and not stateChanged then
 
-
-
-
-
-
-
-
-
 local onOverworld=FrameWork and FrameWork.isOverworld(game,topAfter) or (topAfter and topAfter.isOverworld==true)
-
-
-
-
-
 
 if onOverworld and not R.pendingEnd then
 local post=V.MtBattlePostBattleFlow
@@ -478,18 +370,14 @@ if ResidentPrewarm and type(ResidentPrewarm.pump)=="function" then
 if onOverworld or viewerWork or hardCacheWork then pcall(ResidentPrewarm.pump,game) end
 elseif onOverworld and PokemonActors and type(PokemonActors.pumpPartyPrewarm)=="function" then
 
-
 pcall(PokemonActors.pumpPartyPrewarm,game)
 end
-
-
 
 if onOverworld and MOBILE_RUNTIME and perfNow>=androidGcNextAt and PokemonActors and type(PokemonActors.gcStep)=="function" then
 pcall(PokemonActors.gcStep,24);androidGcNextAt=perfNow+0.18
 end
 elseif R.activeBattle and not stateChanged and ResidentPrewarm
 and ResidentPrewarm.viewerActive and ResidentPrewarm.viewerActive() then
-
 
 pcall(ResidentPrewarm.pump,game,true)
 elseif R.activeBattle and not stateChanged and PokemonActors
@@ -499,8 +387,6 @@ if StandaloneHost and type(StandaloneHost.status)=="function" then
 local okStatus,status=pcall(StandaloneHost.status)
 presented=okStatus and type(status)=="table" and status.presented==true and status.failOpen~=true
 end
-
-
 
 local doublesActive=false
 if V.DoublesRuntime and type(V.DoublesRuntime.combat)=="function" then
@@ -521,19 +407,12 @@ pcall(PokemonActors.pumpActionPrewarm,1,3)
 end
 elseif R.activeBattle and not stateChanged and perfNow>=androidActionWarmNextAt and PokemonActors and type(PokemonActors.pumpActionPrewarm)=="function" then
 
-
-
 pcall(PokemonActors.pumpActionPrewarm,1);androidActionWarmNextAt=perfNow+0.07
 end
 end
 function R.attachFrame(game)
 return FrameWork and FrameWork.attach(game,R.runWorkFrame) or false
 end
-
-
-
-
-
 
 function R.closeWithoutResult(battle,reason)
 battle=Compat and Compat.prepare(battle) or battle
@@ -559,20 +438,10 @@ installCaptureSoundBridge()
 if mod.hooks and type(mod.hooks.wrap)=="function" then
 mod.hooks:wrap("input.step",function(next,game,dt)
 
-
-
-
-
 local topBefore=stackTop(game)
 local result=next(game,dt)
 local topAfter=stackTop(game)
 local stateChanged=topBefore~=topAfter
-
-
-
-
-
-
 
 if R.pendingEnd and not (Compat and Compat.isGen2Battle(R.pendingEnd)) then
 local stillBattle=false
@@ -592,15 +461,11 @@ if BattleDirector and R.activeBattle and type(BattleDirector.update)=="function"
 pcall(BattleDirector.update,BattleDirector,contextFor(R.activeBattle),dt)
 end
 
-
 if not (FrameWork and FrameWork.active(game)) then
 R.attachFrame(game)
 if not (FrameWork and FrameWork.attached(game)) then R.runWorkFrame(game,topBefore,topAfter) end
 end
 if StandaloneHost then
-
-
-
 
 if R.activeBattle then pcall(StandaloneHost.install,true) end
 StandaloneHost.update(dt)

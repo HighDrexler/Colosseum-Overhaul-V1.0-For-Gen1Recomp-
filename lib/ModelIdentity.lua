@@ -1,4 +1,3 @@
-
 local V=...
 local M={version=1}
 local sourceNames,sourceDexByName=nil,{}
@@ -16,9 +15,9 @@ return sourceDexByName[tostring(species):upper()]
 end
 function M.resolve(game,battler)
 if type(battler)~="table" then return nil,"Pokemon identity unavailable" end
+if battler.cbeModel then return battler.cbeModel,"normal" end
 local mon=type(battler.mon)=="table" and battler.mon or battler
 local species=mon.species or mon.id
-
 
 if V.GenerationCompat and V.GenerationCompat.current()==3 then
 local ok,P=pcall(V.engineRequire or require,"src.core.game3.pokemon")
@@ -35,8 +34,6 @@ end
 local defs=game and game.data and game.data.pokemon
 local def=defs and (defs[species] or defs[tostring(species)])
 
-
-
 local dex=tonumber(def and (def.nationalDex or def.dex or def.number or def.index))
 or sourceDex(species)
 or tonumber(mon.nationalDex)
@@ -52,9 +49,6 @@ dex=tonumber(candidate.nationalDex or candidate.dex or candidate.number or candi
 end
 end
 end
-
-
-
 
 local supported=dex and V.ColosseumDex and type(V.ColosseumDex.supported)=="function"
 and V.ColosseumDex.supported(dex)

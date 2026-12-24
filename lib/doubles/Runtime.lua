@@ -1,5 +1,3 @@
-
-
 local V=...
 local req=V.engineRequire or require
 local D={version=1,serial=0,byState=setmetatable({},{__mode='k'}),lastSkip=nil}
@@ -17,7 +15,6 @@ if not value then return D.active end
 local direct=D.byState[value];if direct then return direct end
 if type(value)=='table' then
 
-
 return D.byState[value._model] or D.byState[value._view] or D.byState[value.battle]
 or D.byState[value.__gen3Source]
 end
@@ -27,14 +24,11 @@ local s=D.session(value)
 return s and not s.handoff and not s.progressing and not s.closed and s or nil
 end
 
-
 function D.presentation(value)
 local s=D.session(value)
 return s and not s.handoff and not s.closed and s or nil
 end
 local function consumer(game)
-
-
 
 local api=V.mod and V.mod.exports and V.mod.exports.doublesUI
 if type(api)~='table' or api.version~=1 or type(api.input)~='function' then return nil,'Paired doubles UI is not installed' end
@@ -48,7 +42,8 @@ local function eligible(screen,generation)
 local host=generation==2 and screen.battle or screen
 local game=screen.game
 local p=game and game.save and ((V.BattleSettings and V.BattleSettings.prefs(game)) or game.save.colosseumBattle)
-if not (p and p.doubleBattlesEnabled==true) then return false end
+-- The climb is fought in pairs whatever the setting for other trainers says.
+if not (p and (p.doubleBattlesEnabled==true or host.cbeMtBattleChallenge==true)) then return false end
 if generation==2 then
 if not host.trainer or host.wild or host.linkBattle or host.inBattleTowerBattle
 or screen.tutorial or screen.contest or host.battleType==3 or host.battleType==6 then return false end
@@ -66,12 +61,6 @@ or (V.GenerationCompat and V.GenerationCompat.matches and V.GenerationCompat.mat
 and ((generation==1 and screen.phase=='messages' and screen.showPlayerBack==true and screen.showEnemyTrainer==true)
 or (generation==2 and screen.phase=='intro' and screen.showPlayerTrainer==true)) or false
 end
-
-
-
-
-
-
 
 function D.openingPending(value,generation)
 local screen=value
@@ -115,15 +104,15 @@ local pi=generation==2 and host.playerIndex or nil
 if not pi then for i,m in ipairs(party) do if host.player and host.player.mon==m then pi=i end end end
 local core=V.DoublesCore.new{adapter=adapter,id='cbe-double-'..D.serial,generation=generation,
 playerParty=party,enemyParty=host.enemyParty,playerIndex=pi,enemyIndex=host.enemyIndex,
-groupedOpening=opening==true,openingText=opening and (screen.introText or ((host.trainer and host.trainer.name or 'Opponent')..' wants to battle!')) or nil,
-rng=host.rng or math.random}
+opponent=host.trainer and host.trainer.name,groupedOpening=opening==true,openingText=opening and (screen.introText or ((host.trainer and host.trainer.name or 'Opponent')..' wants to battle!')) or nil,
+rng=host.rng or math.random,
+tactician=V.DoublesTactician,aiSkill=V.DoublesTactician and V.DoublesTactician.skill(host,generation) or 0}
 local s={screen=screen,host=host,generation=generation,core=core,adapter=adapter,consumer=api,
 backup=backup,oldPlayer=host.player,oldEnemy=host.enemy,oldPlayerIndex=host.playerIndex,
 oldEnemyIndex=host.enemyIndex,oldAmuletCoin=oldAmuletCoin,inputHeld={},awardIndex=1,groupedOpening=opening==true,
 actorPreflight=true,actorPreflightAge=0}
 core.sourceMoveFX=V.DoublesMovePresentation~=nil
 if opening then
-
 
 s.openingState={}
 for _,key in ipairs({'phase','queue','message','shown','msgHold','nextInsert','waitFrames','afterQueue','showEnemyTrainer','showPlayerBack','showPlayerTrainer','introBalls','startHuds','ballRows','showEnemyHud','showPlayerHud'})do
@@ -154,6 +143,7 @@ end
 if s.progressGuards then
 s.screen.advanceQueue=s.progressGuards.advanceQueue
 s.screen.submit=s.progressGuards.submit
+s.screen.enterCommandMenu=s.progressGuards.enterCommandMenu
 s.progressGuards=nil
 end
 s.screen.__cbeDoublesProgressing=nil;s.host.__cbeDoublesProgressing=nil
@@ -208,14 +198,23 @@ host.turn=s.generation==2 and core.turn or host.turn;host.turnCount=core.turn
 if type(host.syncSides)=='function' then host:syncSides() end
 end
 local function installProgressGuards(s)
-if s.progressGuards or s.generation~=2 then return end
+if s.progressGuards then return end
 local screen=s.screen
+if s.generation~=2 then
+-- A battler held to Rage, Thrash or a recharge would otherwise be handed a singles turn once the EXP text ends.
+s.progressGuards={advanceQueue=rawget(screen,'advanceQueue'),submit=rawget(screen,'submit'),enterCommandMenu=rawget(screen,'enterCommandMenu')}
+local enter=screen.enterCommandMenu
+screen.enterCommandMenu=function(view,...)
+if not s.closed and (s.progressing or s.handoff) then view.phase='cbe_progression_idle';return end
+return enter and enter(view,...)
+end
+return
+end
 s.progressGuards={advanceQueue=rawget(screen,'advanceQueue'),submit=rawget(screen,'submit')}
 local advance=screen.advanceQueue;local submit=screen.submit
 screen.advanceQueue=function(view,...)
 if not s.closed and (s.progressing or s.handoff) and not s.finalizing and #(view.queue or {})==0
 and not (s.host.over) then
-
 
 if type(view.syncShownStatus)=='function' then view:syncShownStatus() end
 view.phase='cbe_progression_idle';view.message=nil
@@ -251,7 +250,6 @@ s.progressSaved=nil;s.progressing=nil
 s.screen.__cbeDoublesProgressing=nil;s.host.__cbeDoublesProgressing=nil
 s.screen.phase='cbe_doubles'
 
-
 local input=s.screen.game.input
 for _,key in ipairs({'a','b','start','select'}) do
 s.inputHeld[key]=(input and input.isDown and input:isDown(key))
@@ -281,7 +279,6 @@ host.participants={}
 for index in pairs(defeated.participants or {}) do
 local mon=core.playerParty[index]
 
-
 if mon then host.participants[s.generation==2 and index or mon]=true end
 end
 host.enemy=s.generation==2 and defeated.mon or defeated.battler
@@ -291,9 +288,6 @@ if s.generation==2 then
 host.events={};host:awardExperience(defeated.mon)
 screen.phase='resolving';screen:pushAll(host:takeEvents());screen:advanceQueue()
 else
-
-
-
 
 local player=host.player
 if next(host.participants)==nil and player and player.mon and (player.mon.hp or 0)>0 then
@@ -312,8 +306,6 @@ s.finalizing=true;resetNativeQueue(s)
 if s.generation==2 then
 host.events={}
 if core.outcome=='win' then
-
-
 
 local rt=req('src.mods.Runtime')
 local oldAward,oldEmit,oldPublic=host.awardExperience,host.emit,rt.emit
@@ -353,7 +345,6 @@ function D.rewardStep(s)
 local core,host,screen=s.core,s.host,s.screen
 local idle=screen.phase=='cbe_progression_idle' or screen.phase=='menu'
 
-
 idle=idle or (screen.phase=='locked-in' and #(screen.queue or {})==0)
 if not idle then return false end
 if s.rewardCurrent then
@@ -387,9 +378,6 @@ end
 function D.update(s,dt)
 if s.handoff or s.progressing then return D.rewardStep(s) end
 
-
-
-
 dt=math.max(0,math.min(.1,tonumber(dt) or 0))
 local input=s.screen.game.input;local pressed={}
 for _,key in ipairs({'up','down','left','right','a','b','start','select'}) do
@@ -403,18 +391,11 @@ if pressed.b then D.abort(s) end
 return true
 end
 
-
-
-
-
-
 if s.actorPreflight and V.DoublesPresenter and type(V.DoublesPresenter.prepareActive)=='function' then
 local cert=V.DoublesPresenter.prepareActive(s,1)
 if not cert.ready and V.PokemonActors and type(V.PokemonActors.pumpBattlePrewarm)=='function' then
 local game=s.screen and s.screen.game
 local frameOwns=V.FrameWork and type(V.FrameWork.active)=='function' and V.FrameWork.active(game)
-
-
 
 if not frameOwns then
 pcall(V.PokemonActors.pumpBattlePrewarm,3)
@@ -425,9 +406,6 @@ s.modelReadiness=cert;s.actorPreflightAge=(tonumber(s.actorPreflightAge) or 0)+d
 if not cert.ready then return true end
 s.actorPreflight=nil;s.actorPreflightAge=nil
 end
-
-
-
 
 if s.core.phase=='command' and V.DoublesPresenter and type(V.DoublesPresenter.activeReady)=='function'
 and not V.DoublesPresenter.activeReady(s) then
@@ -461,8 +439,6 @@ D.snapshotRequests=(D.snapshotRequests or 0)+1
 local snap=s.core:snapshot(options)
 if V.DoublesPresenter and type(V.DoublesPresenter.readiness)=='function' then
 local readiness=V.DoublesPresenter.readiness(s);s.modelReadiness=readiness;snap.modelReadiness=readiness
-
-
 
 if (s.actorPreflight or snap.phase=='command') and not readiness.ready then
 snap.phase='present';snap.commandSlot=nil
@@ -513,7 +489,6 @@ local s=D.byState[screen] or D.tryBegin(screen,generation)
 if s and not s.closed then
 if s.handoff or s.progressing then
 
-
 if s.progressing and V.DoublesPresenter then V.DoublesPresenter.update(s,dt) end
 local ok,handled=pcall(D.rewardStep,s)
 if not ok then D.fail(s,handled);return end
@@ -529,7 +504,6 @@ else D.update(s,dt);return end
 end
 return old(screen,dt,...)
 end
-
 
 if V.mod.events then V.mod.events:on('battle.ended',function(e)
 local s=e and D.session(e.battle)

@@ -1,40 +1,10 @@
-
-
-
-
-
-
-
-
 local jobInput=...
 local P={}
-
-local okFfi,ffi=pcall(require,"ffi")
-if not okFfi then ffi=nil end
-
-
-
-
-local function pcmFfiUsable(f)
-if not (f and type(f.abi)=="function" and type(f.new)=="function" and type(f.string)=="function") then return false end
-local okLe,isLe=pcall(f.abi,"le")
-if not okLe or not isLe then return false end
-local okBuf,buf=pcall(f.new,"int16_t[?]",2)
-if not okBuf or not buf then return false end
-local okString,bytes=pcall(f.string,buf,4)
-return okString and type(bytes)=="string" and #bytes==4
-end
-local PCM_FFI_LE=pcmFfiUsable(ffi)
-local PCM_JIT=jit and type(jit.status)=="function" and jit.status() or false
 
 local floor,ceil,min,max,abs=math.floor,math.ceil,math.min,math.max,math.abs
 local pow=math.pow or function(a,b)return a^b end
 local sqrt=math.sqrt
 local sin,PI=math.sin,math.pi
-
-
-
-
 
 local VOLUME_TABLE={
 0.000000,0.000031,0.000153,0.000397,0.000702,0.001129,0.001648,0.002228,0.002930,0.003723,
@@ -143,11 +113,6 @@ end
 return {groupId=groupId,normal=normal,drum=drum,setups=setups}
 end
 
-
-
-
-
-
 local function parseSfxProject(proj)
 assert(type(proj)=="string" and #proj>=40,"portable MusyX SFX: PROJ missing/truncated")
 local groupEnd=u32be(proj,1)
@@ -174,9 +139,6 @@ end
 
 local function parsePool(pool)
 assert(type(pool)=="string" and #pool>=20,"portable MusyX: POOL missing/truncated")
-
-
-
 
 local offsets={u32be(pool,1),u32be(pool,5),u32be(pool,9),u32be(pool,13)}
 local function objects(index)
@@ -275,13 +237,9 @@ if a>=128 then
 local b=data:byte(pos+1);assert(b,"portable MusyX: truncated continuous-controller value")
 local v=(a%128)*256+b
 
-
-
-
 if v>=16384 then v=v-32768 end
 return v,pos+2
 end
-
 
 if a>=64 then return a+128,pos+1 end
 return a,pos+1
@@ -301,9 +259,6 @@ local function parseSong(seq)
 assert(type(seq)=="string" and #seq>=64,"portable MusyX: SNG missing/truncated")
 local trackIdxOff=u32be(seq,1);local regionIdxOff=u32be(seq,5);local chanMapOff=u32be(seq,9);local tempoOff=u32be(seq,13)
 local initialRaw=u32be(seq,17);local initialTempo=initialRaw%2147483648
-
-
-
 
 local perChannelLoop=(initialRaw>=2147483648)
 local headerLoopStarts={}
@@ -327,10 +282,6 @@ local startTick=u32be(seq,o);local regionIndex=s16be(seq,o+8);local loopTo=s16be
 regs[#regs+1]={startTick=startTick,regionIndex=regionIndex,loopTo=loopTo}
 o=o+12
 if regionIndex==-2 then
-
-
-
-
 
 loopTrackCount=loopTrackCount+1;loopEndCounts[startTick]=(loopEndCounts[startTick] or 0)+1
 end
@@ -360,10 +311,6 @@ for _,reg in ipairs(track.regions) do
 if reg.regionIndex<0 then break end
 local ro=regionOffsets[reg.regionIndex]
 if ro then
-
-
-
-
 
 local pitchOff=u32be(seq,ro+5)
 local modOff=u32be(seq,ro+9)
@@ -414,8 +361,6 @@ return a.serial<b.serial
 end)
 local loopEndTick=nil
 if loopTrackCount>0 then
-
-
 
 for tick,count in pairs(loopEndCounts) do if count==loopTrackCount then loopEndTick=tick;break end end
 end
@@ -493,14 +438,12 @@ local c=reverseWords8(data:sub(o,o+7));local op=c:byte(1);spec.commandCount=spec
 if op==0 then break
 elseif op==0x04 or op==0x07 then
 
-
 local keyOff=c:byte(2)~=0;local sampleEnd=c:byte(4)~=0
 local n=(op==0x04) and u16le(c,7) or u16le(c,7)
 if n==65535 then
 afterWait=true;waitForKeyoff=keyOff
 spec.waitKeyOff=keyOff;spec.waitSampleEnd=sampleEnd
 elseif not afterWait and spec.sampleId==nil then
-
 
 spec.preStartWait=spec.preStartWait or {}
 spec.preStartWait[#spec.preStartWait+1]={msSwitch=(op==0x07),value=n}
@@ -511,8 +454,6 @@ elseif op==0x0f then
 local env={kind="envelope",scale=s8(c,2),add=s8(c,3),tableId=u16le(c,4),msSwitch=c:byte(6)~=0,value=u16le(c,7)}
 if afterWait and waitForKeyoff then spec.postKeyoffEnvelope=env elseif not afterWait then spec.initialEnvelope=env end
 elseif op==0x10 then
-
-
 
 spec.sampleId=u16le(c,2);spec.sampleMode=s8(c,4);spec.sampleOffset=u32le(c,5)
 elseif op==0x14 then
@@ -561,159 +502,95 @@ local function macroScaledValue(pool,cmd,velocity)
 if type(cmd)~="table" then return 1,nil end
 local eval=clamp(floor((tonumber(velocity) or 0)*(tonumber(cmd.scale) or 0)/127+(tonumber(cmd.add) or 0)),0,127)
 
-
-
-
 local curve=pool.tables[tonumber(cmd.tableId) or -1]
 if not (curve and curve.kind=="curve" and #curve.data>=128) then curve=nil end
 return clamp(eval,0,1),curve
 end
 
+local PAD=8
+local LOOP_SPAN=4096
 local function decodeDsp(sdir,samp,entry,cache)
 local hit=cache[entry.id];if hit then return hit end
 assert(entry.format==0 or entry.format==1,"portable MusyX: sample "..entry.id.." is not DSP-ADPCM")
-local byteCount=ceil(entry.count/14)*8
-assert(entry.offset+byteCount<=#samp,"portable MusyX: DSP sample exceeds SAMP")
+local count=entry.count
+assert(entry.offset+ceil(count/14)*8<=#samp,"portable MusyX: DSP sample exceeds SAMP")
 assert(entry.adpcm>0 and entry.adpcm+39<=#sdir,"portable MusyX: DSP coefficients exceed SDIR")
-local coefs={}
-for i=0,7 do coefs[i]={s16be(sdir,entry.adpcm+9+i*4),s16be(sdir,entry.adpcm+11+i*4)} end
-local arr=ffi and ffi.new("int16_t[?]",entry.count) or nil
-local packedParts,packedBytes={},{}
-local loopHist2=s16be(sdir,entry.adpcm+5);local loopHist1=s16be(sdir,entry.adpcm+7)
-
-
-local prev2,prev1=0,0;local done=0
-while done<entry.count do
-local frame=entry.offset+1+floor(done/14)*8;local header=samp:byte(frame);assert(header,"portable MusyX: missing DSP frame")
-local predictor=floor(header/16);local exponent=header%16;assert(predictor<=7,"portable MusyX: invalid DSP predictor")
-local c1,c2=coefs[predictor][1],coefs[predictor][2];local n=min(14,entry.count-done)
+local first,second={},{}
+for i=0,7 do first[i+1],second[i+1]=s16be(sdir,entry.adpcm+9+i*4),s16be(sdir,entry.adpcm+11+i*4) end
+local pcm={}
+local prev1,prev2,done=0,0,0
+local frame=entry.offset+1
+while done<count do
+local header=samp:byte(frame)
+local predictor=floor(header/16)
+assert(predictor<=7,"portable MusyX: invalid DSP predictor")
+local scale=2^(header%16)*2048
+local c1,c2=first[predictor+1],second[predictor+1]
+local n=min(14,count-done)
 for i=0,n-1 do
-local packed=samp:byte(frame+1+floor(i/2));assert(packed,"portable MusyX: truncated DSP nibble")
+local packed=samp:byte(frame+1+floor(i/2))
 local nib=(i%2==0) and floor(packed/16) or packed%16;if nib>=8 then nib=nib-16 end
-local sample=floor((nib*2^exponent*2048+1024+c1*prev1+c2*prev2)/2048)
-sample=clamp(sample,-32768,32767);prev2,prev1=prev1,sample
-if ffi then
-arr[done]=sample
-else
-local v=sample%65536
-packedBytes[#packedBytes+1]=string.char(v%256,floor(v/256))
-if #packedBytes>=4096 then packedParts[#packedParts+1]=table.concat(packedBytes);packedBytes={} end
+local sample=floor((nib*scale+1024+c1*prev1+c2*prev2)/2048)
+if sample>32767 then sample=32767 elseif sample<-32768 then sample=-32768 end
+prev2,prev1=prev1,sample
+pcm[done+i+1]=sample/32768
 end
-done=done+1
+done=done+n;frame=frame+8
 end
+local loopStart,loopEnd=entry.loopStart,entry.loopStart+entry.loopLength
+local looped=entry.looped and loopStart>=0 and loopEnd>loopStart and loopEnd<=count
+local limit=looped and loopEnd or count
+local head={}
+for i=1,PAD do head[i]=pcm[1] or 0 end
+for i=1,limit do head[PAD+i]=pcm[i] end
+for i=0,PAD-1 do head[PAD+limit+i+1]=looped and pcm[loopStart+i%(loopEnd-loopStart)+1] or pcm[count] or 0 end
+hit={head=head,limit=limit,count=count,looped=looped,loopStart=loopStart,loopEnd=loopEnd,span=loopEnd-loopStart}
+if looped then
+local span=hit.span;local length=ceil(LOOP_SPAN/span)*span
+local ring={};for i=1,length+2*PAD do ring[i]=pcm[loopStart+(i-1-PAD)%span+1] end
+hit.ring=ring;hit.ringLength=length
 end
-if not ffi and #packedBytes>0 then packedParts[#packedParts+1]=table.concat(packedBytes) end
-hit={pcm=ffi and arr or table.concat(packedParts),count=entry.count,rate=entry.rate,pitch=(entry.pitch==0 and 60 or entry.pitch),looped=entry.looped,
-loopStart=entry.loopStart,loopEnd=entry.loopStart+entry.loopLength,loopHist1=loopHist1,loopHist2=loopHist2}
 cache[entry.id]=hit;return hit
 end
 
-
-
-local function pcmAtLinear(sample,index)
-local i=floor(index);if i<0 or i>=sample.count then return 0 end
-local q=index-i
-if ffi then
-local a=tonumber(sample.pcm[i]);if q<=0 or i+1>=sample.count then return a end
-local b=tonumber(sample.pcm[i+1]);return a+(b-a)*q
-end
-local o=i*2+1;local lo,hi=sample.pcm:byte(o,o+1);if not hi then return 0 end
-local a=lo+hi*256;if a>=32768 then a=a-65536 end
-if q<=0 or i+1>=sample.count then return a end
-lo,hi=sample.pcm:byte(o+2,o+3);if not hi then return a end
-local b=lo+hi*256;if b>=32768 then b=b-65536 end
-return a+(b-a)*q
-end
-
-
-
-
-
-
-local LANCZOS_A,LANCZOS_PHASES=4,256
-local LANCZOS_TABLE={}
-for phase=0,LANCZOS_PHASES-1 do
-local weights,sum={},0
-local q=phase/LANCZOS_PHASES
-for k=1-LANCZOS_A,LANCZOS_A do
+local TAPS,PHASES=4,512
+local LANCZOS={}
+for phase=0,PHASES do
+local q=phase/PHASES;local weights,sum={},0
+for k=1-TAPS,TAPS do
 local x=k-q;local w=0
-if x==0 then w=1
-elseif x>-LANCZOS_A and x<LANCZOS_A then
-local px=PI*x;w=(sin(px)/px)*(sin(px/LANCZOS_A)/(px/LANCZOS_A))
+if x==0 then w=1 elseif x>-TAPS and x<TAPS then local px=PI*x;w=(sin(px)/px)*(sin(px/TAPS)/(px/TAPS)) end
+weights[k+TAPS]=w;sum=sum+w
 end
-weights[k+LANCZOS_A]=w;sum=sum+w
-end
-for j=1,2*LANCZOS_A do weights[j]=weights[j]/sum end
-LANCZOS_TABLE[phase+1]=weights
+for j=1,2*TAPS do LANCZOS[phase*8+j]=weights[j]/sum end
 end
 
-
-
-
-
-local function loopAwareTapIndex(sample,idx,hasLooped)
-local lo,hi=sample.loopStart,sample.loopEnd
-if sample.looped and lo and hi and lo>=0 and hi>lo and hi<=sample.count then
-if idx>=hi or (hasLooped and idx<lo) then return lo+((idx-lo)%(hi-lo)) end
+local function mixHigh(t,pos,step,first,last,L,R,EL,ER,gl,gr,dl,dr,send)
+local W=LANCZOS
+for i=first,last do
+local at=floor(pos)
+local w=floor((pos-at)*PHASES+.5)*8
+at=at+PAD
+local s=t[at-2]*W[w+1]+t[at-1]*W[w+2]+t[at]*W[w+3]+t[at+1]*W[w+4]
++t[at+2]*W[w+5]+t[at+3]*W[w+6]+t[at+4]*W[w+7]+t[at+5]*W[w+8]
+local l,r=s*gl,s*gr
+L[i]=L[i]+l;R[i]=R[i]+r
+EL[i]=EL[i]+l*send;ER[i]=ER[i]+r*send
+gl=gl+dl;gr=gr+dr;pos=pos+step
 end
-if idx<0 then return 0 end
-if idx>=sample.count then return sample.count-1 end
-return idx
+return pos
 end
-local function pcmByteAt(sample,idx)
-local o=idx*2+1;local lo,hi=sample.pcm:byte(o,o+1)
-if not hi then return 0 end
-local v=lo+hi*256;if v>=32768 then v=v-65536 end
-return v
+local function mixFast(t,pos,step,first,last,L,R,EL,ER,gl,gr,dl,dr,send)
+for i=first,last do
+local at=floor(pos);local q=pos-at
+at=at+PAD+1
+local a=t[at];local s=a+(t[at+1]-a)*q
+local l,r=s*gl,s*gr
+L[i]=L[i]+l;R[i]=R[i]+r
+EL[i]=EL[i]+l*send;ER[i]=ER[i]+r*send
+gl=gl+dl;gr=gr+dr;pos=pos+step
 end
-local function pcmAtLanczos(sample,index,hasLooped)
-local i=floor(index);if i<0 or i>=sample.count then return 0 end
-local q=index-i
-if q<=0 then
-if ffi then return tonumber(sample.pcm[i]) end
-return pcmByteAt(sample,i)
-end
-local phase=floor(q*LANCZOS_PHASES)
-if phase>=LANCZOS_PHASES then phase=LANCZOS_PHASES-1 end
-local weights=LANCZOS_TABLE[phase+1]
-local first,last=i-(LANCZOS_A-1),i+LANCZOS_A
-local safe=first>=0 and last<sample.count
-if safe and sample.looped and sample.loopStart and sample.loopEnd
-and sample.loopStart>=0 and sample.loopEnd>sample.loopStart and sample.loopEnd<=sample.count then
-safe=last<sample.loopEnd and (not hasLooped or first>=sample.loopStart)
-end
-local acc=0
-if ffi then
-if safe then
-for k=1-LANCZOS_A,LANCZOS_A do acc=acc+tonumber(sample.pcm[i+k])*weights[k+LANCZOS_A] end
-else
-for k=1-LANCZOS_A,LANCZOS_A do
-local idx=loopAwareTapIndex(sample,i+k,hasLooped)
-acc=acc+tonumber(sample.pcm[idx])*weights[k+LANCZOS_A]
-end
-end
-elseif safe and PCM_JIT then
-for k=1-LANCZOS_A,LANCZOS_A do acc=acc+pcmByteAt(sample,i+k)*weights[k+LANCZOS_A]end
-elseif safe then
-
-
-local a,b,c,d,e,f,g,h,j,k,l,m,n,o,p,r=sample.pcm:byte(first*2+1,last*2+2)
-local s1=a+b*256;if s1>=32768 then s1=s1-65536 end
-local s2=c+d*256;if s2>=32768 then s2=s2-65536 end
-local s3=e+f*256;if s3>=32768 then s3=s3-65536 end
-local s4=g+h*256;if s4>=32768 then s4=s4-65536 end
-local s5=j+k*256;if s5>=32768 then s5=s5-65536 end
-local s6=l+m*256;if s6>=32768 then s6=s6-65536 end
-local s7=n+o*256;if s7>=32768 then s7=s7-65536 end
-local s8=p+r*256;if s8>=32768 then s8=s8-65536 end
-acc=acc+s1*weights[1];acc=acc+s2*weights[2];acc=acc+s3*weights[3];acc=acc+s4*weights[4]
-acc=acc+s5*weights[5];acc=acc+s6*weights[6];acc=acc+s7*weights[7];acc=acc+s8*weights[8]
-else
-for k=1-LANCZOS_A,LANCZOS_A do
-acc=acc+pcmByteAt(sample,loopAwareTapIndex(sample,i+k,hasLooped))*weights[k+LANCZOS_A]
-end
-end
-return acc
+return pos
 end
 local function qualityName(opts)
 return type(opts)=="table" and opts.quality=="fast" and "fast" or "high"
@@ -785,15 +662,11 @@ local relevant={[1]=true,[7]=true,[10]=true,[20]=true,[22]=true,[23]=true,[24]=t
 for ch=0,15 do
 local src=setup[ch] or {program=0,volume=127,pan=64,reverb=0,chorus=0}
 
-
-
-
 local ctrl={[1]=0,[7]=127,[10]=64,[91]=src.reverb or 0,[93]=src.chorus or 0}
 chan[ch]={program=src.program,volume=src.volume,pan=src.pan,reverb=src.reverb or 0,chorus=src.chorus or 0,
 pitchWheel=0,pitchRangeCents=200,rpnMsb=127,rpnLsb=127,ctrl=ctrl,automation={}}
 end
 local voices={};local lastSec=0;local noteOwners={}
-
 
 local function pushAuto(st,sec,ctrl,value)
 st.ctrl[ctrl]=value
@@ -852,8 +725,6 @@ elseif spec.volumeScaleDls then
 local vs=spec.volumeScaleDls;macroVol=ev.velocity*vs.scale/4096/127
 end
 
-
-
 local keyoff=max(0,offSec-startSec)
 local ctrl={};for k,v in pairs(st.ctrl) do ctrl[k]=v end
 local vib=nil
@@ -870,9 +741,6 @@ if type(spec.postKeyoffEnvelope)=="table" then
 local target,curve=macroScaledValue(pool,spec.postKeyoffEnvelope,ev.velocity)
 postKeyoffEnvelope={kind=spec.postKeyoffEnvelope.kind,target=target,curve=curve,duration=macroSeconds(song,ev.tick,spec.postKeyoffEnvelope.msSwitch,spec.postKeyoffEnvelope.value)}
 end
-
-
-
 
 local resolvedVolume=clamp((st.volume or 127)/127,0,1)
 voices[#voices+1]={noteOwner=owner,midiKey=ev.key,noteEventId=eventId,startSec=startSec,startFrame=floor(startSec*outputRate+0.5),nominalKeyoff=keyoff,keyoff=nil,channel=ev.ch,
@@ -900,11 +768,6 @@ return (a.sampleId or 0)<(b.sampleId or 0)
 end)
 return voices,lastSec
 end
-
-
-
-
-
 
 local function sfxVoices(project,pool,sdirEntries,sfxId,outputRate)
 local entry=project and project.entries and project.entries[tonumber(sfxId)]
@@ -957,40 +820,55 @@ table.sort(voices,function(a,b)return (a.sampleId or 0)<(b.sampleId or 0) end)
 return voices,nil,entry
 end
 
-local function newReverbLine(tap)
+local function delayLine(tap)
 tap=max(1,floor(tap));local n=tap+2;local data={};for i=1,n do data[i]=0 end
 return {n=n,data=data,inp=1,out=((0-tap)%n)+1,last=0}
 end
-local function advanceLine(line)
-line.inp=line.inp+1;if line.inp>line.n then line.inp=1 end
-line.out=line.out+1;if line.out>line.n then line.out=1 end
-end
 local function newReverb(rate)
-local ratio=rate/32000;local timeSamples=3.0*rate
+local ratio=rate/32000
 local function comb(delay)
-local tap=max(1,floor(delay*ratio));local l=newReverbLine(tap);l.coef=pow(10,tap*-3/timeSamples);return l
+local tap=max(1,floor(delay*ratio));local line=delayLine(tap);line.coef=pow(10,tap*-3/(3*rate));return line
 end
-local function ap(delay)return newReverbLine(max(1,floor(delay*ratio))) end
 local function channel()
 local preN=max(1,floor(rate*0.1)-1);local pre={};for i=1,preN do pre[i]=0 end
-return {comb1=comb(1789),comb2=comb(1999),ap1=ap(433),ap2=ap(149),lp=0,pre=pre,preN=preN,preP=1}
+return {comb1=comb(1789),comb2=comb(1999),ap1=delayLine(433*ratio),ap2=delayLine(149*ratio),low=0,pre=pre,preN=preN,preP=1}
 end
-return {left=channel(),right=channel(),allpass=0.5,damping=0.55,wet=0.48,dry=0.12}
+return {channel(),channel()}
 end
-local function reverbSample(rv,c,input)
-local sample2=c.pre[c.preP] or 0;c.pre[c.preP]=input;c.preP=c.preP+1;if c.preP>c.preN then c.preP=1 end
-local l1,l2=c.comb1,c.comb2
-l1.data[l1.inp]=l1.coef*l1.last+sample2;l2.data[l2.inp]=l2.coef*l2.last+sample2
-l1.last=l1.data[l1.out] or 0;l2.last=l2.data[l2.out] or 0;advanceLine(l1);advanceLine(l2)
-local ap1=c.ap1;local written=rv.allpass*ap1.last+l1.last+l2.last
-ap1.data[ap1.inp]=written;local low=-(rv.allpass*written-ap1.last);ap1.last=ap1.data[ap1.out] or 0;advanceLine(ap1)
-c.lp=rv.damping*c.lp+low*0.3
-local ap2=c.ap2;written=rv.allpass*ap2.last+c.lp;ap2.data[ap2.inp]=written
-local allpass=-(rv.allpass*written-ap2.last);ap2.last=ap2.data[ap2.out] or 0;advanceLine(ap2)
-return rv.wet*allpass+rv.dry*input
+local ALLPASS,DAMPING,WET,DRY=0.5,0.55,0.48,0.12
+local function reverbBlock(c,input,out,n)
+local pre,preN,preP=c.pre,c.preN,c.preP
+local a,b,p,q=c.comb1,c.comb2,c.ap1,c.ap2
+local ad,an,ai,ao,ak,al=a.data,a.n,a.inp,a.out,a.coef,a.last
+local bd,bn,bi,bo,bk,bl=b.data,b.n,b.inp,b.out,b.coef,b.last
+local pd,pn,pi,po,pl=p.data,p.n,p.inp,p.out,p.last
+local qd,qn,qi,qo,ql=q.data,q.n,q.inp,q.out,q.last
+local low=c.low
+for i=1,n do
+local x=input[i]
+local late=pre[preP];pre[preP]=x;preP=preP+1;if preP>preN then preP=1 end
+ad[ai]=ak*al+late;bd[bi]=bk*bl+late
+al=ad[ao];bl=bd[bo]
+ai=ai+1;if ai>an then ai=1 end
+ao=ao+1;if ao>an then ao=1 end
+bi=bi+1;if bi>bn then bi=1 end
+bo=bo+1;if bo>bn then bo=1 end
+local v=ALLPASS*pl+al+bl
+pd[pi]=v;local d=pl-ALLPASS*v;pl=pd[po]
+pi=pi+1;if pi>pn then pi=1 end
+po=po+1;if po>pn then po=1 end
+low=DAMPING*low+d*0.3
+v=ALLPASS*ql+low
+qd[qi]=v;d=ql-ALLPASS*v;ql=qd[qo]
+qi=qi+1;if qi>qn then qi=1 end
+qo=qo+1;if qo>qn then qo=1 end
+out[i]=out[i]+WET*d+DRY*x
+end
+c.preP,c.low=preP,low
+a.inp,a.out,a.last=ai,ao,al;b.inp,b.out,b.last=bi,bo,bl
+p.inp,p.out,p.last=pi,po,pl;q.inp,q.out,q.last=qi,qo,ql
 end
 local function updatePan(v)
-
 
 local front=clamp((tonumber(v.pan) or 64)/64-1,-1,1)
 v.left=sqrt(-front*0.5+0.5);v.right=sqrt(front*0.5+0.5)
@@ -1013,147 +891,143 @@ i=i+1
 end
 v.autoIndex=i
 end
-local function renderPcm(project,pool,sdir,samp,song,setupId,outputRate,minFrames,progress,sampleCache,preparedVoices,opts)
-opts=type(opts)=="table" and opts or {}
-local pcmAt=qualityName(opts)=="fast" and pcmAtLinear or pcmAtLanczos
-local voices,lastSec
-if type(preparedVoices)=="table" then voices=preparedVoices;lastSec=tonumber(opts.lastSec) or 0
-else voices,lastSec=noteVoices(project,pool,sdir,song,setupId,outputRate) end
-sampleCache=sampleCache or {};local block=math.max(1,math.floor(tonumber(opts.blockFrames) or 512));local active={};local nextVoice=1;local parts={};local frame=0
-local maxTail=tonumber(opts.maxTail) or 6
-local releaseFloor=tonumber(opts.releaseFloor) or 1
-local totalFrames=max(minFrames or 0,floor((lastSec+maxTail)*outputRate+0.5))
-if totalFrames<outputRate then totalFrames=outputRate end
-local outputGain=tonumber(opts.outputGain) or 1
-local peak=0;local clipped=0;local rv=newReverb(outputRate)
-while frame<totalFrames do
-local n=min(block,totalFrames-frame)
-local mix=PCM_FFI_LE and ffi.new("double[?]",n*2) or {};local rev=PCM_FFI_LE and ffi.new("double[?]",n*2) or {}
-if not PCM_FFI_LE then for i=1,n*2 do mix[i]=0;rev[i]=0 end end
+local BLOCK,SLICE=512,32
+local PCM_BATCH=192
+local PCM_FORMAT=string.rep("h",PCM_BATCH)
+local packData,unpackArgs=love.data.pack,table.unpack or unpack
+local function voiceGain(v,t)
+local env=(v.adsr or v.adsrCtrl) and adsrAtVoice(v,t) or 1
+if env<=0 and v.keyoff then return 0,true end
+local curve=(v.initialEnvelope or (v.keyoff and v.postKeyoffEnvelope)) and envelopeAtVoice(v,t) or 1
+return lookupVolume(clamp(v.userVol*(v.macroVolume or 1)*curve*env*(v.velocity/127),0,1),v.dlsVol),false
+end
+local function vibratoCents(v,t)
+local vib=v.vibrato
+if not (vib and vib.period and vib.period>0) then return 0 end
+local scale=vib.modwheel and (v.ctrl[1] or 0)/127 or 1
+if scale==0 then return 0 end
+local phase=(t/vib.period)%1
+local wave=phase<0.25 and phase/0.25 or phase>=0.75 and (phase-0.75)/0.25-1 or (phase-0.25)/0.5*-2+1
+return (vib.level or 0)*wave*scale
+end
+local function startVoice(v,sample,offset)
+local pos=max(0,tonumber(v.sampleOffset) or 0)
+v.table,v.limit,v.ring=sample.head,sample.limit,false
+if sample.looped then
+if pos>=sample.loopEnd then pos=(pos-sample.loopStart)%sample.span;v.table,v.limit,v.ring=sample.ring,sample.ringLength,true end
+else pos=min(pos,sample.count) end
+v.sample=sample;v.pos=pos;v.localStart=offset
+updatePan(v)
+end
+local function renderVoice(v,mixer,frame,n,rate,L,R,EL,ER)
+local i=v.localStart;v.localStart=0
+while i<n do
+local at=frame+i;local count=min(SLICE,n-i)
+if v.killFrame then
+if at>=v.killFrame then return false end
+count=min(count,v.killFrame-at)
+end
+local t,sec=(at-v.startFrame)/rate,at/rate
+local event=v.automation and v.automation[v.autoIndex or 1]
+if event and (event.sec or 0)<=sec+1e-9 then applyAutomation(v,sec);event=v.automation[v.autoIndex] end
+if event then count=max(1,min(count,ceil((event.sec-1e-9)*rate)-at)) end
+local request=v.nominalKeyoff
+if v.retriggerKeyoff then request=min(request or v.retriggerKeyoff,v.retriggerKeyoff) end
+if v.keyoff==nil and request and t>=request then
+if (tonumber(v.ctrl and v.ctrl[64]) or 0)>=64 then v._pendingSustainKeyoff=true else v.keyoff=request end
+elseif v.keyoff==nil and request then count=max(1,min(count,ceil((request-t)*rate))) end
+if not v.gainL then local g=voiceGain(v,t);v.gainL,v.gainR=g*v.left,g*v.right end
+if v.targetUserVol~=v.userVol then
+local step=v.userSlewStep*count
+if v.targetUserVol<v.userVol then v.userVol=max(v.targetUserVol,v.userVol-step) else v.userVol=min(v.targetUserVol,v.userVol+step) end
+end
+local gain,ended=voiceGain(v,t+count/rate)
+local gl,gr=v.gainL,v.gainR
+local dl,dr=(gain*v.left-gl)/count,(gain*v.right-gr)/count
+v.gainL,v.gainR=gain*v.left,gain*v.right
+local step=v.baseStep
+local cents=vibratoCents(v,t+count/rate*.5)+(tonumber(v.pitchWheel) or 0)*(tonumber(v.pitchRangeCents) or 200)
+if cents~=0 then step=step*pow(2,cents/1200) end
+local silent=gl==0 and gr==0 and dl==0 and dr==0
+local first,stop=i+1,i+count
+while first<=stop do
+if v.pos>=v.limit then
+local sample=v.sample
+if not sample.looped then return false end
+if v.ring then v.pos=v.pos%v.limit
+else v.pos=(v.pos-sample.loopStart)%sample.span;v.table,v.limit,v.ring=sample.ring,sample.ringLength,true end
+end
+local last=min(stop,first+max(1,ceil((v.limit-v.pos)/step))-1)
+local m=last-first+1
+if silent then v.pos=v.pos+step*m
+else
+v.pos=mixer(v.table,v.pos,step,first,last,L,R,EL,ER,gl,gr,dl,dr,v.reverbGain or 0)
+gl=gl+dl*m;gr=gr+dr*m
+end
+first=last+1
+end
+if ended then return false end
+i=i+count
+end
+return true
+end
+local function encodePcm(blocks,gain)
+local out,values,clipped={},{},0
+local fill=0
+for _,block in ipairs(blocks) do
+for i=1,#block do
+local x=block[i]*gain
+if x>1 then x=1;clipped=clipped+1 elseif x<-1 then x=-1;clipped=clipped+1 end
+fill=fill+1;values[fill]=x>=0 and floor(x*32767+0.5) or ceil(x*32768-0.5)
+if fill==PCM_BATCH then out[#out+1]=packData("string",PCM_FORMAT,unpackArgs(values,1,fill));fill=0 end
+end
+end
+if fill>0 then out[#out+1]=packData("string",string.rep("h",fill),unpackArgs(values,1,fill)) end
+return table.concat(out),clipped
+end
+local function renderPcm(sdir,samp,voices,rate,opts,progress,sampleCache)
+local mixer=qualityName(opts)=="fast" and mixFast or mixHigh
+local active,blocks,nextVoice,frame={},{},1,0
+local minFrames=opts.minFrames or 0
+local total=opts.exactFrames or max(rate,minFrames,floor((opts.lastSec+(opts.maxTail or 6))*rate+0.5))
+local quiet=floor((opts.lastSec+(opts.releaseFloor or 1))*rate)
+local peak,reverb=0,newReverb(rate)
+local L,R,EL,ER={},{},{},{}
+while frame<total do
+local n=min(BLOCK,total-frame)
+for i=1,n do L[i]=0;R[i]=0;EL[i]=0;ER[i]=0 end
 while nextVoice<=#voices and voices[nextVoice].startFrame<frame+n do
 local v=voices[nextVoice]
 if v.startFrame>=frame then
-
-
-if v.keygroup and v.keygroup.group and v.keygroup.group~=0 then
+if v.keygroup and v.keygroup.group and v.keygroup.group~=0 and v.keygroup.killNow then
 for _,old in ipairs(active) do
-if old.keygroup and old.keygroup.group==v.keygroup.group and v.keygroup.killNow then
-
-
-old.killFrame=min(old.killFrame or v.startFrame,v.startFrame)
+if old.keygroup and old.keygroup.group==v.keygroup.group then old.killFrame=min(old.killFrame or v.startFrame,v.startFrame) end
 end
 end
-end
-
-
-local entry=sdir[v.sampleId];v.sample=decodeDsp(sdir._raw,samp,entry,sampleCache)
-local pos=max(0,tonumber(v.sampleOffset) or 0)
-v._sampleLooped=v.sample.looped and pos>=v.sample.loopEnd or false
-if v.sample.looped and v.sample.loopEnd>v.sample.loopStart and pos>v.sample.loopStart then
-pos=v.sample.loopStart+((pos-v.sample.loopStart)%(v.sample.loopEnd-v.sample.loopStart))
-elseif not v.sample.looped then pos=min(pos,v.sample.count) end
-v.pos=pos;v.localStart=v.startFrame-frame
-updatePan(v);v.mod=v.ctrl[1] or 0;active[#active+1]=v
+startVoice(v,decodeDsp(sdir._raw,samp,sdir[v.sampleId],sampleCache),v.startFrame-frame)
+active[#active+1]=v
 end
 nextVoice=nextVoice+1
 end
-local survivors={}
-for _,v in ipairs(active) do
-local sample=v.sample or decodeDsp(sdir._raw,samp,sdir[v.sampleId],sampleCache);v.sample=sample
-local startI=max(0,v.localStart or 0);v.localStart=0
-local alive=not v._killed
-for i=startI,n-1 do
-if not alive then break end
-local globalFrame=frame+i;local t=(globalFrame-v.startFrame)/outputRate;local absSec=globalFrame/outputRate
-if v.killFrame and globalFrame>=v.killFrame then alive=false;break end
-local nextAutomation=v.automation and v.automation[v.autoIndex or 1]
-if nextAutomation and (nextAutomation.sec or 0)<=absSec+1e-9 then applyAutomation(v,absSec) end
-local request=v.nominalKeyoff
-if v.retriggerKeyoff~=nil then request=min(request or v.retriggerKeyoff,v.retriggerKeyoff) end
-if v.keyoff==nil and request~=nil and t>=request then
-if (tonumber(v.ctrl and v.ctrl[64]) or 0)>=64 then v._pendingSustainKeyoff=true
-else v.keyoff=request end
+local kept=0
+for i=1,#active do
+local v=active[i];active[i]=nil
+if renderVoice(v,mixer,frame,n,rate,L,R,EL,ER) then kept=kept+1;active[kept]=v end
 end
-if v.targetUserVol~=v.userVol then
-local step=v.userSlewStep
-if v.targetUserVol<v.userVol then v.userVol=max(v.targetUserVol,v.userVol-step) else v.userVol=min(v.targetUserVol,v.userVol+step) end
+reverbBlock(reverb[1],EL,L,n);reverbBlock(reverb[2],ER,R,n)
+local block={}
+for i=1,n do
+local l,r=L[i],R[i]
+block[i*2-1]=l;block[i*2]=r
+peak=max(peak,l,-l,r,-r)
 end
-local env=(v.adsr or v.adsrCtrl) and adsrAtVoice(v,t) or 1
-local envelopeVol=(v.initialEnvelope or (v.keyoff and v.postKeyoffEnvelope)) and envelopeAtVoice(v,t) or 1
-if env<=0 and v.keyoff then alive=false;break end
-local idx=v.pos
-if idx>=sample.count then
-if sample.looped and sample.loopEnd>sample.loopStart then
-local span=sample.loopEnd-sample.loopStart;idx=sample.loopStart+((idx-sample.loopStart)%span);v.pos=idx;v._sampleLooped=true
-else alive=false;break end
-elseif sample.looped and idx>=sample.loopEnd and sample.loopEnd>sample.loopStart then
-local span=sample.loopEnd-sample.loopStart;idx=sample.loopStart+((idx-sample.loopStart)%span);v.pos=idx;v._sampleLooped=true
+blocks[#blocks+1]=block;frame=frame+n
+if progress and frame%(rate*4)<BLOCK then progress(frame,total) end
+if not opts.exactFrames and nextVoice>#voices and kept==0 and frame>=minFrames and frame>quiet then break end
 end
-local sv=pcmAt(sample,idx,v._sampleLooped)/32768
-local level=clamp(v.userVol*(v.macroVolume or 1)*envelopeVol*env*(v.velocity/127),0,1)
-local gain=lookupVolume(level,v.dlsVol)
-local dry=sv*gain;local reverbGain=v.reverbGain or 0
-local l=dry*v.left;local r=dry*v.right;local rl=dry*reverbGain*v.left;local rr=dry*reverbGain*v.right
-local mi=i*2
-if PCM_FFI_LE then
-mix[mi]=mix[mi]+l;mix[mi+1]=mix[mi+1]+r;rev[mi]=rev[mi]+rl;rev[mi+1]=rev[mi+1]+rr
-else
-mix[mi+1]=mix[mi+1]+l;mix[mi+2]=mix[mi+2]+r;rev[mi+1]=rev[mi+1]+rl;rev[mi+2]=rev[mi+2]+rr
-end
-local vibCents=0
-if v.vibrato and v.vibrato.period and v.vibrato.period>0 then
-local scale=v.vibrato.modwheel and ((v.ctrl[1] or 0)/127) or 1
-if scale~=0 then
-local phase=(t/v.vibrato.period)%1;local tri
-if phase<0.25 then tri=phase/0.25 elseif phase>=0.75 then tri=(phase-0.75)/0.25-1 else tri=(phase-0.25)/0.5*-2+1 end
-vibCents=(v.vibrato.level or 0)*tri*scale
-end
-end
-local wheelCents=(tonumber(v.pitchWheel) or 0)*(tonumber(v.pitchRangeCents) or 200)
-local pitchMod=vibCents+wheelCents
-if pitchMod~=0 then v.pos=v.pos+v.baseStep*pow(2,pitchMod/1200) else v.pos=v.pos+v.baseStep end
-end
-if alive then survivors[#survivors+1]=v end
-end
-active=survivors
-local blockBytes
-if PCM_FFI_LE then
-local out=ffi.new("int16_t[?]",n*2)
-for i=0,n-1 do
-local mi=i*2
-local dl=tonumber(mix[mi]);local dr=tonumber(mix[mi+1])
-local rvl=tonumber(rev[mi]);local rvr=tonumber(rev[mi+1])
-local ol=(dl+reverbSample(rv,rv.left,rvl))*outputGain;local orr=(dr+reverbSample(rv,rv.right,rvr))*outputGain
-local x=ol;if abs(x)>peak then peak=abs(x) end;if abs(x)>1 then clipped=clipped+1 end
-if x>1 then x=1 elseif x< -1 then x=-1 end
-out[mi]=x>=0 and floor(x*32767+0.5) or ceil(x*32768-0.5)
-x=orr;if abs(x)>peak then peak=abs(x) end;if abs(x)>1 then clipped=clipped+1 end
-if x>1 then x=1 elseif x< -1 then x=-1 end
-out[mi+1]=x>=0 and floor(x*32767+0.5) or ceil(x*32768-0.5)
-end
-blockBytes=ffi.string(out,n*4)
-else
-local bytes={}
-for i=0,n-1 do
-local mi=i*2
-local dl=mix[mi+1] or 0;local dr=mix[mi+2] or 0
-local rvl=rev[mi+1] or 0;local rvr=rev[mi+2] or 0
-local ol=(dl+reverbSample(rv,rv.left,rvl))*outputGain;local orr=(dr+reverbSample(rv,rv.right,rvr))*outputGain
-local x=ol;if abs(x)>peak then peak=abs(x) end;if abs(x)>1 then clipped=clipped+1 end
-if x>1 then x=1 elseif x< -1 then x=-1 end
-local q=x>=0 and floor(x*32767+0.5) or ceil(x*32768-0.5);local left=q%65536
-x=orr;if abs(x)>peak then peak=abs(x) end;if abs(x)>1 then clipped=clipped+1 end
-if x>1 then x=1 elseif x< -1 then x=-1 end
-q=x>=0 and floor(x*32767+0.5) or ceil(x*32768-0.5);q=q%65536
-bytes[#bytes+1]=string.char(left%256,floor(left/256),q%256,floor(q/256))
-end
-blockBytes=table.concat(bytes)
-end
-parts[#parts+1]=blockBytes;frame=frame+n
-if progress and frame%(outputRate*4)<block then progress(frame,totalFrames) end
-if nextVoice>#voices and #active==0 and frame>=(minFrames or 0) and frame>floor((lastSec+releaseFloor)*outputRate) then totalFrames=frame end
-end
-return table.concat(parts),peak,#voices,clipped
+local gain=opts.normalize and peak>1 and .98/peak or 1
+local pcm,clipped=encodePcm(blocks,gain)
+return pcm,{frames=frame,sourcePeak=peak,peak=peak*gain,outputGain=gain,voices=#voices,clipped=clipped}
 end
 
 function P.prepare(payload)
@@ -1183,31 +1057,62 @@ sfxId=math.floor(tonumber(sfxId) or -1);assert(sfxId>=0,"portable MusyX SFX: inv
 local voices,why,entry=sfxVoices(ctx.project,ctx.pool,ctx.sdir,sfxId,outputRate)
 assert(voices,why)
 
-
-
-local pcm,peak,count,clipped=renderPcm(nil,ctx.pool,ctx.sdir,ctx.samp,nil,nil,outputRate,0,progress,ctx.sampleCache,voices,{maxTail=4,releaseFloor=.08,lastSec=0,quality=opts.quality})
+local turn
+for _,v in ipairs(voices) do local s=ctx.sdir[v.sampleId];if s and s.looped then turn=math.max(turn or 0,s.loopLength/(v.baseStep*outputRate)) end end
+local pcm,stats=renderPcm(ctx.sdir,ctx.samp,voices,outputRate,{maxTail=tonumber(opts.seconds) or 4,releaseFloor=.08,lastSec=0,quality=opts.quality},progress,ctx.sampleCache)
 local wav=wav16(pcm,outputRate,2);assert(validWav(wav),"portable MusyX SFX: generated invalid WAV")
-return wav,{frames=#pcm/4,peak=peak,voices=count,rate=outputRate,clipped=clipped,sfxId=sfxId,entry=entry,quality=qualityName(opts),resampler=qualityName(opts)=="fast" and "linear-v9" or "lanczos4-256-v1"}
+return wav,{frames=stats.frames,peak=stats.peak,voices=stats.voices,rate=outputRate,clipped=stats.clipped,sfxId=sfxId,entry=entry,loopSeconds=turn,quality=qualityName(opts)}
 end
 
-
-
-P._test=P._test or {}
-P._test.parsePool=parsePool
-P._test.parseSfxProject=parseSfxProject
-P._test.parseSong=parseSong
-P._test.tickSeconds=tickSeconds
-P._test.pcmAtLinear=pcmAtLinear
-P._test.pcmAtLanczos=pcmAtLanczos
-P._test.loopAwareTapIndex=loopAwareTapIndex
-P._test.lanczosWeights=LANCZOS_TABLE
-P._test.parseSdir=parseSdir
-P._test.decodeDsp=decodeDsp
-P._test.qualityName=qualityName
-P._test.ffi=ffi
-P._test.noteVoices=noteVoices
-P._test.renderPcm=renderPcm
-P._test.compileMacro=compileMacro
+-- A SoundMacro that starts other macros beside itself or several samples in a row; renderSfx plays only one
+-- sample of each. Every sample start becomes a voice that ends where the next one of the same macro begins.
+local function layeredVoices(ctx,entry,rate)
+local voices={}
+local function walk(id,key,at,depth)
+local data=assert(ctx.pool.macros[id],"portable MusyX: SoundMacro "..id.." missing")
+assert(depth<8,"portable MusyX: SoundMacro nesting too deep")
+local volume,pan,cents,open=1,tonumber(entry.pan) or 64,key*100,nil
+for o=1,#data-7,8 do
+local c=reverseWords8(data:sub(o,o+7));local op=c:byte(1)
+if op==0 then break
+elseif op==0x08 then walk(u16le(c,3),clamp(key+s8(c,2),0,127),at,depth+1)
+elseif op==0x0e then pan=c:byte(2)
+elseif op==0x19 then cents=s8(c,2)*100+s8(c,3)
+elseif op==0x40 then volume=clamp(u16le(c,3)/100,0,1)
+elseif op==0x10 then
+local sample=assert(ctx.sdir[u16le(c,2)],"portable MusyX: layered sample missing")
+local step=sample.rate*pow(2,(cents-(sample.pitch==0 and 60 or sample.pitch)*100)/1200)/rate
+if open then open.killFrame=floor(at*rate+.5) end
+open={startSec=at,startFrame=floor(at*rate+.5),sampleId=u16le(c,2),baseStep=step,velocity=tonumber(entry.velocity) or 127,
+macroVolume=1,initialUserVol=volume,targetUserVol=volume,userVol=volume,userSlewStep=1,pan=pan,reverbGain=0,
+ctrl={[1]=0,[7]=127,[10]=64,[91]=0,[93]=0},automation={},autoIndex=1,
+seconds=not sample.looped and sample.count/(step*rate) or nil}
+voices[#voices+1]=open
+elseif op==0x07 then
+local wait=u16le(c,7)
+if wait==65535 then break end
+wait=wait/1000
+-- The fourth byte also ends the wait when the sample is over.
+if c:byte(4)~=0 and open and open.seconds then wait=min(wait,max(0,open.startSec+open.seconds-at)) end
+at=at+wait
+end
+end
+end
+walk(entry.obj,tonumber(entry.key) or 60,0,0)
+assert(#voices>0,"portable MusyX: layered sound has no samples")
+table.sort(voices,function(a,b)
+if a.startFrame~=b.startFrame then return a.startFrame<b.startFrame end
+return a.sampleId<b.sampleId
+end)
+return voices
+end
+function P.renderLayeredSfx(ctx,sfxId,outputRate,progress,opts)
+local entry=assert(ctx.project.entries[sfxId],"portable MusyX SFX: unknown sound "..tostring(sfxId))
+local voices=layeredVoices(ctx,entry,outputRate)
+local pcm,stats=renderPcm(ctx.sdir,ctx.samp,voices,outputRate,{maxTail=4,releaseFloor=.08,lastSec=voices[#voices].startSec,
+normalize=true,quality=opts and opts.quality},progress,ctx.sampleCache)
+return wav16(pcm,outputRate,2),stats
+end
 
 function P.renderSong(ctx,sequence,setupId,loopSpec,outputRate,progress,opts)
 opts=type(opts)=="table" and opts or {}
@@ -1221,7 +1126,6 @@ assert(tonumber(song.loopStartTick) and song.loopStartTick>0,
 loopOut=floor(tickSeconds(song,song.loopStartTick)*outputRate+0.5)
 else
 
-
 loopOut=floor((assert(tonumber(loopSpec),"portable MusyX: invalid loop specification"))*outputRate/48000+0.5)
 end
 end
@@ -1230,19 +1134,11 @@ if loopOut and song.loopEndTick then
 loopEndOut=floor(tickSeconds(song,song.loopEndTick)*outputRate+0.5)
 if loopEndOut<=loopOut then loopEndOut=nil end
 end
-local minFrames=loopOut and (loopEndOut or (loopOut+outputRate*6)) or outputRate*2
-local pcm,peak,voices,clipped=renderPcm(ctx.project,ctx.pool,ctx.sdir,ctx.samp,song,setupId,outputRate,minFrames,progress,ctx.sampleCache,nil,{quality=opts.quality})
-local sourcePeak,outputGain=peak,1
-if peak>1 then
-
-
-
-
-outputGain=.98/peak;pcm=nil
-pcm,peak,voices,clipped=renderPcm(ctx.project,ctx.pool,ctx.sdir,ctx.samp,song,setupId,outputRate,minFrames,progress,ctx.sampleCache,nil,
-{quality=opts.quality,outputGain=outputGain})
-end
-local frames=#pcm/4
+local voices,lastSec=noteVoices(ctx.project,ctx.pool,ctx.sdir,song,setupId,outputRate)
+local pcm,stats=renderPcm(ctx.sdir,ctx.samp,voices,outputRate,{quality=opts.quality,lastSec=lastSec,normalize=true,
+exactFrames=loopEndOut,minFrames=loopOut and loopOut+outputRate*6 or outputRate*2},progress,ctx.sampleCache)
+local frames=stats.frames
+stats.voiceRenderer="midi-note-ownership-v2";stats.rate=outputRate;stats.quality=qualityName(opts)
 if loopOut then
 assert(loopOut>0 and loopOut<frames,("portable MusyX: scaled loop frame %d outside render %d"):format(loopOut,frames))
 local cut=loopOut*4
@@ -1251,11 +1147,12 @@ assert(loopEndFrame>loopOut,"portable MusyX: empty loop segment")
 local intro=wav16(pcm:sub(1,cut),outputRate,2)
 local loop=wav16(pcm:sub(cut+1,loopEndFrame*4),outputRate,2)
 assert(validWav(intro) and validWav(loop),"portable MusyX: generated invalid theme WAV")
-return intro,loop,{frames=frames,loopStartFrame=loopOut,sourceLoopStartTick=song.loopStartTick,
-loopEndFrame=loopEndFrame,sourceLoopEndTick=song.loopEndTick,sourcePeak=sourcePeak,outputGain=outputGain,voiceRenderer="midi-note-ownership-v2",peak=peak,voices=voices,rate=outputRate,clipped=clipped,quality=qualityName(opts),resampler=qualityName(opts)=="fast" and "linear-v9" or "lanczos4-256-v1"}
+stats.loopStartFrame=loopOut;stats.sourceLoopStartTick=song.loopStartTick
+stats.loopEndFrame=loopEndFrame;stats.sourceLoopEndTick=song.loopEndTick
+return intro,loop,stats
 end
 local wav=wav16(pcm,outputRate,2);assert(validWav(wav),"portable MusyX: generated invalid WAV")
-return wav,nil,{frames=frames,sourcePeak=sourcePeak,outputGain=outputGain,voiceRenderer="midi-note-ownership-v2",peak=peak,voices=voices,rate=outputRate,clipped=clipped,quality=qualityName(opts),resampler=qualityName(opts)=="fast" and "linear-v9" or "lanczos4-256-v1"}
+return wav,nil,stats
 end
 
 function P.renderAll(payload,send)
@@ -1285,6 +1182,22 @@ return {complete=complete,rate=rate,quality=qualityName(renderOpts),renderer="Lu
 end
 
 P.validWav=validWav
+local function adler(bytes)
+local a,b=1,0
+for start=1,#bytes,4096 do
+for i=start,min(#bytes,start+4095) do a=a+bytes:byte(i);b=b+a end
+a=a%65521;b=b%65521
+end
+return string.format("%08x",b*65536+a)
+end
+-- New files go straight to the cache from the worker; the caller then only records them.
+local function store(paths,wav)
+for _,path in ipairs(paths) do
+local ok,why=job.cache:write(path,wav);assert(ok,why)
+local info=job.cache:info(path);assert(info and tonumber(info.size)==#wav,"short write: "..path)
+end
+return #wav
+end
 function P.renderJob(input,progress,prepared)
 assert(type(input)=="table","audio job input missing")
 if input.mode=="probe" then return {assetIO=type(job)=="table" and type(job.cache)=="table",jitEnabled=jit and jit.status and jit.status() or false}end
@@ -1302,12 +1215,21 @@ end
 if input.mode=="song" then
 local ctx=prepared or P.prepare({music=input.music})
 local intro,loop,stats=P.renderSong(ctx,input.sequence,input.setup,input.loop,input.rate,heartbeat,{quality=input.quality})
+if input.direct and type(job)=="table" then
+local files={{path=input.introPath or input.outputPath,wav=intro},{path=input.loopPath,wav=loop}}
+for i=#files,1,-1 do local f=files[i]
+if f.wav then f.size=store({f.path},f.wav);f.sum=adler(f.wav);f.wav=nil else files[i]=nil end
+end
+return {files=files,stats=stats}
+end
 return {intro=intro,loop=loop,stats=stats}
 elseif input.mode=="sfx" then
 local ctx=prepared or P.prepareSfx({sfx=input.sfx});local rows={}
 for _,id in ipairs(input.ids)do
 local ok,wav,stats=pcall(P.renderSfx,ctx,id,input.rate,heartbeat,{quality=input.quality})
-rows[#rows+1]={id=id,ok=ok,wav=ok and wav or nil,stats=ok and stats or nil,error=not ok and tostring(wav)or nil}
+local size
+if ok and input.outputs and input.outputs[id] and type(job)=="table" and stats.peak>0.000001 then size=store(input.outputs[id],wav);wav=nil end
+rows[#rows+1]={id=id,ok=ok,size=size,wav=ok and wav or nil,stats=ok and stats or nil,error=not ok and tostring(wav)or nil}
 end
 return {rows=rows}
 end

@@ -1,8 +1,3 @@
-
-
-
-
-
 local V=... or {}
 local Source=V.ColosseumPokemonMoveData
 local Names=V.ColosseumDexNames or {}
@@ -42,9 +37,6 @@ local out={}
 for id,def in pairs(moves or {}) do
 if type(def)=="table" then
 
-
-
-
 local raw=tonumber(def.colosseumMoveId or def.index)
 if raw and raw%1==0 and raw>0 and not out[raw] then out[raw]={id=id,def=def} end
 end
@@ -55,7 +47,7 @@ end
 
 local function dexFor(game,mon)
 if type(mon)~="table" then return nil end
-if hostGeneration()==3 then
+if hostGeneration()==3 and type(mon.species)~='string' then
 local P=(V.engineRequire or require)('src.core.game3.pokemon')
 return P.national(P.speciesOf(mon))
 end
@@ -96,12 +88,6 @@ local unresolvedByKey={}
 local unresolvedAcquisitions=0
 local function unresolvedRow(kind,rawMoveId,extra)
 unresolvedAcquisitions=unresolvedAcquisitions+1
-
-
-
-
-
-
 
 local machineSlot=extra and tonumber(extra.machineSlot) or nil
 local key=rawMoveId and ("raw:"..tostring(rawMoveId))
@@ -186,5 +172,4 @@ return {available=type(Source)=="table" and Source.discId=="GC6E01" and type(Sou
 source=Source and Source.source or nil,error=Source and Source.error or nil,dexCount=Source and Source.dexCount or 0}
 end
 
-C._test={dexFor=dexFor,rawMoveMap=rawMoveMap,hostGeneration=hostGeneration}
 return C

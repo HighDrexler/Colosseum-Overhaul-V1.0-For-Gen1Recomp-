@@ -1,4 +1,3 @@
-
 local V=...
 local req=V.engineRequire or require
 local R={version=1,installed=false,facades=setmetatable({},{__mode='k'})}
@@ -37,8 +36,6 @@ if d.prefs.rivalModel==nil then d.prefs.rivalModel=female and 'brendan' or 'may'
 end
 return V.BattleSettings.prefs(game)
 end
-
-
 
 local function movesChanged(row)
 local old=row.moveFxMoves
@@ -83,12 +80,14 @@ second.className=constants:name('trainer_classes',tonumber(second.class),'TRAINE
 f.trainerB=second
 else f.trainerB=nil end
 
-
 f.__cbeNativeRival=not st.wild and not st.link and (class=='TRAINER_CLASS_RIVAL'
 or class=='TRAINER_CLASS_RIVAL_EARLY' or class=='TRAINER_CLASS_RIVAL_LATE'
 or ((version=='firered' or version=='leafgreen') and class=='TRAINER_CLASS_CHAMPION'))
-f.result=st.result;f.turnCount=st.turn;f.playerParty=st.playerParty;f.enemyParty=st.foeParty
-if st.result=='win' and not st.wild then
+-- The game knows who won as soon as the last Pokemon is down, long before it writes the result into the battle.
+local B=req('src.core.game3.battle')
+local result=st.result or (B._st==st and B._pendingEnd) or nil
+f.result=result;f.turnCount=st.turn;f.playerParty=st.playerParty;f.enemyParty=st.foeParty
+if result=='win' and not st.wild then
 
 local seq=req('src.core.game3.battle.switch_seq')
 if seq._st==st and seq._steps then
@@ -101,6 +100,7 @@ end
 f.trainerSpeechIndex=f.trainerSpeechIndex or 1
 else f.trainerSpeechIndex=nil end
 f.cbeMtBattleChallenge=st.cbeMtBattleChallenge;f.cbeMtBattleNumber=st.cbeMtBattleNumber
+f.cbeMtBattleSummitVariation=st.cbeMtBattleSummitVariation
 local Anim=req('src.core.game3.battle.anim')
 local P=req('src.core.game3.pokemon');local Ui=req('src.core.game3.battle.ui')
 for id=0,3 do
@@ -123,8 +123,6 @@ row.visible=not row.absent and (not pres or pres.visible~=false)
 and not (pres and (pres.battlerInvisible or pres.invisible))
 row.presentation=pres
 row.fainted=row.mon and (row.mon.hp or 0)<=0 or false
-
-
 
 if R.active==f and V.MoveFXExtractor and V.MoveFXExtractor.queueBattler then
 if movesChanged(row) then
@@ -184,10 +182,14 @@ end
 local status=E.status and E.status() or nil
 return tonumber(status and status.pending) or 0
 end
-function R.pumpMoveFX(maxItems,criticalOnly)
+-- Nothing moves on screen while the battle waits for its models, so the wait gets most of each frame.
+function R.holdBudget()
+return V.BattleCache and V.BattleCache.frameBudgetMs and V.BattleCache.frameBudgetMs()*.75 or 3
+end
+function R.pumpMoveFX(maxItems,criticalOnly,milliseconds)
 local E=V.MoveFXExtractor
 if not (E and E.pumpPrefetch) then return nil end
-local out=E.pumpPrefetch(maxItems or 1,2,criticalOnly)
+local out=E.pumpPrefetch(maxItems or 1,milliseconds or 2,criticalOnly)
 R.moveFxFailed=(R.moveFxFailed or 0)+(tonumber(out and out.failed) or 0)
 for _,failure in ipairs(out and out.failedJobs or {}) do
 R.moveFxError=tostring(failure.stem)..": "..tostring(failure.reason)
@@ -220,7 +222,6 @@ V.StandaloneHost.finish(reason or 'native Gen 3 battle ended')
 V.Gen3Presentation.finish()
 V.PokemonActors.cancelBattlePrewarm(reason)
 
-
 if f and f._model then R.facades[f._model]=nil end
 R.active=nil
 R.waitingForModels=false;R.modelError=nil;R.nativeModelFallback=nil;R.holdSeconds=0
@@ -246,9 +247,6 @@ V.PokemonActors.prewarmBattle(f,{deferCold=true})
 for id=0,3 do local b=f.battlers[id]
 if b and not b.absent then V.PokemonActors.queueBattlePrewarm(f,tostring(id),b,true) end
 end
-
-
-
 
 R.queueMoveFX(f)
 R.refreshReadiness(0)
@@ -276,22 +274,18 @@ if not required or not (stage and stage.context) then
 R.waitingForModels=false;return true
 end
 
-
-
 R.sync(f)
 if not force and R.readinessKnown and not R.waitingForModels and not R.readinessDirty then return true end
-
 
 if R.waitingForModels and (tonumber(dt) or 0)>0 then
 V.Gen3Presentation.update(stage.context,dt)
 elseif V.Gen3Presentation.refresh then V.Gen3Presentation.refresh(stage.context)
 else V.Gen3Presentation.update(stage.context,0) end
 
-
 R.pendingMoveFX=pendingActiveMoveFX(f)
 local ready,missing,err=V.Gen3Presentation.readiness()
 local native=req('src.core.game3.battle.anim')
-local nativePending=V.WorkBudget and native.loadPack and not R.nativeAnimationError
+local nativePending=native.preloadPack and not R.nativeAnimationError
 and not (native._packLoaded and native._pack) and 1 or 0
 R.waitingForModels=not ready or R.pendingMoveFX>0 or nativePending>0
 R.missingModels=(tonumber(missing) or 0)+R.pendingMoveFX+nativePending;R.modelError=err
@@ -303,7 +297,6 @@ function R.warmSession(game)
 local session=R.session(game)
 if session and session~=R.warmedSession and V.ResidentPrewarm then
 
-
 if not V.ResidentPrewarm.hardCacheRunning() then V.ResidentPrewarm.queueStartup(game) end
 R.warmedSession=session
 end
@@ -314,57 +307,19 @@ if V.Gen3Screens and V.Gen3Screens.cancelPrefetch then V.Gen3Screens.cancelPrefe
 if V.ResidentPrewarm and V.ResidentPrewarm.cancelViewer then V.ResidentPrewarm.cancelViewer() end
 end
 
-
-
+-- The engine warms this pack while idle and decodes its pictures on demand; a battle that
+-- opens before it got there asks for it here, behind the transition.
 function R.pumpNativeAnimations()
 local A=req('src.core.game3.battle.anim')
-local W=V.WorkBudget
-if A._packLoaded and A._pack then
-if R.nativeAnimationTask and W then W.cancel(R.nativeAnimationTask) end
-R.nativeAnimationTask=nil;return true
-end
-if not W or not A.loadPack or R.nativeAnimationError then return true end
-if not R.nativeAnimationTask then
-R.nativeAnimationTask=W.new(function()
-local cache=req('src.core.game3.dataset').cache()
-local root='data/generated/gba/pokemon/battle_anims/'
-local src=assert(cache:read(root..'pack.lua'),'native animation pack unavailable')
-local pack=assert((loadstring or load)(src,'@'..root..'pack.lua'))()
-assert(type(pack)=='table' and type(pack.tags)=='table','native animation pack invalid')
-local images={}
-local commit=W.onCancel(function()for _,img in ipairs(images)do pcall(img.release,img)end end)
-local Pal=req('src.core.game3.battle.anim_pal')
-for tag,info in pairs(pack.tags)do
-W.checkpoint('Preparing native fallback effect '..tostring(tag))
-if type(info)=='table' and not info.image and info.file then
-local bytes=cache:read(root..info.file)
-if type(bytes)=='string' and #bytes>0 then
-local data=love.filesystem.newFileData(bytes,info.file)
-local pixels=love.image.newImageData(data)
-pixels:mapPixel(function(_,_,r,g,b,a)
-if a<.01 or (math.abs(r-98/255)<.004 and math.abs(g-41/255)<.004 and math.abs(b-1)<.004)
-or (b>.95 and r>.30 and r<.50 and g<.25) then return 0,0,0,0 end
-return r,g,b,a
-end)
-local image=love.graphics.newImage(pixels);images[#images+1]=image
-image:setFilter('nearest','nearest');info.image=image;info.w=image:getWidth();info.h=image:getHeight()
-pixels:release();data:release()
-Pal.hydrateIndex(info,tag,image,function(path)return cache:read(root..path)end)
-end
-end
-end
-A.loadPack(pack);commit();return true
-end,'Preparing native fallback effects')
-end
-local ok,state,result=W.resume(R.nativeAnimationTask,2)
-if ok and state~='done' then return false end
-R.nativeAnimationTask=nil
-if not ok or not result then
-R.nativeAnimationError=tostring(state)
+if A._packLoaded and A._pack or not A.preloadPack or R.nativeAnimationError then return true end
+local ok,why=pcall(A.preloadPack)
+if not ok or not A._pack then
+R.nativeAnimationError=tostring(why)
 if V.mod.log then V.mod.log:warn('Native effect preparation: %s',R.nativeAnimationError) end
 end
 return true
 end
+
 function R.attach(game)
 R.game=game or R.game or V.mod.game
 if not R.game then return end
@@ -386,17 +341,15 @@ R.data(g)
 if R.active then
 R.refreshReadiness(0,true)
 
-
-
 if R.waitingForModels then
-V.PokemonActors.pumpBattlePrewarm(3,true)
+local started=love.timer.getTime()
+local budget=R.holdBudget()
+V.PokemonActors.pumpBattlePrewarm(budget,true)
 if R.pumpNativeAnimations() then
-R.pumpMoveFX(1,true)
+R.pumpMoveFX(1,true,math.max(2,budget-(love.timer.getTime()-started)*1000))
 end
 R.refreshReadiness(0,true)
 end
-
-
 
 local stage=V.StandaloneHost.session
 local services=stage and stage.context.services
@@ -407,7 +360,11 @@ if services then services.presentationFrameClock=true end
 V.StandaloneHost.update(math.max(0,math.min(.1,tonumber(dt) or 0)))
 V.StandaloneHost.updateCamera(dt)
 if services then services.presentationFrameClock=nil end
-if not R.waitingForModels and V.Gen3UI and V.Gen3UI.viewer then V.Gen3UI.pump(dt) end
+if not R.waitingForModels then
+if V.Gen3UI and V.Gen3UI.viewer then V.Gen3UI.pump(dt)
+-- Models that may still be needed, such as the substitute's doll, are readied a little at a time.
+else V.PokemonActors.pumpBattlePrewarm(2) end
+end
 else
 if V.Gen3MtBattleHub then V.Gen3MtBattleHub.pump(dt) end
 R.warmSession(g)
@@ -417,7 +374,7 @@ local Stack=req('src.ui.game3.stack')
 local safe=Stack.depth and Stack.depth()==0
 if safe and V.FxDiagnostics then V.FxDiagnostics.flush() end
 local warm=V.ResidentPrewarm
-if safe then R.pumpNativeAnimations() end
+
 if warm and (safe or warm.hardCacheRunning() or warm.viewerActive()) then warm.pump(g,not safe and warm.viewerActive())
 elseif not warm and safe then V.PokemonActors.pumpPartyPrewarm(g) end
 end
@@ -425,7 +382,6 @@ end
 end)
 end
 function R.install()
-
 
 local Text=req('src.core.game3.battle.battle_text')
 if not Text.__cbeSpikesContext then
@@ -474,6 +430,7 @@ R.refreshReadiness(dt)
 end
 if R.waitingForModels then return end
 end
+if V.Gen3MtBattle.pumpBattle(game and game.input) then return end
 local result=pack(V.Gen3Challenge.scoped(update,dt,game))
 if B.isActive() then
 if not R.active or R.active._model~=B.getState() then R.begin(B.getState()) end
@@ -490,11 +447,9 @@ B.reset=function(...) R.finish('reset');local out=pack(V.Gen3Challenge.scoped(re
 B.abort=function(...) local result=pack(V.Gen3Challenge.scoped(abort,...));R.finish('abort');V.Gen3Challenge.release();return unpack(result,1,result.n) end
 local draw=U.draw
 
-
 local stats=req('src.ui.game3.stat_growth')
 U.draw=function(w,h)
 if not R.active or not V.Gen3UI.drawBattle(R.active,U,w,h) then return draw(w,h) end
-
 
 if stats and stats.isOpen() and B.statWindowPhase() then stats.draw() end
 end
@@ -515,6 +470,7 @@ function R.syncCameraPhase(stage,phase)
 if not stage then return end
 local commands=phase=='command' and not V.Gen3Presentation.pendingMove
 and not V.Gen3Presentation.faintActive()
+stage.context.choosing=commands
 if commands then
 stage.context.phase='command'
 if not stage.commandCamera then

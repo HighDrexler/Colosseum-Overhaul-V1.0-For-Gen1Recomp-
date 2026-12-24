@@ -1,17 +1,8 @@
-
-
-
-
-
-
-
-
 local V=... or {}
 local Source=V.ColosseumPokemonMoveData
 local M={}
 local unpack=table.unpack or unpack
 local function pack(...)return{n=select('#',...),...}end
-
 
 local sourceTypes={
 [0]="NORMAL",[1]="FIGHTING",[2]="FLYING",[3]="POISON",[4]="GROUND",
@@ -21,24 +12,11 @@ local sourceTypes={
 }
 local sourceTargets={[0]="selected",[4]="foes",[5]="self",[6]="all-other"}
 
-
-
-
-
-
-
-
-
-
-
 local plans={
 
 [183]={name="Mach Punch",sourceEffect=103,gen1Effect="NO_ADDITIONAL_EFFECT"},
 [202]={name="Giga Drain",sourceEffect=3,gen1Effect="DRAIN_HP_EFFECT"},
 [245]={name="ExtremeSpeed",sourceEffect=103,gen1Effect="NO_ADDITIONAL_EFFECT"},
-
-
-
 
 [325]={name="Shadow Punch",sourceEffect=17,gen1Effect="NO_ADDITIONAL_EFFECT",
 gen2Effect="EFFECT_ALWAYS_HIT",alwaysHit=true},
@@ -49,20 +27,11 @@ gen2Effect="EFFECT_ALWAYS_HIT",alwaysHit=true},
 [351]={name="Shock Wave",sourceEffect=17,gen1Effect="NO_ADDITIONAL_EFFECT",
 gen2Effect="EFFECT_ALWAYS_HIT",alwaysHit=true},
 
-
-
 [303]={name="Slack Off",sourceEffect=32,gen1Effect="HEAL_EFFECT",gen2Effect="EFFECT_HEAL"},
 [336]={name="Howl",sourceEffect=10,gen1Effect="ATTACK_UP1_EFFECT",gen2Effect="EFFECT_ATTACK_UP"},
 [334]={name="Iron Defense",sourceEffect=51,gen2Effect="EFFECT_DEFENSE_UP_2"},
 
-
 [337]={name="Dragon Claw",sourceEffect=0,gen1Effect="NO_ADDITIONAL_EFFECT",gen2Effect="EFFECT_NORMAL_HIT"},
-
-
-
-
-
-
 
 [309]={name="Meteor Mash",sourceEffect=139,gen2Effect="EFFECT_ATTACK_UP_HIT",
 requiredTarget=0,requiredEffectChance=20,requiredProtect=1},
@@ -75,19 +44,9 @@ requiredTarget=0,requiredEffectChance=100,requiredProtect=1},
 [352]={name="Water Pulse",sourceEffect=76,gen2Effect="EFFECT_CONFUSE_HIT",
 requiredTarget=0,requiredEffectChance=20,requiredProtect=1},
 
-
-
-
-
-
-
 [280]={name="Brick Break",sourceEffect=186,gen2Effect="EFFECT_NORMAL_HIT",
 breakScreens=true,requiredTarget=0,requiredEffectChance=0,requiredProtect=1,
 gen1Blocker="Brick Break: GC6E01 clears Reflect/Light Screen before damage; no audited Red screen-mutation seam is registered"},
-
-
-
-
 
 [307]={name="Blast Burn",sourceEffect=80,gen2Effect="EFFECT_HYPER_BEAM"},
 [308]={name="Hydro Cannon",sourceEffect=80,gen2Effect="EFFECT_HYPER_BEAM"},
@@ -137,22 +96,11 @@ local blocked={
 [350]="Rock Blast: multi-hit per-hit damage/critical/random cadence is still under source audit",
 }
 
-
-
-
 local gen2PipelineEffects={
 EFFECT_NORMAL_HIT=true,EFFECT_ALWAYS_HIT=true,EFFECT_ATTACK_UP=true,
 EFFECT_DEFENSE_UP_2=true,EFFECT_HYPER_BEAM=true,
 EFFECT_ATTACK_UP_HIT=true,EFFECT_ALL_UP_HIT=true,EFFECT_SPEED_DOWN_HIT=true,
 }
-
-
-
-
-
-
-
-
 
 local function registryContains(registry,id)
 if type(registry)~="table" then return false end
@@ -209,17 +157,10 @@ or tonumber(row.pp)==nil or tonumber(row.power)==nil or tonumber(row.priority)==
 return ("GC6E01 move %d has invalid core move fields"):format(raw)
 end
 
-
-
-
 local soundBased=tonumber(row.soundBased)
 if soundBased~=0 and soundBased~=1 then
 return ("GC6E01 move %d has invalid sound flag %s"):format(raw,tostring(row.soundBased))
 end
-
-
-
-
 
 local kingsRock=tonumber(row.kingsRockFlinch)
 if generation==2 and tonumber(row.power)>0 and kingsRock~=0 and kingsRock~=1 then
@@ -297,21 +238,11 @@ return {generation=generation,installed=#installed,ids=installed,installedEffect
 failedClosed=#failures,failures=failures,source=Source and Source.source or nil}
 end
 
-
-
-
 local function mirrorBlocked(data,last)
 local def=data and data.moves and last and data.moves[last]
 return type(def)=="table" and def.colosseumMoveId~=nil
 and def.colosseumMirrorMoveCopies==false
 end
-
-
-
-
-
-
-
 
 local function goldKingsRockBlocked(data,moveEvent)
 local moveId=type(moveEvent)=="table" and moveEvent.move or nil
@@ -319,13 +250,6 @@ local def=data and data.moves and moveId and data.moves[moveId]
 return type(def)=="table" and def.colosseumMoveId~=nil
 and def.colosseumKingsRockFlinch==false
 end
-
-
-
-
-
-
-
 
 local function breakGoldScreens(self,defender,def)
 if type(def)~="table" or def.colosseumBreakScreens~=true then return false end
@@ -351,7 +275,6 @@ if type(originalAccuracy)~="function" or type(originalPerform)~="function" then
 return nil,"Gen-I move runtime seams unavailable"
 end
 BattleState.accuracyRoll=function(self,move,user,target,...)
-
 
 if type(move)=="table" and move.colosseumAlwaysHit==true then return true end
 return originalAccuracy(self,move,user,target,...)
@@ -437,7 +360,6 @@ local gen=tonumber(generation) or 1
 local _,why=record(raw,plan,gen);return why
 end
 
-
 local rowWhy=sourceProblem(raw,plan,2) or sourceProblem(raw,plan,1)
 return rowWhy or "source-proven move is not executable in the active host generation"
 end
@@ -455,9 +377,4 @@ end
 
 M.records=plans
 M.blocked=blocked
-M._test={record=record,hostType=hostType,sourceTypes=sourceTypes,sourceTargets=sourceTargets,
-sourceProblem=sourceProblem,sourceRow=sourceRow,mirrorBlocked=mirrorBlocked,
-goldKingsRockBlocked=goldKingsRockBlocked,breakGoldScreens=breakGoldScreens,
-gen2PipelineEffects=gen2PipelineEffects,installGen1Runtime=installGen1Runtime,
-installGen2Runtime=installGen2Runtime}
 return M

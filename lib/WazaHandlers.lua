@@ -12,14 +12,7 @@ local CameraParams=V and V.WazaCameraParams
 local H={installed=false,models={},effects={},controllers={player={},enemy={}},opaque={},lastModel=nil,modelCache={},partsCache={},modelErrors={},textureCache={},drawError=nil,
 postCanvas=nil,postHistory=nil,postW=0,postH=0,distortShader=nil,postErrors=0}
 
-
-
-
 local function sourceModelFrame(ticks) return math.max(0,tonumber(ticks) or 0)*.5 end
-
-
-
-
 
 local function platformOS()
 if love and love.system and type(love.system.getOS)=="function" then
@@ -35,14 +28,20 @@ local FORMAT_STATIC={
 {"VertexPosition","float",3},{"VertexTexCoord","float",2},{"VertexNormal","float",3},
 }
 
-
-
 local FORMAT_MORPH={
 {"VertexPosition","float",3},{"VertexTexCoord","float",2},{"VertexNormal","float",3},
 {"FramePack1","float",4},{"FramePack2","float",4},{"FramePack3","float",4},
 {"FramePack4","float",4},{"FramePack5","float",4},{"FramePack6","float",4},
 {"FramePack7","float",4},{"FramePack8","float",4},{"FramePack9","float",4},
 }
+local function coloured(format)
+local out={};for i,row in ipairs(format) do out[#out+1]=row;if i==2 then out[3]={"VertexColor","float",4} end end
+return out
+end
+H.formats={[8]=FORMAT_STATIC,[44]=FORMAT_MORPH,[12]=coloured(FORMAT_STATIC),[48]=coloured(FORMAT_MORPH)}
+local function strideOf(cache)
+return ((tonumber(cache and cache.morphFrames) or 0)>0 and 44 or 8)+(cache and cache.vertexColors==true and 4 or 0)
+end
 local VERTEX_STATIC=[[
 uniform mat4 vp;
 uniform mat4 model;
@@ -92,6 +91,10 @@ uniform float unlit;
 uniform float forceOpaque;
 uniform float envMode;
 uniform vec3 effectTint;
+uniform vec4 combine;
+uniform vec4 gradientHigh;
+uniform vec3 gradientLow;
+uniform vec3 vertexUse;
 uniform vec3 uvRow0;
 uniform vec3 uvRow1;
 varying vec3 wNormal;
@@ -100,13 +103,31 @@ vec4 effect(vec4 color, Image texture, vec2 uv, vec2 screen) {
   vec2 envUV=vec2(nn.x*0.5+0.5,0.5-nn.y*0.5);
   vec3 uvh=vec3(uv,1.0);
   vec2 sourceUV=vec2(dot(uvRow0,uvh),dot(uvRow1,uvh));
-  vec4 t=Texel(texture,mix(sourceUV,envUV,envMode));
-  float texA=mix(1.0,t.a,useTexture);
-  float a=mix(texA,1.0,forceOpaque)*materialColor.a*opacity*color.a;
-  if (a<0.025) discard;
-  // Keep the source effect's keyed colour on textured groups too. Its RGB was
-  // previously folded into materialColor, then discarded by this texture mix.
-  vec3 base=mix(materialColor.rgb,t.rgb,useTexture)*effectTint;
+  vec3 base=materialColor.rgb*mix(vec3(1.0),color.rgb,vertexUse.x);
+  float a=materialColor.a*mix(1.0,color.a,vertexUse.y);
+  if (useTexture>0.5) {
+    vec4 t=Texel(texture,mix(sourceUV,envUV,envMode));
+    if (combine.w>0.5) t.a=t.r;
+    vec3 c=mix(t.rgb,mix(gradientLow,gradientHigh.rgb,t.rgb),gradientHigh.a);
+    if (combine.x<0.5) c=base;
+    else if (combine.x<1.5) c=mix(base,c,t.a);
+    else if (combine.x<2.5) c=mix(base,c,t.rgb);
+    else if (combine.x<3.5) c=mix(base,c,combine.z);
+    else if (combine.x<4.5) c=base*c;
+    else if (combine.x<5.5) c=c;
+    else if (combine.x<6.5) c=base;
+    else if (combine.x<7.5) c=base+c;
+    else c=base-c;
+    base=clamp(c,0.0,1.0);
+    if (combine.y<0.5) a=a;
+    else if (combine.y<1.5) a=mix(a,t.a,t.a);
+    else if (combine.y<2.5) a=mix(a,t.a,combine.z);
+    else if (combine.y<3.5) a=a*t.a;
+    else if (combine.y<4.5) a=t.a;
+  }
+  a=mix(a,materialColor.a,forceOpaque)*opacity;
+  if (a<vertexUse.z) discard;
+  base*=effectTint;
   if (unlit > 0.5) return vec4(base,a);
   vec3 n=normalize(wNormal);
   vec3 l=normalize(vec3(-0.38,0.84,0.39));
@@ -153,8 +174,6 @@ return img
 end
 local function ensureShader(morph)
 
-
-
 local current
 if morph then current=shaderMorph else current=shaderStatic end
 if current then return current end
@@ -190,9 +209,6 @@ group.vertices=rows;group.verticesPacked=nil
 return rows
 end
 
-
-
-
 local RUNTIME_MESH_VERSION=2
 local function extractorRevision()
 local x=V and V.MoveFXExtractor
@@ -210,7 +226,7 @@ or meta.sourcePath~=path or tonumber(meta.extractorRevision)~=extractorRevision(
 or type(meta.groups)~="table" or #meta.groups==0 then return false end
 local recorded=tonumber(meta.sourceSize)
 if size and recorded~=size then return false end
-local stride=(tonumber(meta.morphFrames) or 0)>0 and 44 or 8;local bpv=stride*4
+local stride=strideOf(meta);local bpv=stride*4
 if meta.runtimeStorage=="bundle-f32-v1"then
 for i,g in ipairs(meta.groups)do
 if type(g)~="table"or g.runtimeBin~=runtimeBinPath(path,i)then return false end
@@ -247,6 +263,14 @@ o.groups={};for i,g in ipairs(cache.groups or {}) do o.groups[i]=compactGroup(g,
 local ok=RuntimeMeshCache.writeLua(runtimeMetaPath(path),o,preserveExisting);if ok then runtimeMeshWrites=runtimeMeshWrites+1 end;return ok
 end
 
+local function ownBundle(cache)
+if not (type(cache)=="table" and type(cache.runtimeBundle)=="string" and RuntimeMeshCache and RuntimeMeshCache.bundleUsable) then return false end
+local stride=strideOf(cache)
+if RuntimeMeshCache.bundleUsable(cache,stride,cache.runtimeBundle) then return true end
+-- The remembered size can be older than the file: a background refresh may have rewritten it before the last exit.
+if not (Assets and Assets.revalidateInfo and Assets.revalidateInfo(cache.runtimeBundle)) then return false end
+return RuntimeMeshCache.bundleUsable(cache,stride,cache.runtimeBundle) or false
+end
 local function loadCache(path)
 if not path then return nil,"Waza model cache missing" end
 if H.modelCache[path]~=nil then
@@ -258,16 +282,27 @@ if not (love and love.graphics and love.graphics.newMesh) then return nil,"LÖVE
 local size=sourceSize(path)
 local cache,err,fromRuntime
 local preserveWazaRuntime=false
-if RuntimeMeshCache and type(RuntimeMeshCache.readLua)=="function" then
+-- Current caches are one small file naming its own geometry; only the older layout has a runtime copy beside it.
+if size and size<262144 then
+local own=readLua(path)
+if own and own.runtimeBundle and ownBundle(own) then cache=own;fromRuntime=true;runtimeMeshHits=runtimeMeshHits+1 end
+end
+if not cache and RuntimeMeshCache and type(RuntimeMeshCache.readLua)=="function" then
 local rtPath=runtimeMetaPath(path)
 local rt=select(1,RuntimeMeshCache.readLua(rtPath))
 preserveWazaRuntime=rt~=nil or (type(RuntimeMeshCache.exists)=="function" and RuntimeMeshCache.exists(rtPath)) or false
 if runtimeUsable(rt,path,size) then cache=rt;fromRuntime=true;runtimeMeshHits=runtimeMeshHits+1 end
 end
-if not cache then cache,err=readLua(path) end
+if not cache then
+cache,err=readLua(path)
+if cache and cache.runtimeBundle then
+if ownBundle(cache) then fromRuntime=true;runtimeMeshHits=runtimeMeshHits+1
+else cache,err=nil,"move model geometry missing: "..tostring(cache.runtimeBundle) end
+end
+end
 if not cache then H.modelCache[path]=false;H.modelErrors[path]=tostring(err);return nil,err end
 local morph=(tonumber(cache.morphFrames) or 0)>0
-local fmt=morph and FORMAT_MORPH or FORMAT_STATIC
+local fmt=H.formats[strideOf(cache)]
 local textures,groups={},{}
 local commit=V.WorkBudget and V.WorkBudget.onCancel(function()
 for _,g in ipairs(groups) do if g.mesh and g.mesh.release then pcall(g.mesh.release,g.mesh) end end
@@ -286,7 +321,7 @@ if not img then H.modelCache[path]=false;H.modelErrors[path]=tostring(why);retur
 textures[tp]=img
 end
 end
-local stride=morph and 44 or 8
+local stride=strideOf(cache)
 local mesh,vErr,vertices
 if fromRuntime and RuntimeMeshCache and type(RuntimeMeshCache.meshFromPath)=="function" then
 if cache.runtimeStorage=="bundle-f32-v1"then
@@ -295,10 +330,6 @@ else mesh,vErr=RuntimeMeshCache.meshFromPath(fmt,g.runtimeBin or runtimeBinPath(
 end
 if not mesh then
 local sourceGroup=g
-
-
-
-
 
 if fromRuntime and type(g.vertices)~="table" and type(g.verticesPacked)~="string" then
 if canonicalFallback==nil then canonicalFallback=select(1,readLua(path)) or false end
@@ -315,18 +346,20 @@ if RuntimeMeshCache and RuntimeMeshCache.supported and RuntimeMeshCache.supporte
 end
 if img then mesh:setTexture(img) end
 local effectLike=g.effect==true or (g.useConstant==true and g.useDiffuseLighting==false)
+local s=g.surface
 groups[#groups+1]={mesh=mesh,image=img,diffuse=g.diffuse or {1,1,1},alpha=tonumber(g.alpha) or 1,
 xlu=g.xlu==true,noz=g.noz==true,renderFlags=tonumber(g.renderFlags) or 0,textureTexgen=g.textureTexgen,
 shadow=g.shadow==true,effect=g.effect==true,useConstant=g.useConstant==true,
 useVertexColor=g.useVertexColor==true,useDiffuseLighting=g.useDiffuseLighting~=false,
 
-
-
-luminous=effectLike}
+luminous=effectLike,surface=s,blend=s and s.blend or (effectLike and "add" or (g.xlu==true and "alpha" or "solid")),
+combine=s and {tonumber(s.color) or 0,tonumber(s.alpha) or 0,tonumber(s.mix) or 1,s.intensity and 1 or 0} or {5,3,1,0},
+gradientHigh=s and s.high and {s.high[1],s.high[2],s.high[3],1} or {1,1,1,0},gradientLow=s and s.low or {0,0,0},
+vertexUse=s and {s.rgb>=2 and 1 or 0,s.a>=2 and 1 or 0,s.cut or .002} or {0,0,.025}}
 end
 if #groups==0 then H.modelCache[path]=false;H.modelErrors[path]="Waza model cache empty";return nil,H.modelErrors[path] end
 if not fromRuntime and RuntimeMeshCache and RuntimeMeshCache.packSupported and RuntimeMeshCache.packSupported() then
-local all=true;local bpv=(morph and 44 or 8)*4
+local all=true;local bpv=strideOf(cache)*4
 for i=1,#(cache.groups or {}) do local info=Assets.info and Assets.info(runtimeBinPath(path,i)) or nil;local n=info and tonumber(info.size);if not info or (n and (n<bpv or n%bpv~=0)) then all=false;break end end
 if all then writeRuntimeMeta(path,cache,size,preserveWazaRuntime) end
 end
@@ -336,10 +369,6 @@ animation=cache.animation,textureAnimation=cache.textureAnimation,materialAnimat
 modelUseSerial=modelUseSerial+1;out.__cbeUse=modelUseSerial
 commit();H.modelCache[path]=out;H.modelErrors[path]=nil;return out
 end
-
-
-
-
 
 local function bakeRuntimeCache(path,checkpoint)
 local size=sourceSize(path)
@@ -352,7 +381,8 @@ preserveRuntime=meta~=nil or (type(RuntimeMeshCache.exists)=="function" and Runt
 end
 if not (RuntimeMeshCache and RuntimeMeshCache.packSupported and RuntimeMeshCache.packSupported()) then return false,"float32 pack API unavailable" end
 local cache,err=readLua(path);if type(cache)~="table" then return false,err end
-local stride=(tonumber(cache.morphFrames) or 0)>0 and 44 or 8
+if cache.runtimeBundle then return ownBundle(cache),"self-contained" end
+local stride=strideOf(cache)
 for i,g in ipairs(cache.groups or {}) do
 local rows,why=decodedVertices(g,stride,checkpoint);if not rows then return false,why end
 local ok,werr=RuntimeMeshCache.writeRows(runtimeBinPath(path,i),rows,stride,checkpoint,preserveRuntime);if not ok then return false,werr end
@@ -372,8 +402,6 @@ if not hardCacheSeen[v] then hardCacheSeen[v]=true;hardCacheQueue[#hardCacheQueu
 elseif type(v)=="table" then collectHardCachePaths(v,depth,seenTables) end
 end
 end
-
-
 
 local function loadPartsCache(path,retry)
 local data=H.partsCache[path]
@@ -457,10 +485,6 @@ function H.pumpHardCache(maxItems)
 maxItems=math.max(1,math.floor(tonumber(maxItems) or 1));local n=0
 hardDeadline=hardClock()+hardSlice()
 
-
-
-
-
 while n<maxItems and hardCacheHead<=#hardCacheQueue do
 local path=hardCacheQueue[hardCacheHead]
 if not hardTask then hardTask=coroutine.create(function() return bakeRuntimeCache(path,hardCheckpoint) end) end
@@ -473,8 +497,6 @@ else
 local reason=tostring(resumed and why or ok)
 local retries=(hardCacheRetries[path] or 0)+1;hardCacheRetries[path]=retries
 if retries<=HARD_CACHE_ROW_RETRIES then
-
-
 
 hardCacheState.retried=(hardCacheState.retried or 0)+1
 hardCacheState.lastRetry=path;hardCacheState.lastRetryError=reason
@@ -534,6 +556,7 @@ else w[i+1]=1-t;w[i+2]=t end
 return w
 end
 local UV_IDENTITY={1,0,0,0,1,0}
+local WHITE={1,1,1}
 local function textureAnimationSample(model,groupIndex,localFrame)
 local anim=type(model)=="table" and model.textureAnimation or nil
 if not anim and type(model)=="table" and type(model.asset)=="table" then anim=model.asset.textureAnimation end
@@ -578,66 +601,14 @@ if basis and basis.groundField then return math.max(.001,sx,sz) end
 return math.max(.001,sx,sy,sz)
 end
 
-
-
-
-
-
-
 local function partTransformSelector(positionType)
 local pt=tonumber(positionType)
 if not pt then return 0 end
 pt=math.floor(pt)
-return (pt>=0 and pt<=6) and (pt+1) or 0
-end
-local function filteredPartTransform(part,positionType)
-if type(part)~="table" then return nil,0 end
-local selector=partTransformSelector(positionType)
-if selector==0 then return nil,selector end
-
-
-
-local inheritPosition=(selector==1 or selector==4 or selector==6 or selector==7)
-local inheritRotation=(selector==2 or selector==4 or selector==5 or selector==7)
-local inheritScale=(selector==3 or selector==5 or selector==6 or selector==7)
-local out={};for i=1,12 do out[i]=tonumber(part[i]) or 0 end
-local scales={}
-for c=1,3 do
-local x,y,z=out[c],out[c+4],out[c+8];local n=math.sqrt(x*x+y*y+z*z)
-scales[c]=n>1e-9 and n or 1
-end
-if inheritRotation then
-if not inheritScale then
-for c=1,3 do local n=scales[c];out[c]=out[c]/n;out[c+4]=out[c+4]/n;out[c+8]=out[c+8]/n end
-end
-else
-for r=1,3 do for c=1,3 do out[(r-1)*4+c]=(r==c) and (inheritScale and scales[c] or 1) or 0 end end
-end
-if not inheritPosition then out[4],out[8],out[12]=0,0,0 end
-return out,selector
-end
-local function linkedParticleBirthTransform(part,positionType,flags)
-local selector=partTransformSelector(positionType)
-
-
-
-
-
-
-
-
-local state=math.floor((tonumber(flags) or 0)/2)%2
-if state==0 then return nil,selector,state end
-local transform=filteredPartTransform(part,positionType)
-return transform,selector,state
+return (pt>=1 and pt<=7) and pt or 0
 end
 local function modelMatrix(basis,model,asset)
 local o,r,u,f=basis.origin,basis.right,basis.up,basis.forward
-
-
-
-
-
 
 if basis.sourceStrict or basis.aimed or basis.fieldWave or (asset and asset.transformOnly) then
 local v=basis.sourceUnits
@@ -654,9 +625,89 @@ r[3]*s,u[3]*s,f[3]*s,o[3],
 }
 end
 
+-- Where one part of an effect model is, a number of sixtieths into its motion.
+function H.rigPart(asset,index,ticks)
+local desc=asset and asset.parts
+local data=desc and desc.path and loadPartsCache(desc.path)
+local track=data and data.tracks[tonumber(index)]
+if not (track and track[1]) then return nil end
+local frame=math.max(0,math.min(tonumber(data.endFrame) or 0,sourceModelFrame(ticks)))
+local first=math.floor(frame)+1;local a=track[first] or track[#track];local b=track[first+1] or a;local t=frame-math.floor(frame)
+local part={};for k=1,12 do part[k]=a[k]+(b[k]-a[k])*t end
+return part
+end
 
+-- Where an effect model stands. Some follow the Pokémon's body, others stay where they began.
 
+function H.modelBasis(ctx,inst,entry,attachment)
 
+if not (CSM and type(CSM.wazaBasis)=="function") then return nil end
+
+local rec=H.models[key(inst,entry)]
+
+if rec and rec.heldBasis then return rec.heldBasis end
+
+local originSide=inst and inst.role=="damage" and inst.target or inst and inst.side
+
+local otherSide=originSide==(inst and inst.side) and (inst and inst.target) or (inst and inst.side)
+
+local basis=CSM:wazaBasis(ctx,originSide,otherSide,attachment or entry and entry.attachment,{
+
+moveId=inst and (tonumber(inst.moveId) or (inst.spec and inst.spec.moveId)),style=inst and inst.spec and inst.spec.style,role=inst and inst.role,
+
+sourceStrict=true,positionType=entry and entry.positionType,flags=entry and entry.flags,modelEntry=entry,
+carrier=H.carries(entry)})
+if rec and basis and math.floor((tonumber(entry.flags) or 0)/2)%2==1 then rec.heldBasis=basis end
+
+return basis
+
+end
+
+local function bit(value,which) return math.floor((tonumber(value) or 0)/which)%2==1 end
+function H.carries(entry)
+local words=entry and entry.kind=="model" and entry.modelWords
+return words and (tonumber(words[5]) or 0)~=0 or false
+end
+-- Where the seat of a carrying model is by now: how far off its own spot a Pokemon is, seen from the way it faces,
+-- and how it is turned or stretched there.
+local function seat(actor,rec,ticks)
+local entry,inst=rec.entry,rec.instance
+local part=H.rigPart(rec.asset,entry.modelWords[6],ticks)
+if not part then return nil end
+local selector=partTransformSelector(entry.positionType)
+local unit=CSM:sourceOwnerUnit(actor,{positionType=selector,flags=0,moveId=tonumber(inst.moveId) or (inst.spec and inst.spec.moveId),
+role=inst.role,resourceGroup=inst.spec and inst.spec.sourceResourceGroup}) or (tonumber(actor.height) or 16)*(tonumber(actor.worldScale) or 1)/100
+local out={x=0,y=0,z=0}
+if selector==1 or selector==4 or selector==6 or selector==7 then out.x,out.y,out.z=part[4]*unit,part[8]*unit,part[12]*unit end
+if selector>=2 then
+local turned=selector==2 or selector==4 or selector==5 or selector==7
+local sized=selector==3 or selector==5 or selector==6 or selector==7
+local shape={1,0,0,0,1,0,0,0,1}
+for c=1,3 do
+local x,y,z=part[c],part[c+4],part[c+8];local n=math.sqrt(x*x+y*y+z*z)
+if turned and n>1e-9 then shape[c],shape[c+3],shape[c+6]=x/n,y/n,z/n end
+if sized then for r=0,6,3 do shape[c+r]=shape[c+r]*n end end
+end
+out.shape=shape
+end
+return out
+end
+-- Some effect models are there to move the Pokemon: it rides on one of their joints while they play.
+function H.carry(actor,side,world)
+if not (actor and CSM and CSM.sourceOwnerUnit) then return nil end
+world=world or H
+local ride
+for _,rec in pairs(world.models or {}) do
+if rec.rides==side and (not ride or (rec.instance.serial or 0)>=(ride.instance.serial or 0)) then ride=rec end
+end
+if ride then
+local inst=ride.instance
+return seat(actor,ride,(tonumber(inst.frame) or 0)+math.max(0,math.min(.999999,(tonumber(inst.accumulator) or 0)*60))
+-(tonumber(ride.state and ride.state.startFrame) or tonumber(ride.startedFrame) or 0))
+end
+local state=world.controllers and world.controllers[side]
+return state and state.aloft and seat(actor,state.aloft,math.huge) or nil
+end
 function H.linkedParticleFrame(ctx,inst,entry)
 if not (inst and entry and (tonumber(entry.flags) or 0)%2==1) then return nil end
 local wanted=tonumber(entry.linkedEntryKey)
@@ -677,39 +728,57 @@ local frame=math.max(0,math.min(tonumber(data.endFrame) or 0,
 sourceModelFrame((tonumber(inst.frame) or 0)-(tonumber(linked.startFrame) or 0))))
 local first=math.floor(frame)+1;local a=track[first] or track[#track];local b=track[first+1] or a;local t=frame-math.floor(frame)
 local part={};for k=1,12 do part[k]=a[k]+(b[k]-a[k])*t end
-local originSide=inst.role=="damage" and inst.target or inst.side
-local otherSide=originSide==inst.side and inst.target or inst.side
-local basis=CSM:wazaBasis(ctx,originSide,otherSide,e.attachment,{moveId=tonumber(inst.moveId) or (inst.spec and inst.spec.moveId),
-style=inst.spec and inst.spec.style,role=inst.role,sourceStrict=true,positionType=e.positionType,flags=e.flags,modelEntry=e})
+local basis=H.modelBasis(ctx,inst,e)
+
 if not basis then return nil,"linked effect-model world basis unavailable" end
+
 local m=modelMatrix(basis,nil,asset)
-local function column(i)
-local x,y,z=m[i],m[i+4],m[i+8];local n=math.sqrt(x*x+y*y+z*z)
-if n<1e-9 then return nil end
-return {x/n,y/n,z/n},n
+
+local world={}
+
+for r=0,8,4 do for c=1,4 do
+
+world[r+c]=m[r+1]*part[c]+m[r+2]*part[4+c]+m[r+3]*part[8+c]+(c==4 and m[r+4] or 0)
+
+end end
+
+-- The entry says what it takes from the part it sits on; the rest is the Pokémon's own.
+
+local selector=partTransformSelector(entry.positionType)
+
+local origin=inst.role=="damage" and inst.target or inst.side
+
+local own=CSM:wazaBasis(ctx,origin,origin==inst.side and inst.target or inst.side,nil,{moveId=tonumber(inst.moveId) or (inst.spec and inst.spec.moveId),
+
+style=inst.spec and inst.spec.style,role=inst.role,sourceStrict=true,positionType=0,flags=0,scaleEntry=entry,resourceGroup=inst.spec and inst.spec.sourceResourceGroup}) or basis
+
+local out={};for k,v in pairs(own) do out[k]=v end
+
+local columns,sizes={},{}
+
+for c=1,3 do
+
+local x,y,z=world[c],world[c+4],world[c+8];local n=math.sqrt(x*x+y*y+z*z);sizes[c]=n
+
+columns[c]=n>1e-9 and {x/n,y/n,z/n} or nil
+
 end
-local right,x=column(1);local up,y=column(2);local forward,z=column(3)
-if not (right and up and forward) then return nil,"singular linked effect-model transform" end
-basis.origin={m[4],m[8],m[12]};basis.right=right;basis.up=up;basis.forward=forward
-local particleTransform,selector,linkState=linkedParticleBirthTransform(part,entry.positionType,entry.flags)
 
+if selector==1 or selector==4 or selector==6 or selector==7 then out.origin={world[4],world[8],world[12]} end
 
+if (selector==2 or selector==4 or selector==5 or selector==7) and columns[1] and columns[2] and columns[3] then
 
-local pt=tonumber(entry.positionType)
-local inheritsScale=pt==2 or pt==4 or pt==5 or pt==6
-if basis.sourceUnitsFromOwner and (linkState==0 or not inheritsScale)
-and type(CSM.sourceOwnerUnit)=='function' then
-local unit=CSM:sourceOwnerUnit(basis.actor,{moveId=tonumber(inst.moveId) or (inst.spec and inst.spec.moveId),
-role=inst.role,flags=entry.flags,resourceGroup=inst.spec and inst.spec.sourceResourceGroup})
-if unit then x,y,z=unit,unit,unit end
+out.right,out.up,out.forward=columns[1],columns[2],columns[3]
+
+elseif basis.aimed then out.right,out.up,out.forward=basis.right,basis.up,basis.forward end
+
+if selector==3 or selector==5 or selector==6 or selector==7 then out.sourceUnits={x=sizes[1],y=sizes[2],z=sizes[3]} end
+
+out.modelLinked=true
+
+return {basis=out,part=part,transformSelector=selector,modelIdentifier=wanted,partIndex=entry.partIndex,frame=frame}
+
 end
-basis.sourceUnits={x=x,y=y,z=z};basis.modelLinked=true
-return {basis=basis,part=part,particleTransform=particleTransform,transformSelector=selector,
-particleLinkState=linkState,modelIdentifier=wanted,partIndex=entry.partIndex,frame=frame}
-end
-
-
-
 
 local function modelStart(ctx,inst,entry,eventName,state)
 local asset=entry and entry.modelAsset
@@ -718,7 +787,6 @@ H.modelErrors[key(inst,entry)]=tostring(entry and entry.modelError or "type-2 mo
 return false
 end
 
-
 if H.modelCache[asset.cache]==false then H.modelCache[asset.cache]=nil;H.modelErrors[asset.cache]=nil end
 local partsPath=asset.parts and asset.parts.path
 if partsPath and H.partsCache[partsPath]==false then H.partsCache[partsPath]=nil;H.modelErrors[partsPath]=nil end
@@ -726,6 +794,7 @@ local k=key(inst,entry)
 H.models[k]={context=ctx,instance=inst,entry=entry,state=state,asset=asset,startedFrame=inst.frame,rawPath=entry.rawPath,
 dataOffset=entry.dataOffset,dataSize=entry.dataSize or entry.embeddedSize,dataMagic=entry.dataMagic}
 H.lastModel=H.models[k]
+if H.carries(entry) then H.models[k].rides=inst.role=="damage" and inst.target or inst.side or "player" end
 return true
 end
 local function modelUpdate(ctx,inst,entry,frame,state)
@@ -733,13 +802,22 @@ local asset=entry and entry.modelAsset
 local anim=asset and asset.animation
 local localFrame=sourceModelFrame((tonumber(frame) or tonumber(inst.frame) or 0)-(tonumber(state and state.startFrame) or 0))
 if type(anim)=="table" and (anim.animated==true or anim.partsAnimated==true or anim.materialAnimated==true or anim.textureAnimated==true) then
-return localFrame < (tonumber(anim.endFrame) or 0) and true or "done"
+if localFrame<(tonumber(anim.endFrame) or 0) then return true end
+-- Some stay on their last frame until the rest of the move is through, without making it any longer.
+if entry.modelWords and bit(entry.modelWords[7],2) then state.held=true;return true end
+return "done"
 end
-
 
 return (tonumber(frame) or 0)<(tonumber(inst.sourceEndFrame) or 1) and true or "done"
 end
-local function modelFinish(ctx,inst,entry) remove(H.models,key(inst,entry));return true end
+local function modelFinish(ctx,inst,entry)
+local rec=H.models[key(inst,entry)]
+-- Fly and Bounce leave the Pokemon up there; anything else puts it back where it stood.
+if rec and rec.rides and bit(entry.modelWords[7],8) then
+H.controllers[rec.rides]=H.controllers[rec.rides] or {};H.controllers[rec.rides].aloft=rec
+end
+remove(H.models,key(inst,entry));return true
+end
 local function modelCancel(ctx,inst,entry) remove(H.models,key(inst,entry));return true end
 local function opaqueFinish() return true end
 
@@ -752,17 +830,8 @@ local function controllerState(inst)
 local side=controllerSide(inst);H.controllers[side]=H.controllers[side] or {};return H.controllers[side],side
 end
 
-
-
-
-
-
 local function type1Start(ctx,inst,entry,event,state)
 local mode=tonumber(entry.subtype) or 0;if mode<0 or mode>3 then return false end
-
-
-
-
 
 state.controllerImmediate=(mode==1 or mode==2)
 local delay=(mode==0) and math.max(0,math.floor(tonumber(entry.controllerParam) or 0)) or 0
@@ -777,25 +846,21 @@ if Waza and type(Waza.requestStop)=="function" then Waza:requestStop(inst,"type1
 return "done"
 end
 
-
-
-
-
-
-
 local function type6Start(ctx,inst,entry)
 local st,side=controllerState(inst);local op=tonumber(entry.subtype)
 if op==0 then st.ownerAuxEffect=true
 elseif op==1 then st.ownerAuxEffect=false
-elseif op==2 then st.hidden=true
-elseif op==3 then st.hidden=false
-elseif op==4 then st.rootNull=false
+elseif op==2 and (tonumber(inst.moveId) or tonumber(inst.spec and inst.spec.moveId))==164 and inst.role~="damage" then
+-- Not gone: from here on its doll stands in for it.
+st.doll=inst
+elseif op==2 then st.hidden=true;st.away=inst.spec and inst.spec.phaseSelection and inst.spec.phaseSelection.stage=="charge" or nil
+elseif op==3 then st.hidden=false;st.away=nil
+elseif op==4 then st.rootNull=false;st.aloft=nil
 elseif op==5 then st.rootNull=true;st.ownerAnimationRefresh=(tonumber(st.ownerAnimationRefresh) or 0)+1
-elseif op==6 then st.rootNull=false;st.ownerAnimationRefresh=(tonumber(st.ownerAnimationRefresh) or 0)+1
+elseif op==6 then st.rootNull=false;st.aloft=nil;st.ownerAnimationRefresh=(tonumber(st.ownerAnimationRefresh) or 0)+1
 elseif op==7 then st.motionFrozen=true;st.fieldAuxEffect=true
-elseif op==8 then st.motionFrozen=false;st.fieldAuxEffect=false;st.ownerAnimationRefresh=(tonumber(st.ownerAnimationRefresh) or 0)+1
-elseif op==9 then
-if Waza and type(Waza.requestStop)=="function" then Waza:requestStop(inst,"type6-sequence-cleanup") end
+elseif op==8 then st.ownerAnimationRefresh=(tonumber(st.ownerAnimationRefresh) or 0)+1
+elseif op==9 then st.motionFrozen=false;st.fieldAuxEffect=false;st.ownerAnimationRefresh=(tonumber(st.ownerAnimationRefresh) or 0)+1
 else return false end
 st.lastOp=op;st.lastOpAlias=entry.controllerOp;st.serial=inst.serial;st.frame=inst.frame;st.side=side
 return true
@@ -806,16 +871,76 @@ local st=H.controllers[tostring(side or "")]
 if st and st.hidden==true then return false end
 return nil
 end
+local function playing(side,stage)
+for _,inst in ipairs(Waza and Waza.active or {}) do
+if not inst.done and controllerSide(inst)==side
+and (not stage or inst.spec and inst.spec.phaseSelection and inst.spec.phaseSelection.stage==stage) then return true end
+end
+return false
+end
+-- Digging itself in or taking off: still to be seen, although it can no longer be hit.
+function H.leaving(side) return playing(side,"charge") end
+-- Under the ground or up in the sky it stays until its attack brings it back, or until it is clear that none is coming.
+function H.returning(side,away,who)
+local st=H.controllers[side]
+if not st then return false end
+if st.who and st.who~=who then H.controllers[side]={};return false end
+st.who=who
+if away or not (st.aloft or st.away) or playing(side) then st.due=nil;return false end
+local now=love.timer.getTime()
+st.due=st.due or now+2.5
+if now<st.due then return true end
+st.aloft=nil;st.due=nil
+if st.away then st.away=nil;st.hidden=false end
+return false
+end
+-- For the doll of a substitute: is it being set up, and is a move of its owner's playing?
+function H.dollCue(side,world,active)
+local st=(world or H).controllers;st=st and st[side]
+return st~=nil and st.doll~=nil and not st.doll.done
+end
+function H.attacking(side)
+for _,inst in ipairs(Waza and Waza.active or {}) do
+if not inst.done and inst.role~="damage" and inst.side==side then return true end
+end
+return false
+end
 function H.actorControllerState(_,side) return H.controllers[tostring(side or "")] end
 
+-- A sheet hung right in front of the lens: sunlight, blown sand. No length of its own means as long as its picture
+-- runs, twice the frames in ticks; mode 1 starts over until the move is done.
+function H.sheetSpan(rec)
+local asset=rec.entry.effectModelAsset
+local anim=type(asset)=="table" and asset.animation or {}
+rec.sheetTicks=math.max(1,((tonumber(anim.endFrame) or 0)+1)*2)
+if (tonumber(rec.entry.effectFrames) or tonumber(rec.effect.frames) or 0)>0 then return end
+rec.duration=rec.sheetTicks
+if tonumber(rec.effect.mode)==1 then
+rec.duration=math.max(rec.duration,(tonumber(rec.instance.sourceEndFrame) or 0)-(tonumber(rec.startedFrame) or 0))
+end
+end
+function H.drawSheet(ctx,rec)
+local asset=rec.entry.effectModelAsset;local box=type(asset)=="table" and asset.bounds
+if not (box and box.min and box.max) then return end
+local s=ctx and ctx.services;local vp=s and (s.vp or s.stageVP)
+local up=type(vp)=="table" and (tonumber(vp[6]) or 1)<0 and -1 or 1
+local kx,ky=2/math.max(.001,box.max[1]-box.min[1]),2*up/math.max(.001,box.max[2]-box.min[2])
+local inst=rec.instance
+local frame=(tonumber(inst.frame) or 0)+(tonumber(inst.accumulator) or 0)*60-(tonumber(rec.startedFrame) or 0)
+if frame<0 then return end
+H.drawAsset(ctx,asset,{1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1},
+{kx,0,0,-kx*(box.max[1]+box.min[1])*.5, 0,ky,0,-ky*(box.max[2]+box.min[2])*.5, 0,0,0,0, 0,0,0,1},
+frame%(rec.sheetTicks or 96),{depthAlways=true})
+end
 local function effectStart(ctx,inst,entry,event,state)
 local family=tonumber(entry.effectType);if not family or family<0 or family>12 then return false end
 local k=key(inst,entry);local duration=math.max(1,math.floor(tonumber(entry.effectFrames) or tonumber(entry.effect and entry.effect.frames) or 1))
 local rec={context=ctx,instance=inst,entry=entry,state=state,family=family,effect=entry.effect or {},startedFrame=inst.frame,duration=duration,assets=entry.effectAssets or {},history={}}
+if family==11 then H.sheetSpan(rec) end
 rec.textureSpec=entry.effectTextureAsset
 if not rec.textureSpec then for _,a in ipairs(rec.assets) do if type(a)=="table" and type(a.texture)=="table" then rec.textureSpec=a.texture;break end end end
-H.effects[k]=rec;state.effectEndFrame=(tonumber(state.startFrame) or inst.frame)+duration
-if type(entry.effectModelAsset)=="table" and entry.effectModelAsset.cache then
+H.effects[k]=rec;state.effectEndFrame=(tonumber(state.startFrame) or inst.frame)+rec.duration
+if family~=11 and type(entry.effectModelAsset)=="table" and entry.effectModelAsset.cache then
 local path=entry.effectModelAsset.cache
 if H.modelCache[path]==false then H.modelCache[path]=nil;H.modelErrors[path]=nil end
 H.models[k]={context=ctx,instance=inst,entry=entry,state=state,asset=entry.effectModelAsset,startedFrame=inst.frame,rawPath=entry.rawPath,effectRec=rec}
@@ -829,8 +954,6 @@ local function releaseDynamicMeshes(rec)
 for _,mesh in pairs(rec and rec.dynamicMeshes or {}) do if mesh and mesh.release then pcall(mesh.release,mesh) end end
 if rec then rec.dynamicMeshes=nil end
 end
-
-
 
 local function surfaceHolds(rec)
 if not (rec and tonumber(rec.family)==0) then return false end
@@ -854,8 +977,6 @@ function H.install()
 if H.installed or not (Waza and type(Waza.registerHandler)=="function") then return false end
 Waza:registerHandler("model","cbe-waza-model",{start=modelStart,update=modelUpdate,finish=modelFinish,cancel=modelCancel})
 
-
-
 if Audio then
 Waza:registerHandler("sound","cbe-waza-audio",{
 start=function(...) return Audio:start(...) end,
@@ -869,7 +990,6 @@ Waza:registerHandler("type6","cbe-waza-owner-controller",{start=type6Start,finis
 H.installed=true
 return true
 end
-
 
 local function graphicsScope(g,fn)
 local okPush,pushErr=pcall(g.push,"all")
@@ -951,7 +1071,6 @@ rec.image=img;return img
 end
 local function keyedColor(keys,p,default)
 
-
 if type(default)~="table" then default={255,255,255,255} end
 if type(keys)=="table" and type(keys[1])=="table"
 and type(keys[1].from)~="table" and type(keys[1].to)~="table" then return default end
@@ -971,15 +1090,11 @@ elapsed=elapsed+d
 end
 end
 
-
 local last=keys[#keys];local ld=tonumber(last and last.duration) or 0
 if ld>=100000 and type(last.from)=="table" then return last.from end
 return last.to or default
 end
 local function sourceSurfaceColor(e,p)
-
-
-
 
 e=type(e)=="table" and e or {}
 local c=keyedColor(e.keys,p,{128,128,128,255})
@@ -1000,13 +1115,6 @@ useAlpha and (tonumber(c[4]) or 255) or 255,
 }
 end
 
-
-
-
-
-
-
-
 H.sideWorlds=H.sideWorlds or setmetatable({},{__mode="k"})
 local function latestSurface(effects,mode,best)
 for k,rec in pairs(effects or {}) do
@@ -1019,12 +1127,30 @@ end
 return best
 end
 
-
-function H.ownerModulation(effects)
-local best=latestSurface(effects or H.effects,2)
-if not best then return nil end
+-- What a move does to the Pokemon it sits on: a tint (128 is neutral, alpha fades it out) and a polished coat.
+function H.ownerModulation(effects,side)
+local best,coat
+for _,rec in pairs(effects or H.effects) do
+local fam=tonumber(rec.family)
+if (fam==0 or fam==8) and (not side or effectSides(rec)==side) then
+if fam==8 then if not coat or rec.startedFrame>coat.startedFrame then coat=rec end
+elseif tonumber(rec.effect and rec.effect.mode)==2 and not (rec.surfaceHeld and (not rec.instance or rec.instance.done)) then
+if not best or (tonumber(rec.startedFrame) or 0)>(tonumber(best.startedFrame) or 0) then best=rec end
+end
+end
+end
+if not (best or coat) then return nil end
+local out={1,1,1,1}
+if best then
 local c=sourceSurfaceColor(best.effect,effectProgress(best))
-return {math.max(0,math.min(2,c[1]/128)),math.max(0,math.min(2,c[2]/128)),math.max(0,math.min(2,c[3]/128))},best
+for i=1,4 do out[i]=math.max(0,math.min(2,(tonumber(c[i]) or 128)/128)) end
+out[4]=math.min(1,out[4])
+end
+if coat then
+out.coat=math.max(0,math.min(1,H.keyedScalar(coat.effect,effectProgress(coat),0)))
+out.glass=tonumber(coat.effect.a)==1
+end
+return out,best or coat
 end
 function H.arenaModulation()
 local best=latestSurface(H.effects,1)
@@ -1044,9 +1170,9 @@ for _,k in ipairs(keys) do local d=tonumber(k.duration) or 0;if d>0 and d<100000
 if at<=elapsed+d then return lerp(k.from,k.to,math.max(0,math.min(1,(at-elapsed)/d))) end;elapsed=elapsed+d end end
 return tonumber(keys[#keys].to) or default
 end
+H.keyedScalar=keyedScalar
 local function angle2(y,x)
 if type(math.atan2)=="function" then return math.atan2(y,x) end
-
 
 local ok,v=pcall(math.atan,y,x);if ok and type(v)=="number" then return v end
 if x>0 then return math.atan(y/x) end
@@ -1096,40 +1222,141 @@ if img then pcall(mesh.setTexture,mesh,img) end
 return pcall(g.draw,mesh)
 end
 
-local COLOR_MESH_FORMAT={{"VertexPosition","float",2},{"VertexColor","float",4}}
-local function drawDynamicColorMesh(g,rec,slot,verts)
-rec.dynamicMeshes=rec.dynamicMeshes or {};local mesh=rec.dynamicMeshes[slot]
-if mesh and mesh.setVertices then
-local ok=pcall(mesh.setVertices,mesh,verts)
-if not ok then if mesh.release then pcall(mesh.release,mesh) end;mesh=nil;rec.dynamicMeshes[slot]=nil end
+-- Where an effect's own Pokemon stands and how tall it is; the other one may well be behind the camera.
+function H.bodyOf(ctx,rec)
+local b=sourceBasis(ctx,rec);if not (b and b.origin) then return nil end
+return b,math.max(1,tonumber(b.sourceVisualHeight) or tonumber(b.referenceVisualHeight) or 12)
 end
-if not mesh then
-local ok,built=pcall(g.newMesh,COLOR_MESH_FORMAT,verts,"triangles","stream");if not ok or not built then return false end
-mesh=built;rec.dynamicMeshes[slot]=mesh
+function H.depthOf(ctx,p)
+local s=ctx and ctx.services;local vp=s and (s.vp or s.stageVP);if type(vp)~="table" then return nil end
+local w=vp[13]*p[1]+vp[14]*p[2]+vp[15]*p[3]+vp[16];if w<=1e-4 then return nil end
+return (vp[9]*p[1]+vp[10]*p[2]+vp[11]*p[3]+vp[12])/w
 end
-return pcall(g.draw,mesh)
+H.arcFormat={{"VertexPosition","float",3},{"VertexTexCoord","float",2},{"VertexColor","float",4}}
+-- Short-lived bolts crawling over a body, each a jagged ribbon with the disc's own lightning profile across it.
+function H.drawArcs(g,ctx,rec)
+local img=effectImage(rec);if not img then return false end
+local b,h=H.bodyOf(ctx,rec);if not b then return false end
+local e=rec.effect or {};local p,frame=effectProgress(rec)
+local reach=e.endv or {1.5,2,1.5};local unit=tonumber(b.sourceUnits and b.sourceUnits.y) or 1.333
+local rx,ry=h*.42*(tonumber(reach[1]) or 1.5),h*.52*(tonumber(reach[2]) or 2)
+local half=unit*(tonumber(e.width) or 70)/100*(tonumber(e.scale) or 2)*.5
+local life=6/math.max(.1,tonumber(e.speed) or .5);local count=math.max(1,math.min(8,tonumber(e.partA) or 4))*2
+local steps=2^math.max(2,math.min(4,tonumber(e.partB) or 3))
+local serial=(tonumber(rec.instance and rec.instance.serial) or 0)*7+(tonumber(rec.entry and rec.entry.index) or 0)
+local function rnd(a,c,d) local v=math.sin((serial+1)*12.9898+a*78.233+c*37.719+d*9.137)*43758.5453;return v-math.floor(v) end
+local r,gc,bb=effectRGBA(e.color or {255,255,255,255},1)
+local fade=math.min(1,(1-p)*5)
+local verts=rec.arcVerts or {};rec.arcVerts=verts;local n=0
+local function put(x,y,z,u,v,a) n=n+1;local q=verts[n] or {};verts[n]=q;q[1],q[2],q[3],q[4],q[5],q[6],q[7],q[8],q[9]=x,y,z,u,v,r,gc,bb,a end
+for i=1,count do
+local at=frame/life+rnd(i,1,0);local epoch=math.floor(at);local t=at-epoch
+local a0=rnd(i,2,epoch)*math.pi*2;local a1=a0+(rnd(i,3,epoch)-.5)*3.2
+local y0,y1=rnd(i,4,epoch),rnd(i,5,epoch);local flick=math.floor(frame/2)
+local alpha=fade*(1-t)^.6*(.65+.35*rnd(i,6,flick))
+local lx,ly,ld,lhx,lhy
+for j=0,steps do
+local k=j/steps;local bow=math.sin(k*math.pi);local jag=h*.07*(j>0 and j<steps and 1 or .4)
+local a=a0+(a1-a0)*k;local rad=rx*(.8+.35*bow)
+local w={b.origin[1]+math.cos(a)*rad+(rnd(i,j+10,flick)-.5)*2*jag,
+b.origin[2]+ry*(y0+(y1-y0)*k)+(rnd(i,j+40,flick)-.5)*2*jag,
+b.origin[3]+math.sin(a)*rad+(rnd(i,j+70,flick)-.5)*2*jag}
+local x,y=projectSource(ctx,w);local d=x and H.depthOf(ctx,w)
+local _,yy=projectSource(ctx,{w[1],w[2]+half,w[3]})
+if not (x and yy and d) then lx=nil else
+local size=math.min(160,math.abs(yy-y))
+if lx then
+local dx,dy=x-lx,y-ly;local len=math.sqrt(dx*dx+dy*dy)
+if len>1e-3 then
+local hx,hy=-dy/len*size,dx/len*size
+if not lhx then lhx,lhy=hx,hy end
+local z0,z1=-10*ld,-10*d
+put(lx+lhx,ly+lhy,z0,0,0,alpha);put(lx-lhx,ly-lhy,z0,1,0,alpha);put(x+hx,y+hy,z1,0,1,alpha)
+put(x+hx,y+hy,z1,0,1,alpha);put(lx-lhx,ly-lhy,z0,1,0,alpha);put(x-hx,y-hy,z1,1,1,alpha)
+lhx,lhy=hx,hy
 end
-local function drawAuraField(g,rec,cx,cy,rx,ry,alpha)
-local verts={};local segments=56
-for i=0,segments-1 do
-local a0=i/segments*math.pi*2;local a1=(i+1)/segments*math.pi*2
-verts[#verts+1]={cx,cy,1,1,1,alpha}
-verts[#verts+1]={cx+math.cos(a0)*rx,cy+math.sin(a0)*ry,1,1,1,0}
-verts[#verts+1]={cx+math.cos(a1)*rx,cy+math.sin(a1)*ry,1,1,1,0}
 end
-return drawDynamicColorMesh(g,rec,"aura",verts)
+lx,ly,ld=x,y,d
 end
-
-
-
-
-
+end
+end
+if n<3 then return false end
+rec.dynamicMeshes=rec.dynamicMeshes or {};local mesh=rec.dynamicMeshes.arcs
+if not mesh then mesh=g.newMesh(H.arcFormat,count*steps*6,"triangles","stream");rec.dynamicMeshes.arcs=mesh end
+for i=n+1,#verts do verts[i]=nil end
+mesh:setVertices(verts);mesh:setDrawRange(1,n);mesh:setTexture(img)
+g.push("all");g.setShader();g.setBlendMode("add","alphamultiply");g.setDepthMode("lequal",false);g.setColor(1,1,1,1)
+g.draw(mesh);g.pop()
+return true
+end
+-- These pictures are height maps the picture behind is seen through; only their place is worked out here.
+function H.placeWarp(g,ctx,rec)
+rec.warp=nil
+if not effectImage(rec) then return false end
+local b,h=H.bodyOf(ctx,rec);if not b then return false end
+local mid={b.origin[1],b.origin[2]+h*.48,b.origin[3]}
+local x,y=projectSource(ctx,mid);local _,top=projectSource(ctx,{mid[1],mid[2]+h*.5,mid[3]})
+if not (x and top) then return false end
+local e=rec.effect or {}
+rec.warp={x=x,y=y,radius=math.abs(top-y)*(1.15+2.4*math.abs(tonumber(e.b) or .25))}
+return true
+end
+H.WARP=[[
+extern Image behind;
+extern number amount;
+extern vec2 texel;
+extern vec2 spin;
+vec4 effect(vec4 color, Image height, vec2 uv, vec2 screen) {
+  vec2 c=uv-vec2(0.5);
+  // Three-tap slopes: the maps are small, single texels would show as teeth.
+  vec2 dx=vec2(texel.x,0.0), dy=vec2(0.0,texel.y), sx=dx*0.6, sy=dy*0.6;
+  float gx=(Texel(height,uv+dx).r-Texel(height,uv-dx).r)*0.5
+    +(Texel(height,uv+dx+sy).r-Texel(height,uv-dx+sy).r+Texel(height,uv+dx-sy).r-Texel(height,uv-dx-sy).r)*0.25;
+  float gy=(Texel(height,uv+dy).r-Texel(height,uv-dy).r)*0.5
+    +(Texel(height,uv+dy+sx).r-Texel(height,uv-dy+sx).r+Texel(height,uv+dy-sx).r-Texel(height,uv-dy-sx).r)*0.25;
+  float rim=1.0-smoothstep(0.40,0.5,length(c));
+  vec2 slope=vec2(gx*spin.x-gy*spin.y,gx*spin.y+gy*spin.x)*rim;
+  vec2 at=(screen+slope*amount)/love_ScreenSize.xy;
+  vec3 seen=Texel(behind,clamp(at,vec2(0.001),vec2(0.999))).rgb;
+  seen+=vec3(0.55,0.6,0.75)*max(0.0,-slope.x-slope.y)*color.a*0.5;
+  return vec4(seen,1.0);
+}
+]]
+function H.warpShader()
+if H.warpProgram==nil then
+local ok,sh=pcall(love.graphics.newShader,H.WARP)
+if ok then H.warpProgram=sh else H.warpProgram=false;H.drawError=tostring(sh) end
+end
+return H.warpProgram or nil
+end
+function H.drawWarp(g,rec,behind,target)
+local sh=H.warpShader();local at,img=rec.warp,rec.image
+if not (sh and at and img) then return end
+local e=rec.effect or {};local p,frame=effectProgress(rec)
+local seconds=(tonumber(rec.duration) or 60)/60
+local envelope=math.min(1,p*seconds/.35,(1-p)*seconds/.35)
+if envelope<=.01 then return end
+local iw,ih=img:getDimensions()
+-- The swirl turns; the patterned plates breathe.
+local turn=iw<=128 and frame*.045 or 0
+local size=at.radius*(iw<=128 and 1 or (.94+.06*math.sin(frame*.12)))*(.75+.25*envelope)
+g.setCanvas(behind);g.setBlendMode("replace","premultiplied");g.setShader();g.setColor(1,1,1,1);g.draw(target,0,0)
+g.setCanvas(target);g.setBlendMode("alpha","alphamultiply");g.setShader(sh)
+sh:send("behind",behind);sh:send("amount",at.radius*.95*math.abs(tonumber(e.a) or .25)*envelope)
+sh:send("texel",{3/iw,3/ih});sh:send("spin",{math.cos(turn),math.sin(turn)})
+g.setColor(1,1,1,envelope)
+g.draw(img,at.x,at.y,turn,size*2/iw,size*2/ih,iw*.5,ih*.5)
+g.setShader();g.setColor(1,1,1,1)
+end
 local function drawProceduralEffects(ctx)
 if not (love and love.graphics) then return false end
 local g=love.graphics;local drew=false
 for _,rec in pairs(H.effects) do
 local fam=tonumber(rec.family) or -1;local e=rec.effect or {};local inst=rec.instance;rec.context=ctx
-if fam~=2 and fam~=8 and fam~=10 and not (rec.entry and rec.entry.effectModelAsset) then
+if fam==1 or fam==12 then
+local ok,shown=pcall(fam==1 and H.drawArcs or H.placeWarp,g,ctx,rec)
+if ok then drew=shown or drew else H.drawError=tostring(shown) end
+elseif (fam==3 or fam==4) and not (rec.entry and rec.entry.effectModelAsset) then
 local b=sourceBasis(ctx,rec);local p=effectProgress(rec)
 if b and b.origin and b.target then
 local x1,y1=projectSource(ctx,b.origin);local x2,y2=projectSource(ctx,b.target)
@@ -1137,37 +1364,7 @@ if x1 and x2 then
 local c=keyedColor(e.keys,p,e.color or e.colorA or {255,255,255,255})
 local r,gc,bb,a=effectRGBA(c,1-p*.12)
 g.push("all");g.setColor(r,gc,bb,a)
-if fam==0 then
-
-
-
-elseif fam==1 then
-
-
-
-local img=effectImage(rec)
-local ws=sourceLocalPoint(ctx,rec,e.start);local we=sourceLocalPoint(ctx,rec,e.endv)
-local sx,sy,ex,ey;if ws then sx,sy=projectSource(ctx,ws) end;if we then ex,ey=projectSource(ctx,we) end
-sx,sy=sx or x1,sy or y1;ex,ey=ex or x2,ey or y2
-local count=math.max(1,math.min(16,tonumber(e.partA) or 3));local depth=math.max(1,math.min(5,tonumber(e.partB) or 2))
-if img then
-pcall(g.setBlendMode,"add","alphamultiply")
-for branch=1,count do
-local dx,dy=ex-sx,ey-sy;local len=math.max(1,math.sqrt(dx*dx+dy*dy));local nx,ny=-dy/len,dx/len
-local pieces=math.max(3,depth*3)
-for j=1,pieces do
-local t0=(j-1)/pieces;local t1=j/pieces
-local amp=len*(.018+.009*depth)*(1-p*.25)
-local j0=(j==1) and 0 or math.sin((branch*37+j*19+(inst.serial or 0)*11)*1.731)*amp
-local j1=(j==pieces) and 0 or math.sin((branch*37+(j+1)*19+(inst.serial or 0)*11)*1.731)*amp
-local ax=sx+dx*t0+nx*j0;local ay=sy+dy*t0+ny*j0;local bx=sx+dx*t1+nx*j1;local by=sy+dy*t1+ny*j1
-drew=drawTexturedSegment(g,img,ax,ay,bx,by,math.max(2,math.abs(tonumber(e.width) or 3))) or drew
-end
-end
-end
-elseif fam==3 then
-
-
+if fam==3 then
 local img=effectImage(rec);local ws=sourceLocalPoint(ctx,rec,e.start);local we=sourceLocalPoint(ctx,rec,e.endv)
 local sx,sy,ex,ey;if ws then sx,sy=projectSource(ctx,ws) end;if we then ex,ey=projectSource(ctx,we) end;sx,sy=sx or x1,sy or y1;ex,ey=ex or x2,ey or y2
 if img then
@@ -1178,19 +1375,6 @@ local nxp=sx+dx*t+nx*jitter;local nyp=sy+dy*t+ny*jitter;drew=drawTexturedSegment
 end
 elseif fam==4 then
 local img=effectImage(rec);if img then pcall(g.setBlendMode,"alpha","alphamultiply");drew=drawTraceRibbon(g,img,rec,e,p) or drew end
-elseif fam==9 then
-
-
-pcall(g.setBlendMode,"add","alphamultiply");local v=math.abs(keyedScalar(e,p,1));local rad=math.max(10,math.min(180,22+v*18))*(.72+.28*math.sin(math.pi*p))
-g.setColor(r,gc,bb,1);drew=drawAuraField(g,rec,x1,y1,rad,rad*1.28,a*.34) or drew
-elseif fam==12 then
-
-
-local img=effectImage(rec);if img then
-pcall(g.setBlendMode,"alpha","alphamultiply")
-local scale=math.max(.08,math.min(8,math.abs(tonumber(e.a) or 1)*(0.7+0.3*math.sin(math.pi*p))))
-g.draw(img,x2,y2,(tonumber(e.b) or 0)*p,scale,scale,img:getWidth()*.5,img:getHeight()*.5);drew=true
-end
 end
 g.pop()
 end
@@ -1233,14 +1417,17 @@ local ok,sh=pcall(love.graphics.newShader,DISTORT_SHADER);if ok then H.distortSh
 H.drawError=tostring(sh);return nil
 end
 local function activePostFamilies()
-local filter,blur,distort
-for _,rec in pairs(H.effects) do
+local filter,blur,distort,warps,sheets
+local function look(effects) for _,rec in pairs(effects or {}) do
 local fam=tonumber(rec.family)
-if fam==2 then filter=rec elseif fam==8 then blur=rec elseif fam==10 then distort=rec end
+if fam==2 then filter=rec elseif fam==9 then blur=rec elseif fam==10 then distort=rec
+elseif fam==12 and rec.warp then warps=warps or {};warps[#warps+1]=rec
+elseif fam==11 then sheets=sheets or {};sheets[#sheets+1]=rec end
+end end
+look(H.effects)
+for world in pairs(H.sideWorlds) do if world.effects~=H.effects then look(world.effects) end end
+return filter,blur,distort,warps,sheets
 end
-return filter,blur,distort
-end
-
 local function readablePostAlpha(ctx,r,g,b,alpha)
 local generation=ctx and ctx.battle and ctx.battle.__cbeGeneration
 if generation==nil and V and V.GenerationCompat and type(V.GenerationCompat.current)=="function" then
@@ -1254,19 +1441,22 @@ end
 return alpha
 end
 
-
-
-
-
+-- A new shot shares nothing with the last one, so nothing may smear across the cut.
+function H.cameraCut(ctx)
+local s=ctx and ctx.services;local vp=s and (s.vp or s.stageVP);if type(vp)~="table" then return false end
+local far=vp[13]*0+vp[14]*6+vp[15]*0+vp[16];if math.abs(far)<1e-3 then return false end
+local x,y=(vp[2]*6+vp[4])/far,(vp[6]*6+vp[8])/far
+local seen=H.shotAt;H.shotAt={x,y,far}
+return seen~=nil and (math.abs(x-seen[1])>.35 or math.abs(y-seen[2])>.35 or far*seen[3]<=0 or math.max(far/seen[3],seen[3]/far)>1.35)
+end
 function H.drawPost(ctx,sourceCanvas,w,h)
-local filter,blur,distort=activePostFamilies()
-if not (filter or blur or distort) then H.postHistoryValid=false;return false end
+if H.cameraCut(ctx) then H.postHistoryValid=false end
+local filter,blur,distort,warps,sheets=activePostFamilies()
+if not (filter or blur or distort or warps or sheets) then H.postHistoryValid=false;return false end
 local g=love and love.graphics;if not (g and sourceCanvas and w and h and ensurePost(w,h)) then return false end
 local ok,err=pcall(function()
 g.push("all");if g.origin then g.origin() end;if g.setScissor then g.setScissor() end;g.setShader();g.setDepthMode();g.setBlendMode("alpha","alphamultiply")
-
-
-
+if sheets then g.setCanvas(sourceCanvas);for _,rec in ipairs(sheets) do H.drawSheet(ctx,rec) end end
 if distort then
 g.setCanvas(H.postCanvas);g.clear(0,0,0,0);g.setColor(1,1,1,1);g.draw(sourceCanvas,0,0)
 g.setCanvas(sourceCanvas);g.clear(0,0,0,0)
@@ -1280,16 +1470,16 @@ end
 g.setColor(1,1,1,1);g.draw(H.postCanvas,0,0);g.setShader()
 end
 
-
-
-
+for _,rec in ipairs(warps or {}) do H.drawWarp(g,rec,H.postCanvas,sourceCanvas) end
 if blur then
-local p=effectProgress(blur);local strength=math.abs(keyedScalar(blur.effect or {},p,.5));strength=math.max(.04,math.min(.72,strength*.28))
-if H.postHistoryValid then
-g.setCanvas(sourceCanvas);g.setBlendMode("alpha","alphamultiply");g.setColor(1,1,1,strength)
-local drift=math.max(0,math.min(4,strength*4));g.draw(H.postHistory,-drift,0);g.draw(H.postHistory,drift,0)
+-- Fast moves smear: part of the last picture stays, measured in move time so every game speed looks alike.
+local p,frame=effectProgress(blur);local keep=math.max(0,math.min(.95,keyedScalar(blur.effect or {},p,.4)))
+local gone=H.postHistoryValid and H.postFrame and frame-H.postFrame or 0
+if H.postHistoryValid and keep>.01 and gone>=0 and gone<20 then
+g.setCanvas(sourceCanvas);g.setBlendMode("alpha","alphamultiply");g.setColor(1,1,1,math.min(.94,keep^math.max(.25,gone*.5)))
+g.draw(H.postHistory,0,0)
 end
-g.setCanvas(H.postHistory);g.clear(0,0,0,0);g.setBlendMode("alpha","alphamultiply");g.setColor(1,1,1,1);g.draw(sourceCanvas,0,0);H.postHistoryValid=true
+g.setCanvas(H.postHistory);g.setBlendMode("replace","premultiplied");g.setColor(1,1,1,1);g.draw(sourceCanvas,0,0);H.postHistoryValid=true;H.postFrame=frame
 g.setCanvas(sourceCanvas)
 else H.postHistoryValid=false end
 
@@ -1324,8 +1514,6 @@ b.origin={o[1]+r[1]*ox+up[1]*oy+f[1]*oz,o[2]+r[2]*ox+up[2]*oy+f[2]*oz,o[3]+r[3]*
 local t=base.target or o;b.target={t[1]+r[1]*ox+up[1]*oy+f[1]*oz,t[2]+r[2]*ox+up[2]*oy+f[2]*oz,t[3]+r[3]*ox+up[3]*oy+f[3]*oz}
 local sm=math.max(.04,math.min(8,tonumber(scale) or 1));b.modelTargetSpan=(tonumber(base.modelTargetSpan) or tonumber(base.referenceVisualHeight) or 16)*sm
 
-
-
 b.sourceUnits={x=ux*sm,y=uy*sm,z=uz*sm}
 return b
 end
@@ -1341,17 +1529,10 @@ if type(vp)~="table" then return false end
 local g=love.graphics;local jobs={}
 for _,rec in pairs(H.models) do
 local inst,entry=rec.instance,rec.entry
-local originSide=(inst and inst.role=="damage") and inst.target or (inst and inst.side)
-local otherSide=originSide==(inst and inst.side) and (inst and inst.target) or (inst and inst.side)
 local er=rec.effectRec;local ee=er and er.effect or nil;local family=tonumber(er and er.family)
 local attachment=entry and entry.attachment
-if ee and (family==5 or family==7 or family==11) then attachment=ee.partA or attachment end
-local okBasis,basis=pcall(CSM.wazaBasis,CSM,ctx,originSide,otherSide,attachment,{
-moveId=inst and (tonumber(inst.moveId) or (inst.spec and inst.spec.moveId)),style=inst and inst.spec and inst.spec.style,role=inst and inst.role,
-sourceStrict=true,positionType=entry and entry.positionType,flags=entry and entry.flags,modelEntry=entry})
-
-
-
+if ee and (family==5 or family==7) then attachment=ee.partA or attachment end
+local okBasis,basis=pcall(H.modelBasis,ctx,inst,entry,attachment)
 
 local frac=math.max(0,math.min(.999999,(tonumber(inst and inst.accumulator) or 0)*60))
 local localFrame=(tonumber(inst and inst.frame) or 0)+frac-(tonumber(rec.state and rec.state.startFrame) or tonumber(rec.startedFrame) or 0)
@@ -1360,9 +1541,6 @@ local model,err,page
 if not rec.asset.transformOnly then model,err,page=loadModel(rec.asset,localFrame) end
 if okBasis and basis and model then
 if er and tonumber(er.family)==5 then
-
-
-
 
 local e=er.effect or {};local vals=e.values or {};local p=effectProgress(er)
 local count=math.max(1,math.min(32,math.floor(tonumber(e.partA) or 1)))
@@ -1381,8 +1559,6 @@ localFrame=localFrame+(li-1)*.35,tint=keyedColor(e.keys,p,e.color)}
 end
 elseif er and tonumber(er.family)==6 then
 
-
-
 local e=er.effect or {};local vals=e.values or {};local p=effectProgress(er)
 local start=e.start or {0,0,0};local velocity=e.velocity or {0,0,0}
 local count=math.max(1,math.min(32,math.floor(tonumber(e.countA) or 1)))
@@ -1398,7 +1574,6 @@ localFrame=localFrame+phase,tint=keyedColor(e.keys,p,e.color),environment=true}
 end
 elseif er and tonumber(er.family)==7 then
 
-
 local e=er.effect or {};local p=effectProgress(er);local start=e.start or {0,0,0};local velocity=e.velocity or {0,0,0}
 local scale=math.abs(tonumber(e.a) or 1);if scale<.02 or scale>16 then scale=1 end
 local wave=math.sin(p*math.pi*2)*math.max(-8,math.min(8,tonumber(e.b) or 0))
@@ -1407,14 +1582,7 @@ local y=(tonumber(start[2]) or 0)+(tonumber(velocity[2]) or 0)*p+wave
 local z=(tonumber(start[3]) or 0)+(tonumber(velocity[3]) or 0)*p
 jobs[#jobs+1]={rec=rec,basis=shiftedBasis(basis,x,y,z,scale),model=model,page=page,localFrame=localFrame,
 tint=keyedColor(e.keys,p,e.color)}
-elseif er and tonumber(er.family)==11 then
 
-
-
-local e=er.effect or {};local p=effectProgress(er)
-local turns=(tonumber(e.mode) or 0)~=0 and p*(tonumber(e.partB) or 1) or 0
-jobs[#jobs+1]={rec=rec,basis=shiftedBasis(basis,0,0,0,1,turns*math.pi*2),model=model,page=page,
-localFrame=localFrame,tint=keyedColor(e.keys,p,e.color)}
 else jobs[#jobs+1]={rec=rec,basis=basis,model=model,page=page,localFrame=localFrame,
 tint=er and keyedColor((er.effect or {}).keys,effectProgress(er),(er.effect or {}).color) or nil} end
 elseif err then H.drawError=tostring(err);relinquishFailedVisual(rec,H.drawError) end
@@ -1423,9 +1591,7 @@ local proceduralDrew=drawProceduralEffects(ctx)
 if #jobs==0 then return proceduralDrew end
 local drew=proceduralDrew
 local ok,value,scopeErr=graphicsScope(g,function()
-local function pass(kind)
-if kind=="add" then pcall(g.setBlendMode,"add","alphamultiply")
-else pcall(g.setBlendMode,"alpha","alphamultiply") end
+local function pass(solid)
 for _,job in ipairs(jobs) do
 local sh,serr=ensureShader(job.model.morph)
 if sh then
@@ -1437,20 +1603,18 @@ for wi=0,12 do sh:send("w"..wi,weights[wi+1] or 0) end
 end
 for gi,grp in ipairs(job.model.groups) do
 if not grp._cbeRenderDisabled then
-local class=grp.luminous and "add" or (grp.xlu and "alpha" or "solid")
-if class==kind then
+if (grp.blend=="solid")==solid then
 local okGrp,grpErr=pcall(function()
-local material=materialAnimationSample(job.model,gi,job.localFrame)
-local d=material and material.diffuse or grp.diffuse or {1,1,1};local tr,tg,tb,ta=effectRGBA(job.tint,1)
+local tr,tg,tb,ta=effectRGBA(job.tint,1)
 if not job.tint then tr,tg,tb,ta=1,1,1,1 end
-sh:send("materialColor",{tonumber(d[1]) or 1,tonumber(d[2]) or 1,tonumber(d[3]) or 1,(tonumber(material and material.alpha or grp.alpha) or 1)*ta})
+local mr,mg,mb,ma=H.sendSurface(sh,grp,job.model,gi,job.localFrame)
+H.blendSurface(g,grp)
+sh:send("materialColor",{mr,mg,mb,ma*ta})
 sh:send("effectTint",{tr,tg,tb})
-sh:send("useTexture",grp.image and 1 or 0);sh:send("opacity",1);sh:send("forceOpaque",0)
-local uv=textureAnimationSample(job.model,gi,job.localFrame)
-sh:send("uvRow0",{uv[1],uv[2],uv[3]});sh:send("uvRow1",{uv[4],uv[5],uv[6]})
+sh:send("opacity",1);sh:send("forceOpaque",0)
 sh:send("envMode",job.environment and 1 or 0)
-sh:send("unlit",(grp.luminous or grp.effect or grp.useConstant or not grp.useDiffuseLighting) and 1 or 0)
-g.setDepthMode("lequal",class=="solid" and not grp.noz)
+sh:send("unlit",H.unlit(grp))
+g.setDepthMode("lequal",H.writesDepth(grp))
 g.setColor(1,1,1,1);g.draw(grp.mesh);drew=true
 end)
 if not okGrp then modelRenderFault(job.rec,grp,grpErr);pcall(g.setShader,sh) end
@@ -1462,7 +1626,7 @@ if not okJob then modelRenderFault(job.rec,nil,jobErr);pcall(g.setShader) end
 else H.drawError=tostring(serr) end
 end
 end
-pass("solid");pass("alpha");pass("add")
+pass(true);pass(false)
 return drew
 end)
 if not ok then modelRenderFault(jobs[1] and jobs[1].rec,nil,scopeErr);return false end
@@ -1470,12 +1634,8 @@ if value and not H.drawError then H.drawError=nil end
 return value==true
 end
 
-
-
-
 function H.drawAsset(ctx,asset,vp,worldModel,localFrame,opts)
 opts=type(opts)=="table" and opts or {}
-
 
 if opts.hsdFrame~=true then localFrame=sourceModelFrame(localFrame) end
 if not (type(asset)=="table" and asset.cache and type(vp)=="table" and type(worldModel)=="table") then return false,"invalid source asset draw" end
@@ -1493,28 +1653,22 @@ if model.morph then
 local weights=morphWeights(page,localFrame)
 for wi=0,12 do sh:send("w"..wi,weights[wi+1] or 0) end
 end
-local function pass(kind)
-if kind=="add" then pcall(g.setBlendMode,"add","alphamultiply") else pcall(g.setBlendMode,"alpha","alphamultiply") end
+local function pass(solid)
 for gi,grp in ipairs(model.groups or {}) do
 if not grp._cbeRenderDisabled then
-local class=opts.forceOpaque and "solid" or (grp.luminous and "add" or (grp.xlu and "alpha" or "solid"))
-if class==kind then
-local material=materialAnimationSample(model,gi,localFrame)
-local d=material and material.diffuse or grp.diffuse or {1,1,1}
-local materialAlpha=opts.forceOpaque and 1 or (tonumber(material and material.alpha or grp.alpha) or 1)
-sh:send("materialColor",{tonumber(d[1]) or 1,tonumber(d[2]) or 1,tonumber(d[3]) or 1,materialAlpha})
-sh:send("useTexture",grp.image and 1 or 0);sh:send("opacity",opts.forceOpaque and 1 or opacity);sh:send("forceOpaque",opts.forceOpaque and 1 or 0)
-local uv=textureAnimationSample(model,gi,localFrame)
-sh:send("uvRow0",{uv[1],uv[2],uv[3]});sh:send("uvRow1",{uv[4],uv[5],uv[6]})
+if (opts.forceOpaque and true or grp.blend=="solid")==solid then
+local mr,mg,mb,ma=H.sendSurface(sh,grp,model,gi,localFrame)
+if opts.forceOpaque then ma=1;pcall(g.setBlendMode,"alpha","alphamultiply") else H.blendSurface(g,grp) end
+sh:send("materialColor",{mr,mg,mb,ma})
+sh:send("opacity",opts.forceOpaque and 1 or opacity);sh:send("forceOpaque",opts.forceOpaque and 1 or 0)
 sh:send("envMode",0)
 local forcedUnlit=opts.unlit
-sh:send("unlit",forcedUnlit~=nil and (forcedUnlit and 1 or 0) or ((grp.luminous or grp.effect or grp.useConstant or not grp.useDiffuseLighting) and 1 or 0))
+sh:send("unlit",forcedUnlit~=nil and (forcedUnlit and 1 or 0) or H.unlit(grp))
 if opts.depthAlways then
 g.setDepthMode("always",false)
 else
 
-
-local writeDepth=(opts.forceOpaque==true) or (class=="solid" and not grp.noz)
+local writeDepth=(opts.forceOpaque==true) or H.writesDepth(grp)
 g.setDepthMode("lequal",writeDepth)
 end
 g.setColor(1,1,1,1);g.draw(grp.mesh);drew=true
@@ -1522,7 +1676,7 @@ end
 end
 end
 end
-pass("solid");pass("alpha");pass("add")
+pass(true);pass(false)
 return drew
 end)
 if not ok then return false,scopeErr end
@@ -1531,21 +1685,12 @@ end
 
 function H.prewarm()
 
-
-
 local okStatic,staticErr=ensureShader(false)
 local okMorph,morphErr=ensureShader(true)
 if not okStatic and staticErr then H.drawError=tostring(staticErr) end
 if not okMorph and morphErr then H.drawError=tostring(morphErr) end
 return okStatic~=nil or okMorph~=nil
 end
-
-
-
-
-
-
-
 
 local SOURCE_CAMERA_FOV=math.rad(39.09)
 local function cadd(a,b,s)return {(a[1] or 0)+(b[1] or 0)*(s or 1),(a[2] or 0)+(b[2] or 0)*(s or 1),(a[3] or 0)+(b[3] or 0)*(s or 1)} end
@@ -1595,9 +1740,6 @@ return fallback
 end
 local function sourceMotionOptions(flags,modelId)
 
-
-
-
 if CameraParams and type(CameraParams.motionOptions)=="function" then
 return CameraParams.motionOptions(flags,modelId)
 end
@@ -1627,8 +1769,6 @@ if forced or #options==1 or mode~=cameraContinuity.lastMotionMode then pool[#poo
 end
 if #pool==0 then pool=options end
 
-
-
 local salt=(flags%65536)+(tonumber(phase and phase.sequenceKind) or 0)*31+(role=="damage" and 97 or 17)
 local r=stable01(inst.presentationSerial or inst.serial or 1,inst.serial or 1,salt)
 local idx=math.min(#pool,math.floor(r*#pool)+1);local mode=pool[idx]
@@ -1636,10 +1776,6 @@ cameraContinuity.motionKey=key;cameraContinuity.motionMode=mode;cameraContinuity
 return mode
 end
 local function sourceParamsFlags(flags,ownerPosition)
-
-
-
-
 
 local out=0
 if hasCameraFlag(flags,0x00200000) then out=2
@@ -1652,10 +1788,6 @@ return out
 end
 local function sourceDistanceBand(paramsFlags)
 
-
-
-
-
 if hasCameraFlag(paramsFlags,0x20) then return 25,40 end
 if hasCameraFlag(paramsFlags,0x40) then return 35,50 end
 if hasCameraFlag(paramsFlags,0x80) then return 48,60 end
@@ -1666,18 +1798,12 @@ local low=paramsFlags%0x20
 if hasCameraFlag(low,0x01) then return 0,math.rad(30) end
 if hasCameraFlag(low,0x02) then return math.rad(18),math.rad(36) end
 
-
-
 if hasCameraFlag(low,0x04) then return math.rad(18),math.rad(54) end
 if hasCameraFlag(low,0x08) then return math.rad(36),math.rad(72) end
 if hasCameraFlag(low,0x10) then return math.rad(72),math.rad(90) end
 return math.rad(18),math.rad(63)
 end
 local function sourceCameraTargetSlot(phase)
-
-
-
-
 
 local root=type(phase)=="table" and phase.root or nil
 if type(root)~="table" then return nil,false end
@@ -1693,32 +1819,12 @@ if phase.cameraActive==false then return {active=false,phase=phase} end
 local flags=math.max(0,math.floor(tonumber(phase.sequenceFlags) or 0))
 local embeddedSize=math.max(0,math.floor(tonumber(phase.root and phase.root.embeddedSize) or 0))
 
-
-
-
-
-
 if embeddedSize>0 then
 local camera=type(phase.sourceCamera)=="table" and phase.sourceCamera or nil
 local curveDecoded=camera and camera.complete==true and type(camera.samples)=="table" and #camera.samples>0
 
-
-
-
-
-
-
 local battleSpace=hasCameraFlag(flags,0x4)
 local boundCentre=(not battleSpace) and hasCameraFlag(flags,0x00004000)
-
-
-
-
-
-
-
-
-
 
 local rootNullSpecial=false
 if not battleSpace and role=="damage" then
@@ -1728,12 +1834,6 @@ end
 local gridNormalised=battleSpace and hasCameraFlag(flags,0x00800000)
 local gridYIdentity=gridNormalised and hasCameraFlag(flags,0x01000000)
 local gridFacingFlip=battleSpace and hasCameraFlag(flags,0x02000000)
-
-
-
-
-
-
 
 local transformSupported=not rootNullSpecial
 local transformUnsupported=rootNullSpecial and "owner-root-null-y-unavailable" or nil
@@ -1755,10 +1855,6 @@ else near,far=sourceDistanceBand(paramsFlags) end
 local motion=chooseSourceMotion(inst,phase,role,ownerRootBasis and ownerRootBasis.ownerDex)
 local serial=tonumber(inst.presentationSerial or inst.serial) or 1
 local targetSlot,targetSlotExact=sourceCameraTargetSlot(phase)
-
-
-
-
 
 local motionSample
 if retailParams and retailParams.exact and CameraParams and type(CameraParams.sampleMotion)=="function" then
@@ -1812,18 +1908,12 @@ distance0=distance0,distance1=distance1,rotation0=rot0,rotation1=rot1}
 end
 local function sourceFovEnvelope(decision,visualHeight,distance,rangeIndex)
 
-
-
-
 local params=decision and decision.retailParams
 rangeIndex=tonumber(rangeIndex) or 1
 local exactGeometry=params and params.exact==true
 local span
 if exactGeometry then
 local scaleMin,scaleMax=tonumber(params.scaleMin),tonumber(params.scaleMax)
-
-
-
 
 if rangeIndex>=3 then scaleMin,scaleMax=scaleMax,tonumber(params.rotationMin) end
 if scaleMin==nil or scaleMax==nil then exactGeometry=false
@@ -1836,9 +1926,6 @@ low=math.max(15,math.min(85,low));high=math.max(15,math.min(85,high));if high<lo
 return low,high,exactGeometry
 end
 local function sourceCameraFov(decision,visualHeight,ranges,serial,frame,timing)
-
-
-
 
 local function rangeAt(index)
 if type(ranges)=="table" then
@@ -1880,9 +1967,6 @@ local value=choose(flags,1)
 return math.rad(value),{patternExact=false,timingExact=false,boundsExact=false,boundsProxy=true,reason="pattern-module-unavailable"}
 end
 
-
-
-
 if not usesPattern then
 local flags=CameraFov.staticChoice(decision.paramsFlags)
 local value=choose(flags,1)
@@ -1895,8 +1979,6 @@ end
 local timingExact=type(timing)=="table" and timing.exact==true
 and tonumber(timing.rate)==60 and tonumber(timing.count) and type(timing.frames)=="table"
 if not timingExact then
-
-
 
 local value=low+(high-low)*(.35+.40*rand01())
 return math.rad(value),{patternExact=false,patternUsed=true,timingExact=false,
@@ -1941,16 +2023,8 @@ eye[2]=(eye[2] or 0)+height
 return eye
 end
 
-
-
 local RETAIL_CAMERA_OWNER_SCALES={0.5,0.75,1.0,1.333299994468689,2.0,3.25}
 local RETAIL_CAMERA_SCALE_BY_SELECTOR={[-2]=0.5,[-1]=0.75,[0]=1.0,[1]=1.333299994468689,[2]=2.0,[3]=3.25}
-
-
-
-
-
-
 
 local RETAIL_GRID_NORMALISED_BY_SELECTOR={
 [-2]=1.4967105388641357,[-1]=1.4967105388641357,[0]=1.7105263471603394,
@@ -1968,10 +2042,6 @@ local function v3(x,y)return {lerp(x[1],y[1],t),lerp(x[2],y[2],t),lerp(x[3],y[3]
 return {eye=v3(a.eye,b.eye),focus=v3(a.focus,b.focus),fov=lerp(tonumber(a.fov) or 40,tonumber(b.fov) or tonumber(a.fov) or 40,t)}
 end
 local function embeddedOwnerScale(basis,figureScale)
-
-
-
-
 
 local selector=basis and tonumber(basis.sourceScaleSelector)
 if selector~=nil then
@@ -1992,14 +2062,6 @@ if yaw==nil or basis.ownerModelRotationExact~=true then return nil end
 local ox,oy,oz=origin[1]*figureScale,origin[2]*figureScale,origin[3]*figureScale
 local q=(stageScale or .25)*(ownerScale or 1)
 local x,y,z=(p[1] or 0)*q,(p[2] or 0)*q,(p[3] or 0)*q
-
-
-
-
-
-
-
-
 
 if reverse then x=-x end
 local cs,sn=math.cos(yaw),math.sin(yaw)
@@ -2025,20 +2087,11 @@ return scale,maxSelector,true
 end
 local function retailWazaOwnerFacing(side)
 
-
-
-
-
-
 if side=="player" then return -1 end
 if side=="enemy" then return 1 end
 return nil
 end
 local function retailEmbeddedReverse(side,flags)
-
-
-
-
 
 if hasCameraFlag(flags,0x80) then return false,retailWazaOwnerFacing(side) end
 local facing=retailWazaOwnerFacing(side)
@@ -2061,17 +2114,8 @@ if not (Waza and CSM and type(CSM.wazaBasis)=="function") then return nil end
 local inst=latestCameraInstance();if not inst then return nil end
 local role=tostring(inst.role or "attack")
 
-
-
-
-
 local originSide=inst.side
 local otherSide=inst.target or (originSide=="player" and "enemy" or "player")
-
-
-
-
-
 
 local sourceOwnerSide=(role=="damage") and otherSide or originSide
 local sourceOtherSide=(sourceOwnerSide==originSide) and otherSide or originSide
@@ -2085,7 +2129,8 @@ local forward=type(basis.forward)=="table" and basis.forward or {0,0,-1}
 local right=type(basis.right)=="table" and basis.right or {1,0,0}
 local frame=(tonumber(inst.frame) or 0)+(tonumber(inst.accumulator) or 0)*60
 local total=math.max(1,tonumber(inst.sourceEndFrame) or 1)
-local p=math.max(0,math.min(1,frame/total))
+-- A sequence of a single frame has no path to travel: its camera stands at the end of it from the start.
+local p=total<2 and 1 or math.max(0,math.min(1,frame/total))
 local fallbackStyle=V.WazaPhasePolicy and V.WazaPhasePolicy.cameraStyle(inst.spec) or tostring(inst.spec and inst.spec.style or "impact"):lower()
 local fight=math.max(10,tonumber(basis.fightDistance) or cdist(src,dst))
 local sh=math.max(2.8,tonumber(basis.sourceVisualHeight) or 5.5)
@@ -2105,21 +2150,29 @@ local okTarget,targetBasis=pcall(CSM.wazaBasis,CSM,ctx,sourceOwnerSide,sourceOth
 moveId=tonumber(inst.moveId) or (inst.spec and inst.spec.moveId),style=inst.spec and inst.spec.style,
 role=role,sourceStrict=true})
 if okTarget and type(targetBasis)=="table" and type(targetBasis.origin)=="table" then
-sourceCameraTarget=targetBasis.origin;sourceDecision.targetResolved=true
+sourceCameraTarget=targetBasis.origin;sourceDecision.targetResolved=true;sourceDecision.subject=targetBasis.actor
+-- The spot to aim at is measured once, when the shot starts. After that the camera keeps to where the Pokemon stands,
+-- not to its breathing chest, nor to one on its way into the ground.
+local root=ownerRootBasis and ownerRootBasis.origin
+if root then
+inst.cameraAims=inst.cameraAims or {}
+local aim=inst.cameraAims[sourceDecision.phase]
+if not aim then
+aim={sourceCameraTarget[1]-root[1],sourceCameraTarget[2]-root[2],sourceCameraTarget[3]-root[3]}
+-- It may start out in the sky or underground, but its place is where it comes back to.
+local rider=targetBasis.actor;local off=rider and rider.carried and rider.carriedBy
+if off then for i=1,3 do aim[i]=aim[i]-off[i] end end
+inst.cameraAims[sourceDecision.phase]=aim
+end
+sourceCameraTarget={root[1]+aim[1],root[2]+aim[2],root[3]+aim[3]}
 end
 end
-
-
-
+end
 
 local compositionStyle=fallbackStyle
 local style=sourceDecision and sourceDecision.embedded
 and (sourceDecision.embeddedDecoded and "source-embedded-hsd" or ("source-embedded-fallback-"..fallbackStyle))
 or (sourceDecision and ("source-motion-"..tostring(sourceDecision.motion)) or fallbackStyle)
-
-
-
-
 
 local actionKey=tostring(inst.presentationSerial or inst.parentAttackSerial or inst.serial or "waza")
 if cameraContinuity.actionKey~=actionKey then
@@ -2130,9 +2183,6 @@ local axisSign=cameraContinuity.axisSign or 1
 
 local embeddedStageSpace=false
 if sourceDecision and sourceDecision.embeddedDecoded then
-
-
-
 
 local okRoot,rootBasis=ownerRootBasis~=nil,ownerRootBasis
 local sample=embeddedCameraSample(sourceDecision.camera,frame)
@@ -2167,14 +2217,11 @@ sourceDecision.embeddedTransformUnsupported="battle-grid-owner-facing-unavailabl
 style="source-embedded-fallback-"..fallbackStyle
 elseif gridOwnerFacing<0 then
 
-
 gridFacingSign=-1
 end
 end
 if sourceDecision.embeddedDecoded then
 local yScale=sourceDecision.gridYIdentity and 1 or gridScale
-
-
 
 local reverseZ=ownerReverse and -1 or 1
 eye=embeddedBattlePoint(ctx,sample.eye,stageScale,gridScale*gridFacingSign,yScale,gridScale*gridFacingSign*reverseZ)
@@ -2226,7 +2273,6 @@ sourceDecision.ownerScale=ownerScale;sourceDecision.ownerRelative=ownerRelative;
 sourceDecision.ownerSelectorExact=ownerSelectorExact;sourceDecision.stageScale=stageScale
 else
 
-
 sourceDecision.embeddedDecoded=false
 style="source-embedded-fallback-"..fallbackStyle
 end
@@ -2234,10 +2280,6 @@ end
 if embeddedStageSpace then
 
 elseif sourceDecision and not sourceDecision.embedded then
-
-
-
-
 
 local motion=sourceDecision.motion
 local motionSample=sourceDecision.motionSample
@@ -2248,14 +2290,9 @@ local worldAngle
 local sourceLateral
 if motion==0 then
 
-
-
 distance=lerp(sourceDecision.distance0,sourceDecision.distance1,p)
 focus=role=="damage" and {dst[1],dst[2]+th*.04,dst[3]} or clerp(src,dst,.08)
 elseif motion==1 then
-
-
-
 
 if motionSample and motionSample.lateral0 and motionSample.lateral1 then
 sourceLateral=lerp(motionSample.lateral0,motionSample.lateral1,p)
@@ -2267,14 +2304,11 @@ end
 focus=role=="damage" and {dst[1],dst[2]+th*.04,dst[3]} or clerp(src,dst,.16)
 elseif motion==2 then
 
-
 angle=lerp(sourceDecision.rotation0,sourceDecision.rotation1,p)
 focus=role=="damage" and {dst[1],dst[2]+th*.04,dst[3]} or clerp(src,dst,.27)
 elseif motion==3 then
 focus=role=="damage" and {dst[1],dst[2]+th*.04,dst[3]} or clerp(src,dst,.24)
 elseif motion==4 then
-
-
 
 if motionSample then angle=motionSample.rotation0
 elseif CameraParams and type(CameraParams.mode4)=="function" then angle=CameraParams.mode4().rotation end
@@ -2284,9 +2318,6 @@ angle=motionSample and motionSample.rotation0 or math.rad(45)
 focus=role=="damage" and {dst[1],dst[2]+th*.04,dst[3]} or {src[1],src[2]+sh*.05,src[3]}
 end
 if sourceCameraTarget then
-
-
-
 
 focus={sourceCameraTarget[1],sourceCameraTarget[2],sourceCameraTarget[3]}
 end
@@ -2310,19 +2341,17 @@ elseif motion==2 then fovRange=math.sqrt(distance*distance+height*height)
 elseif motion==3 then fovRange=math.sqrt(distance*distance+height*height+angle*angle)
 elseif motion==4 and CameraParams and type(CameraParams.mode4)=="function" then fovRange=CameraParams.mode4().range
 elseif motion==5 then fovRange=math.sqrt(distance*distance+height*height+math.rad(45)*math.rad(45)) end
+-- The lens is set down once; afterwards only its aim follows the owner.
+local from=inst.cameraFrom or {focus[1],focus[2],focus[3]};inst.cameraFrom=from
 if motion~=1 and motionSample and motionSample.worldRotationFormulaExact
 and tonumber(motionSample.worldRotation0) and tonumber(motionSample.worldRotation1) then
 
-
-
-
 worldAngle=lerp(motionSample.worldRotation0,motionSample.worldRotation1,p)
-eye={focus[1]+math.sin(worldAngle)*distance,focus[2]+height,focus[3]+math.cos(worldAngle)*distance}
+eye={from[1]+math.sin(worldAngle)*distance,from[2]+height,from[3]+math.cos(worldAngle)*distance}
 sourceDecision.worldRotationApplied=true;sourceDecision.worldRotation=worldAngle
 elseif sourceLateral then
-
-
-eye=offsetEye(focus,forward,right,distance,sourceLateral*axisSign,height)
+-- The tracking shot always films from the audience side and runs ahead of its owner.
+eye={from[1]+distance,from[2]+height,from[3]+(sourceOwnerSide=="player" and -sourceLateral or sourceLateral)}
 else
 local back=distance*math.cos(angle);local side=distance*math.sin(angle)*axisSign
 eye=offsetEye(focus,forward,right,back,side,height)
@@ -2337,13 +2366,10 @@ fov,fovSourceStatus=sourceCameraFov(sourceDecision,ownerH,fovRanges,
 inst.presentationSerial or inst.serial or 1,frame,ownerTiming)
 elseif role=="damage" then
 
-
 focus={dst[1],dst[2]+th*.05,dst[3]}
 eye=offsetEye(focus,forward,right,fight*.29,fight*.22*axisSign,th*.52)
 fov=math.rad(35.5)
 elseif compositionStyle=="projectile" then
-
-
 
 focus=clerp(src,dst,.08);focus[2]=focus[2]+sh*.03
 eye=offsetEye(focus,forward,right,fight*.20,fight*.30*axisSign,sh*.48)
@@ -2370,8 +2396,6 @@ eye=offsetEye(focus,forward,right,fight*.25,fight*.34*axisSign,avgH*.56)
 fov=math.rad(36.0)
 end
 
-
-
 local k=tonumber(ctx and ctx.arena and ctx.arena.figureScale) or tonumber(ctx and ctx.services and ctx.services.figureScale) or 1
 if not embeddedStageSpace then
 eye={eye[1]*k,eye[2]*k,eye[3]*k};focus={focus[1]*k,focus[2]*k,focus[3]*k}
@@ -2380,7 +2404,7 @@ local shotId=tostring(inst.presentationSerial or inst.serial or "waza")..":"..ro
 local cut=cameraContinuity.currentSerial~=shotId
 cameraContinuity.currentSerial=shotId
 local pose={eye=eye,focus=focus,fov=fov,sourceSerial=inst.serial,sourceShotId=shotId,sourceFrame=frame,sourceProgress=p,
-sourceStyle=style,sourceRole=role,presentationSerial=inst.presentationSerial,blend=.10,cut=cut,
+sourceStyle=style,sourceRole=role,sourceTotal=total,presentationSerial=inst.presentationSerial,blend=.10,cut=cut,
 sourceCameraMotion=sourceDecision and sourceDecision.motion or nil,sourceCameraFlags=sourceDecision and sourceDecision.flags or nil,
 sourceCameraParamsFlags=sourceDecision and sourceDecision.paramsFlags or nil,sourceSequenceKind=sourceDecision and sourceDecision.sequenceKind or nil,
 sourceCameraMotionScalarExact=sourceDecision and sourceDecision.motionScalarExact==true or false,
@@ -2390,7 +2414,7 @@ sourceCameraWorldRotationApplied=sourceDecision and sourceDecision.worldRotation
 sourceCameraWorldRotation=sourceDecision and sourceDecision.worldRotation or nil,
 sourceCameraTargetSlot=sourceDecision and sourceDecision.targetSlot or nil,
 sourceCameraTargetSlotExact=sourceDecision and sourceDecision.targetSlotExact==true or false,
-sourceCameraTargetResolved=sourceDecision and sourceDecision.targetResolved==true or false,
+sourceCameraTargetResolved=sourceDecision and sourceDecision.targetResolved==true or false,sourceCameraSubject=sourceDecision and sourceDecision.subject,
 sourceCameraMode1LateralStart=sourceDecision and sourceDecision.motionSample and sourceDecision.motionSample.lateral0 or nil,
 sourceCameraMode1LateralEnd=sourceDecision and sourceDecision.motionSample and sourceDecision.motionSample.lateral1 or nil,
 sourceCameraEmbedded=sourceDecision and sourceDecision.embedded==true or false,
@@ -2449,14 +2473,73 @@ if type(release)=="function" then release(obj) end
 end)
 end
 
-
-
-
-
+-- What a surface needs from the disc; returns the class of the pass it belongs to.
+local BLENDS={add={"add","alphamultiply"},alpha={"alpha","alphamultiply"},solid={"alpha","alphamultiply"},subtract={"subtract","alphamultiply"}}
+function H.sendSurface(sh,grp,model,gi,localFrame)
+local material=materialAnimationSample(model,gi,localFrame)
+local s=grp.surface
+local d=material and material.diffuse or grp.diffuse or WHITE
+local alpha=tonumber(material and material.alpha or grp.alpha) or 1
+local r,g,b=tonumber(d[1]) or 1,tonumber(d[2]) or 1,tonumber(d[3]) or 1
+if s and s.rgb==2 then r,g,b=1,1,1 end
+if s and s.a==2 then alpha=1 end
+sh:send("useTexture",grp.image and 1 or 0)
+sh:send("combine",grp.combine);sh:send("vertexUse",grp.vertexUse)
+local high,low=grp.gradientHigh,grp.gradientLow
+local ends=s and s.high and H.gradientSample(model,gi,localFrame)
+if ends then high={ends[1],ends[2],ends[3],1};low={ends[5],ends[6],ends[7]} end
+sh:send("gradientHigh",high);sh:send("gradientLow",low)
+local uv=textureAnimationSample(model,gi,localFrame)
+if uv==UV_IDENTITY and s and s.uv then uv=s.uv end
+sh:send("uvRow0",{uv[1],uv[2],uv[3]});sh:send("uvRow1",{uv[4],uv[5],uv[6]})
+return r,g,b,alpha
+end
+function H.unlit(grp)
+if grp.surface then return grp.useDiffuseLighting and 0 or 1 end
+return (grp.luminous or grp.effect or grp.useConstant or not grp.useDiffuseLighting) and 1 or 0
+end
+function H.writesDepth(grp) if grp.surface then return grp.surface.write==true end return grp.blend=="solid" and not grp.noz end
+function H.blendSurface(g,grp) local b=BLENDS[grp.blend] or BLENDS.alpha;pcall(g.setBlendMode,b[1],b[2]) end
+function H.gradientSample(model,gi,localFrame)
+local anim=model.textureAnimation or model.asset and model.asset.textureAnimation
+local frames=anim and anim.ends and anim.ends[gi]
+if not frames then return nil end
+local x=math.max(0,math.min(#frames-1,tonumber(localFrame) or 0));local i=math.floor(x);local t=x-i
+local a,b=frames[i+1],frames[i+2]
+if t<=0 or not b then return a end
+local out={};for k=1,8 do out[k]=a[k]+(b[k]-a[k])*t end
+return out
+end
+function H.forgetModels()
+local seen={}
+for path,model in pairs(H.modelCache) do
+if model then for _,grp in ipairs(model.groups or {}) do releaseLoveObject(grp.mesh,seen) end end
+H.modelCache[path]=nil;H.modelErrors[path]=nil
+end
+H.partsCache={}
+end
+function H.dropSpecs(specs,kept)
+local prepared=H.preparedSpecs
+if not prepared then return end
+local wanted,parts,pictures={},{},{}
+for spec in pairs(kept) do
+for _,path in ipairs(prepared[spec] or {}) do wanted[path]=true end
+for _,path in ipairs(prepared[spec] and prepared[spec].parts or {}) do parts[path]=true end
+end
+for spec in pairs(specs) do
+local paths=prepared[spec]
+for _,path in ipairs(paths or {}) do
+if not wanted[path] then H.modelCache[path]=nil;H.modelErrors[path]=nil end
+end
+for _,path in ipairs(paths and paths.parts or {}) do if not parts[path] then H.partsCache[path]=nil end end
+prepared[spec]=nil
+end
+for _,model in pairs(H.modelCache) do
+for path in pairs(type(model)=="table" and model.textures or {}) do pictures[path]=true end
+end
+for path in pairs(H.textureCache) do if not pictures[path] then H.textureCache[path]=nil end end
+end
 function H.trimRuntimeMemory()
-
-
-
 
 local ranked={}
 for path,asset in pairs(H.modelCache) do
@@ -2485,7 +2568,6 @@ for _,img in pairs(asset.textures or {}) do if not keptImages[img] then releaseL
 H.modelCache[path]=nil;H.modelErrors[path]=nil
 elseif asset==false then
 
-
 end
 end
 for key,img in pairs(H.textureCache or {}) do
@@ -2494,17 +2576,8 @@ end
 H.partsCache={};releasePost();for _,rec in pairs(H.effects) do releaseDynamicMeshes(rec) end;H.models={};H.effects={};H.controllers={player={},enemy={}};H.opaque={};H.lastModel=nil
 cameraContinuity={session=nil,currentSerial=nil,transitionFrom=nil,transitionStartFrame=0,lastPose=nil}
 
-
-
 return true
 end
-
-H._test={runtimeUsable=runtimeUsable,runtimeRoot=runtimeRoot,runtimeMetaPath=runtimeMetaPath,bakeRuntimeCache=bakeRuntimeCache,modelMatrix=modelMatrix,shiftedBasis=shiftedBasis,morphWeights=morphWeights,ensureShader=ensureShader,keyedColor=keyedColor,sourceSurfaceColor=sourceSurfaceColor,readablePostAlpha=readablePostAlpha,drawTraceRibbon=drawTraceRibbon,releaseDynamicMeshes=releaseDynamicMeshes,
-sourceModelFrame=sourceModelFrame,modelUpdate=modelUpdate,
-relinquishFailedVisual=relinquishFailedVisual,
-type6Start=type6Start,filteredPartTransform=filteredPartTransform,partTransformSelector=partTransformSelector,linkedParticleBirthTransform=linkedParticleBirthTransform,
-textureAnimationSample=textureAnimationSample,materialAnimationSample=materialAnimationSample,
-sourceCameraFov=sourceCameraFov,sourceFovEnvelope=sourceFovEnvelope,sourceParamsFlags=sourceParamsFlags,retailGridScale=retailGridScale}
 
 function H.status()
 local m=0;for _ in pairs(H.models) do m=m+1 end

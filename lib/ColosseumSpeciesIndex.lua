@@ -1,10 +1,3 @@
-
-
-
-
-
-
-
 local I={version=1,DEX_TO_INTERNAL={}}
 for dex=1,251 do I.DEX_TO_INTERNAL[dex]=dex end
 local H={
@@ -30,8 +23,6 @@ assert(I.INTERNAL_TO_DEX[internal]==nil,"duplicate Colosseum internal species id
 I.INTERNAL_TO_DEX[internal]=dex
 end
 function I.internalForDex(dex)return I.DEX_TO_INTERNAL[tonumber(dex)]end
-function I.dexForInternal(internal)return I.INTERNAL_TO_DEX[tonumber(internal)]end
-
 
 I.FORM_INTERNAL_TO_DEX={[414]=351,[415]=351,[416]=351}
 function I.dexForModelInternal(internal)

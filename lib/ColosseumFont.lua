@@ -1,11 +1,7 @@
 local V=...
 
-
-
-
-
 local Source=V and V.ColosseumFontSource or nil
-local F={version=1,source="GC6E01 main.dol lbl_8027A500 / GSmsgFontOpen font 0",_test={}}
+local F={version=1,source="GC6E01 main.dol lbl_8027A500 / GSmsgFontOpen font 0"}
 
 local EXPECTED_FONT_ID=0
 local EXPECTED_NATIVE_WIDTH=22
@@ -138,6 +134,59 @@ local raw=supp.raw or supp.bytes or supp.data
 return type(raw)=="string" and raw or nil
 end
 
+-- The disc face has no yen sign or menu markers. They are drawn here at the
+-- face's own size, so prices and cursors keep its weight and baseline.
+local function disc(x,y,r) return (x-.5)^2+(y-.5)^2<=r*r end
+local MARKS={
+{0x25B2,.72,.62,function(x,y) return math.abs(x-.5)<=y*.5 end},
+{0x25BC,.72,.62,function(x,y) return math.abs(x-.5)<=(1-y)*.5 end},
+{0x25B6,.62,.72,function(x,y) return math.abs(y-.5)<=(1-x)*.5 end},
+{0x25BA,.62,.72,function(x,y) return math.abs(y-.5)<=(1-x)*.5 end},
+{0x25C0,.62,.72,function(x,y) return math.abs(y-.5)<=x*.5 end},
+{0x25CF,.66,.66,function(x,y) return disc(x,y,.5) end},
+{0x25CB,.66,.66,function(x,y) return disc(x,y,.5) and not disc(x,y,.33) end},
+{0x2022,.36,.36,function(x,y) return disc(x,y,.5) end},
+{0x00B7,.24,.24,function(x,y) return disc(x,y,.5) end},
+{0x2013,.62,.12,function() return true end},
+}
+-- Bitmaps carry blank rows; the marks line up with the ink, not the cell.
+local function ink(glyph)
+local x0,y0,x1,y1=glyph.width,glyph.height,-1,-1
+local base=glyph.sourceBitmapBase+glyph.bitmapOffset
+for y=0,glyph.height-1 do for x=0,glyph.width-1 do
+local b=glyph.sourceRaw:byte(base+y*glyph.rowBytes+math.floor(x/2)+1) or 0
+if (x%2==0 and math.floor(b/16) or b%16)>4 then
+x0,x1,y0,y1=math.min(x0,x),math.max(x1,x),math.min(y0,y),math.max(y1,y)
+end
+end end
+if x1<0 then return 0,0,glyph.width,glyph.height end
+return x0,y0,x1-x0+1,y1-y0+1
+end
+local function addMarks(glyphs)
+local byCode={}
+for _,glyph in ipairs(glyphs) do byCode[glyph.code]=glyph end
+local zero,y=byCode[0x30],byCode[0x59]
+if not zero then return end
+if y and not byCode[0xA5] then
+local x0,y0,iw,ih=ink(y)
+glyphs[#glyphs+1]={code=0xA5,width=y.width,height=y.height,yOffset=y.yOffset,base=y,
+paint=function(u,v)
+u=(u*y.width-x0)/iw;v=(v*y.height-y0)/ih
+return u>=.1 and u<=.9 and ((v>=.50 and v<.60) or (v>=.70 and v<.80))
+end}
+end
+local _,top,_,tall=ink(zero)
+for _,mark in ipairs(MARKS) do
+if not byCode[mark[1]] then
+local w=math.max(2,math.floor(tall*mark[2]+.5));local h=math.max(2,math.floor(tall*mark[3]+.5))
+glyphs[#glyphs+1]={code=mark[1],width=w,height=h,pad=2,paint=mark[4],
+yOffset=zero.yOffset+top+math.floor((tall-h)/2+.5)}
+end
+end
+table.sort(glyphs,function(a,b) return a.code<b.code end)
+end
+
+F.atlasRevision="1"
 local decoded=nil
 local decodedRaw=nil
 local decodedSupplementalRaw=nil
@@ -168,9 +217,6 @@ or (type(Source.supplemental)=="table" and Source.supplemental.error)
 or "retail font-0 supplemental source cache unavailable"
 end
 
-
-
-
 local merged,seen={},{}
 for _,glyph in ipairs(primary.glyphs) do
 merged[#merged+1]=glyph;seen[glyph.code]=true
@@ -192,6 +238,7 @@ primary.registeredGlyphRows=EXPECTED_GLYPHS+(supplemental and SUPPLEMENTAL_GLYPH
 primary.uniqueGlyphCount=#merged
 primary.registeredRetailFaceComplete=supplemental~=nil
 primary.supplemental=supplemental
+addMarks(primary.glyphs)
 packGlyphs(primary.glyphs,PAGE_WIDTH)
 decoded=primary;decodedRaw=raw;decodedSupplementalRaw=suppRaw
 sourceError=nil;imageData=nil;fontDefinition=nil;fontCache={}
@@ -210,23 +257,46 @@ if not (love and love.image and type(love.image.newImageData)=="function") then
 return nil,"LOVE image module unavailable"
 end
 local pageW,pageH=PAGE_WIDTH,select(2,packGlyphs(bank.glyphs,PAGE_WIDTH))
+-- The composed page is kept, since drawing it pixel by pixel costs a visible hitch on the first text.
+local cache=V and V.mod and V.mod.cache
+local path="cache/ui/colosseum_font0_atlas.bin"
+local key=love.data and love.data.hash and ("CBE-FONT-1 %dx%d %s\n"):format(pageW,pageH,
+love.data.encode("string","hex",love.data.hash("md5",bank.raw..(bank.supplemental and bank.supplemental.raw or "")..F.atlasRevision)))
+if cache and key then
+local read,bytes=pcall(cache.read,cache,path)
+if read and type(bytes)=="string" and #bytes==#key+pageW*pageH*4 and bytes:sub(1,#key)==key then
+local made,kept=pcall(love.image.newImageData,pageW,pageH,"rgba8",bytes:sub(#key+1))
+if made and kept then imageData=kept;return imageData end
+end
+end
 local ok,img=pcall(love.image.newImageData,pageW,pageH,"rgba8")
 if not ok or not img then return nil,tostring(img or "image allocation failed") end
 
-
-
 for _,glyph in ipairs(bank.glyphs) do
-local srcBase=(glyph.sourceBitmapBase or bank.bitmapBase)+glyph.bitmapOffset
-for y=0,glyph.height-1 do
-local row=srcBase+y*glyph.rowBytes
-for x=0,glyph.width-1 do
-local b=(glyph.sourceRaw or bank.raw):byte(row+math.floor(x/2)+1) or 0
+local source=glyph.base or glyph
+if source.bitmapOffset then
+local srcBase=(source.sourceBitmapBase or bank.bitmapBase)+source.bitmapOffset
+for y=0,source.height-1 do
+local row=srcBase+y*source.rowBytes
+for x=0,source.width-1 do
+local b=(source.sourceRaw or bank.raw):byte(row+math.floor(x/2)+1) or 0
 local a=nibble(b,x)
 if a~=0 then img:setPixel(glyph.atlasX+x,glyph.atlasY+y,1,1,1,a/15) end
 end
 end
 end
+if glyph.paint then
+for y=0,glyph.height-1 do for x=0,glyph.width-1 do
+local hit=0
+for sy=0,3 do for sx=0,3 do
+if glyph.paint((x+(sx+.5)/4)/glyph.width,(y+(sy+.5)/4)/glyph.height) then hit=hit+1 end
+end end
+if hit>0 then img:setPixel(glyph.atlasX+x,glyph.atlasY+y,1,1,1,hit/16) end
+end end
+end
+end
 imageData=img
+if cache and key and img.getString then pcall(cache.write,cache,path,key..img:getString()) end
 return imageData
 end
 
@@ -242,8 +312,7 @@ local lines={
 }
 for _,glyph in ipairs(bank.glyphs) do
 
-
-local advance=(glyph.code==0x20) and math.floor(bank.nominalWidth/2) or glyph.width
+local advance=(glyph.code==0x20) and math.floor(bank.nominalWidth/2) or glyph.width+(glyph.pad or 0)
 lines[#lines+1]=("char id=%d x=%d y=%d width=%d height=%d xoffset=0 yoffset=%d xadvance=%d page=0 chnl=15")
 :format(glyph.code,glyph.atlasX,glyph.atlasY,glyph.width,glyph.height,glyph.yOffset,advance)
 end
@@ -266,8 +335,6 @@ return nil,"LOVE BMFont runtime unavailable"
 end
 local okData,fileData=pcall(love.filesystem.newFileData,def,"gc6e01_font0.fnt")
 if not okData or not fileData then fontCache[key]=false;return nil,tostring(fileData or "BMFont FileData failed") end
-
-
 
 local dpiScale=EXPECTED_NATIVE_HEIGHT/px
 local okRaster,raster=pcall(love.font.newBMFontRasterizer,fileData,{img},dpiScale)
@@ -298,11 +365,4 @@ error=bank and nil or sourceError,
 }
 end
 
-F._test.parseBank=parseBank
-F._test.packGlyphs=packGlyphs
-F._test.ensureDefinition=ensureDefinition
-F._test.constants={fontId=EXPECTED_FONT_ID,width=EXPECTED_NATIVE_WIDTH,height=EXPECTED_NATIVE_HEIGHT,
-glyphs=EXPECTED_GLYPHS,dataOffset=EXPECTED_DATA_OFFSET,bankBytes=EXPECTED_BANK_BYTES,nodeHeader=EXPECTED_NODE_HEADER,
-supplementalGlyphs=SUPPLEMENTAL_GLYPHS,supplementalDataOffset=SUPPLEMENTAL_DATA_OFFSET,
-supplementalBankBytes=SUPPLEMENTAL_BANK_BYTES,supplementalNodeHeader=SUPPLEMENTAL_NODE_HEADER,pageWidth=PAGE_WIDTH}
 return F

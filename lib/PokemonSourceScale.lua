@@ -1,36 +1,9 @@
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 local S={version=1,format="gc6e01-pkx-source-height-v1"}
 
 S.HUMAN_SOURCE_HEIGHT=16.101305
 S.HUMAN_BATTLE_HEIGHT=6.90
 S.CACHE_HEIGHT=16.0
 S.UNITS_PER_SOURCE=S.HUMAN_BATTLE_HEIGHT/S.HUMAN_SOURCE_HEIGHT
-
-
-
 
 S.SOURCE_HEIGHT={
 5.6769,11.3332,18.2336,5.8088,10.8760,17.6276,4.6036,8.8913,14.2544,1.7647,6.0363,11.1719,
@@ -70,8 +43,6 @@ S.SOURCE_HEIGHT={
 
 local function num(v) v=tonumber(v);if v and v==v and v>-math.huge and v<math.huge then return v end end
 
-
-
 local function stemMatches(dex,stem,Dex)
 if stem==nil then return false end
 stem=tostring(stem):gsub("^rare_","")
@@ -79,10 +50,6 @@ local row=Dex and Dex.species and Dex.species[dex]
 if type(row)~="table" or row[1]==nil then return false end
 return tostring(row[1])==stem
 end
-
-
-
-
 
 function S.sourcePerCache(scene,dex,Dex)
 if type(scene)~="table" then return nil,"no-scene" end
@@ -102,13 +69,6 @@ local ch=b and b.min and b.max and ((num(b.max[2]) or 0)-(num(b.min[2]) or 0)) o
 if not (ch and math.abs(ch-S.CACHE_HEIGHT)<.05) then return nil,"cache-height-unexpected" end
 return h/S.CACHE_HEIGHT,"gc6e01-measured-table",nil
 end
-
-
-
-
-
-
-
 
 function S.policy(scene,dex,Dex)
 local perCache,provenance,affine=S.sourcePerCache(scene,dex,Dex)
@@ -130,5 +90,4 @@ coreCorrection=1,stance=1,body=1,
 }
 end
 
-S._test={stemMatches=stemMatches}
 return S

@@ -1,7 +1,3 @@
-
-
-
-
 local C={version=1}
 local function tableOf(t) return type(t)=='table' and t or nil end
 local function shallow(t)
@@ -43,7 +39,6 @@ end
 return out
 end
 
-
 local function hostParty(host)
 host=tableOf(host);if not host then return nil end
 return tableOf(rawget(host,'playerParty')) or tableOf(rawget(host,'party'))
@@ -64,7 +59,6 @@ local function match(party,index,row)
 index=indexOf(index)
 local mon=party and index and tableOf(party[index])
 if not mon then return nil end
-
 
 local p=row and tableOf(row.portrait)
 local species=row and (row.species or (p and p.species))
@@ -110,7 +104,6 @@ local function enrichRow(row,native,data)
 if not needsRow(row) then return row end
 local out=shallow(row)
 
-
 if row.side=='player' then
 local base=row.portrait or row.display or row
 out.portrait=fillPortrait(base,native)
@@ -150,7 +143,6 @@ if mon and slot and slot.species~=nil and slot.species~=mon.species then mon=nil
 local d=displayMon(mon)
 if slot and slot.portrait then d=fillPortrait(slot.portrait,d) end
 
-
 if mon then
 local details=displayMon(mon)
 for _,key in ipairs(monFields) do if d[key]==nil then d[key]=details[key] end end
@@ -170,7 +162,6 @@ end
 end
 if event and event.subject and needsRow(event.subject) then
 local subject=event.subject;local mon
-
 
 for _,row in ipairs(snapshot.slots or {}) do
 if row.side=='player' and row.battlerId~=nil and row.battlerId==subject.battlerId and row.id==subject.id then

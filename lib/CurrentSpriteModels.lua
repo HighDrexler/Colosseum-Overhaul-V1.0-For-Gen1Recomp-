@@ -1,12 +1,3 @@
-
-
-
-
-
-
-
-
-
 local V=...
 local MoveFX=V.MoveFXExtractor
 local MoveFXVM=V.MoveFXVM
@@ -64,11 +55,6 @@ P.faintReturns[side]=nil
 return releaseActorRecord(record,reason)
 end
 
-
-
-
-
-
 local function retireStadiumActor(side,reason)
 local record=P.stadiumActors[side]
 if not record then return false end
@@ -79,8 +65,6 @@ local okReturn,done=pcall(RP.faintComplete,sourceReturn)
 if not okReturn or done~=true then return false end
 if type(RP.finishFaint)=="function" then pcall(RP.finishFaint,sourceReturn,sourceReturn.context,nil,reason or "actor-retire") end
 P.faintReturns[side]=nil
-
-
 
 P.stadiumActors[side]=nil
 return releaseActorRecord(record,"faint-complete")
@@ -116,12 +100,6 @@ for side in pairs(P.stadiumActors) do sides[#sides+1]=side end
 for _,side in ipairs(sides) do releaseStadiumActor(side,reason) end
 releaseRetiringActors(reason)
 end
-
-
-
-
-
-
 
 local function stadiumService()
 local handle=ModLookup.find(V.mod,STADIUM_ID)
@@ -177,8 +155,6 @@ consider(api,handle)
 end
 end
 
-
-
 for _,key in ipairs(keys) do
 local bucket=registeredCapabilities[key]
 if bucket then
@@ -203,22 +179,13 @@ return type(api)=="table" and tonumber(api.version)==1
 and type(api.resolve)=="function"
 end
 
-
-
-
-
 local function portableSpriteService(context)
 return bestCapability(context,{"battleSprites","battleSpriteProvider"},validSpriteApi)
 end
 
-
-
-
-
 local function portableActorService(context)
 local api,handle=bestCapability(context,{"battleActors"},validActorApi)
 if api then return api,handle end
-
 
 return bestCapability(context,{"models"},function(value)
 return type(value)=="table" and value.portable==true and validActorApi(value)
@@ -244,22 +211,10 @@ end
 local function desiredPresentation(context)
 P.presentationFallback=nil
 
-
-
-
-
 local cbeApi=cbePokemonActorService(context)
 if cbeApi then
 return "stadium","cbe:colosseum-pokemon",cbeApi,{id=OWNER.."/pokemon",exports={}}
 end
-
-
-
-
-
-
-
-
 
 local stageOwned=true
 local C=V.ArenaCatalog
@@ -279,8 +234,6 @@ if portable then
 return "stadium",tostring(portableHandle.id)..":battle-actors",portable,portableHandle
 end
 
-
-
 if not standaloneContext(context) then
 return "sprites","builtin:resolved-sprites",nil
 end
@@ -290,7 +243,6 @@ local actors=stadiumService()
 local registry=exports and exports.battles
 if not (type(registry)=="table" and tonumber(registry.version)==1
 and type(registry.selectedId)=="function" and type(registry.resolve)=="function") then
-
 
 if actors then return "stadium","stadium:legacy-selected",actors,handle end
 return "sprites","builtin:resolved-sprites",nil
@@ -314,9 +266,6 @@ if provider==builtin or resolvedId=="stadium:default" then
 if actors then return "stadium",resolvedId,actors,handle end
 return "sprites","builtin:resolved-sprites",nil
 end
-
-
-
 
 if validActorApi(provider) then
 return "stadium",resolvedId,provider,handle
@@ -378,13 +327,6 @@ local id=arena and tostring(arena.id or "") or ""
 return id:find("^COLOSSEUM_BATTLE_ENVIRONMENTS:")~=nil
 end
 
-
-
-
-
-
-
-
 local function cbeFxWorldActive(context)
 if ourArena(context) then return true end
 local host=V and V.StandaloneHost
@@ -400,15 +342,6 @@ if ok and owned==true then return true end
 end
 return false
 end
-
-
-
-
-
-
-
-
-
 
 function P.informationActorProvider(request)
 request=type(request)=="table" and request or {}
@@ -455,22 +388,8 @@ end
 
 local function battleArtWantsWorldSprites()
 
-
-
-
 return battleArtRuntime() ~= nil
 end
-
-
-
-
-
-
-
-
-
-
-
 
 local function syncBattleArtSpecies(context,dt,advance)
 if not (context and context.battle) then return false end
@@ -481,17 +400,9 @@ if not art then return false end
 local battle=context.battle
 local animated=P.animated
 
-
-
-
-
 if advance and animated and type(animated.update)=="function" then
 pcall(animated.update,battle,math.max(0,tonumber(dt) or 0))
 end
-
-
-
-
 
 if type(art.apply)=="function" then pcall(art.apply,battle) end
 
@@ -510,9 +421,6 @@ end
 
 local function liveBattler(context,side)
 local battle=context and context.battle
-
-
-
 
 local b=battle and battle[side]
 if not b then
@@ -533,16 +441,10 @@ local species=mon and mon.species
 local game=(context and context.game) or (context and context.battle and context.battle.game)
 local def=game and game.data and game.data.pokemon and game.data.pokemon[species]
 
-
 local dex=(def and (def.dex or def.index or def.number))
 or (mon and (mon.dex or mon.speciesIndex))
 return tonumber(dex),(V.ShinySupport and V.ShinySupport.variant(battler)) or (mon and mon.shiny and "shiny" or "normal")
 end
-
-
-
-
-
 
 local STRUCTURAL_HIDE_MOVE={[19]=true,[91]=true,fly=true,dig=true}
 local function actorStructuralHide(actor)
@@ -586,10 +488,6 @@ end
 local key=tostring(dex)..":"..variant
 if record and record.key==key then
 
-
-
-
-
 record.battler=battler
 return record.actor
 end
@@ -597,7 +495,6 @@ if record then retireStadiumActor(side,"replacement") end
 local source=api.SELECTED or "selected"
 local cbe=P.modeId=="cbe:colosseum-pokemon"
 local streaming=cbe and api.cooperativePreparation==true
-
 
 if not cbe and type(api.available)=="function" then
 local ok,available=pcall(api.available,source,dex)
@@ -621,8 +518,6 @@ opts.noSource=cbe and P.mobileRuntime or false
 ok,actor,err=pcall(api.acquire,source,dex,variant,opts)
 end
 
-
-
 if cbe and (P.mobileRuntime or streaming) and V.PokemonActors and type(V.PokemonActors.queueBattlePrewarm)=="function" then
 local owner=context and context.battle
 if not (owner and owner.game) then owner={game=context and context.game} end
@@ -641,12 +536,17 @@ return nil
 end
 P.stadiumError=nil;P.stadiumPending=nil;P.stadiumRetry[side]=nil
 P.stadiumActors[side]={key=key,actor=actor,dex=dex,variant=variant,
-battler=battler,state="spawn"}
+battler=battler,mon=battler and (battler.mon or battler.pokemon),state="spawn"}
 return actor
 end
 
 local growScale
+function P.staged(side)
+local S=side and V and V.SingleSendout
+return S and S.scale(side) or nil
+end
 local function visible(context,side)
+if P.staged(side)==0 then return false end
 local battle=context and context.battle
 local b=liveBattler(context,side)
 if not (battle and b and b.sprite) then return false end
@@ -659,8 +559,6 @@ end
 if battle.showEnemyTrainer or battle.enemyHidden then return false end
 if battle.enemySendingOut then
 
-
-
 local scale=growScale(context,b)
 if not (scale and scale>0) then return false end
 end
@@ -671,10 +569,6 @@ local scale=growScale(context,b)
 if not (scale and scale>0) then return false end
 end
 end
-
-
-
-
 
 local faintActive=false
 if type(battle.fxFaintActive)=="function" then
@@ -689,22 +583,10 @@ end
 return true
 end
 
-
-
-
-
-
-
-
-
-
 local function actorVisible(context,side,actor)
+if P.staged(side)==0 then return false end
 local battle=context and context.battle
 local b=liveBattler(context,side)
-
-
-
-
 
 if not (battle and b) then return false end
 local compat=V.GenerationCompat
@@ -717,6 +599,8 @@ local okReturn,override=pcall(RP.faintActorVisible,sourceReturn,side)
 if okReturn and override==false then return false end
 end
 local wh=V and V.WazaHandlers
+local away=b.invulnerable==true or (b.mon and b.mon.volatile or {}).vanished==true
+if wh and wh.returning(side,away,b.mon or b) and not (actor and (actor.state=="faint" or actor.pendingFaint)) then return false end
 if wh and type(wh.actorVisible)=="function" and not (actor and (actor.state=="faint" or actor.pendingFaint)) then
 local okW,override=pcall(wh.actorVisible,wh,side)
 if okW and override==false then return false end
@@ -739,25 +623,18 @@ if not (scale and scale>0) then return false end
 end
 end
 
-
-
-local structural=b.invulnerable==true or (b.mon and b.mon.volatile or {}).vanished==true
+local structural=away
 if actorStructuralHide(actor) and type(battle.actorHidden)=="function" then
 local ok,hidden=pcall(battle.actorHidden,battle,b)
 structural=structural or (ok and hidden==true)
 end
 if structural then
 
-
-local departing=actor and actor.cbeStructuralDeparture and (actor.action or actor.pendingAttack)
+local departing=actor and (actor.cbeStructuralDeparture and (actor.action or actor.pendingAttack) or wh and wh.leaving(side))
 if not departing then return false end
 elseif actor then actor.cbeStructuralDeparture=nil end
 
 if b.fainted then
-
-
-
-
 
 if actor and (actor.state=="hit" or actor.pendingFaint) then return true end
 local faintActive=false
@@ -767,8 +644,6 @@ faintActive=ok and value==true
 end
 if faintActive then return actor~=nil end
 
-
-
 if actor and actor.state=="faint" then
 if type(actor.terminalComplete)=="function" then
 local ok,done=pcall(actor.terminalComplete,actor)
@@ -777,8 +652,6 @@ end
 return true
 end
 
-
-
 return actor~=nil
 end
 return true
@@ -786,6 +659,8 @@ end
 
 growScale=function(context,b)
 local battle=context and context.battle
+local staged=battle and b and P.staged(b==battle.player and "player" or (b==battle.enemy and "enemy" or nil))
+if staged then return staged end
 if not (battle and b and type(battle.growInScale)=="function") then return nil end
 local ok,value=pcall(battle.growInScale,battle,b)
 if not (ok and type(value)=="number") then return nil end
@@ -797,10 +672,6 @@ local battle=context and context.battle
 if not (battle and b and type(battle.fxFaintActive)=="function") then return nil end
 local ok,active=pcall(battle.fxFaintActive,battle,b)
 if not (ok and active) then return nil end
-
-
-
-
 
 local off=0
 if type(battle.fxFaintOffset)=="function" then
@@ -814,12 +685,7 @@ local function actorGoneByBattle(context,side,b,actor)
 local battle=context and context.battle
 if not (battle and b) then return true end
 
-
-
-
 if b.fainted==true then
-
-
 
 local RP=V and V.ReleasePresentation
 local sourceReturn=P.faintReturns and P.faintReturns[side]
@@ -828,8 +694,6 @@ local okReturn,done=pcall(RP.faintComplete,sourceReturn)
 if okReturn then return done==true end
 return false
 end
-
-
 
 if actor and (actor.state=="hit" or actor.pendingFaint) then return false end
 if actor and actor.state=="faint" then
@@ -841,44 +705,54 @@ end
 return false
 end
 
-
-
 return actor==nil
 end
 return false
 end
 
-
-
-
+-- The Pokemon goes back into its ball before anything takes its place.
+function P:recall(context,side)
+local record=P.stadiumActors[side]
+local actor=record and record.actor
+local RP=V and V.ReleasePresentation
+if P.mode~="stadium" or not actor or P.faintReturns[side] or record.recalled or not (RP and RP.beginFaintSingle) then return false end
+if actor.state=="faint" or actor.pendingFaint or actor.faintAge or not actorVisible(context,side,actor) then return false end
+record.recalled=true
+local mon=record.mon or record.battler
+local ok,back=pcall(RP.beginFaintSingle,context,side,mon,actor,true)
+if not (ok and back) then return false end
+P.faintReturns[side]=back
+return true
+end
+function P:recalling(side)
+local back=P.faintReturns[side]
+return back~=nil and back.recall==true and not V.ReleasePresentation.faintComplete(back)
+end
 local function syncStadiumActor(context,side)
 local record=P.stadiumActors[side]
 if not record then return nil end
 local battler=liveBattler(context,side)
-if battler~=record.battler then
+local mon=battler and (battler.mon or battler.pokemon)
+-- Generation 2 keeps one battler a side and changes the Pokemon inside it.
+if battler~=record.battler or (record.recalled and mon~=record.mon) then
+-- In Generation 1 some switches are over in the rules before they are on screen.
+local old=record.mon
+if old and mon and old~=mon and V.GenerationCompat and V.GenerationCompat.current()==1
+and (tonumber(old.hp) or 0)>0 and V.GroundShadow and V.GroundShadow.drawn[record.actor] then P:recall(context,side) end
 local sourceReturn=P.faintReturns and P.faintReturns[side]
 local RP=V and V.ReleasePresentation
 if sourceReturn and RP and type(RP.faintComplete)=="function" then
 local okReturn,done=pcall(RP.faintComplete,sourceReturn)
 
-
-
 if not okReturn or done~=true then return record.actor end
-
-
-
 
 releaseStadiumActor(side,"faint-complete")
 return nil
 end
 
-
-
-
-
 local newDex,newVariant=dexFor(context,battler)
 if tonumber(newDex)==tonumber(record.dex) and tostring(newVariant)==tostring(record.variant) then
-record.battler=battler
+record.battler=battler;record.mon=mon
 else
 retireStadiumActor(side,"replacement")
 return nil
@@ -925,11 +799,6 @@ end
 local EnginePokemonSprites,EngineAssets
 local function engineResolvedSprite(context,side,b,current)
 
-
-
-
-
-
 local mon=b and b.mon
 local game=(context and context.game) or (context and context.battle and context.battle.game)
 local data=game and game.data
@@ -954,7 +823,6 @@ local vanilla=def and (facing=="back" and def.spriteBack or def.spriteFront) or 
 local ok,path=pcall(EnginePokemonSprites.path,data,species,facing,{mon=mon,kind="battle"})
 if not ok or type(path)~="string" or path=="" then return current,false end
 
-
 if vanilla and path==vanilla then return current,false end
 local okImage,resolved=pcall(EngineAssets.image,path)
 if not (okImage and resolved and type(resolved.getDimensions)=="function") then
@@ -967,9 +835,6 @@ end
 local function imageFor(context,side)
 if not visible(context,side) then return nil end
 
-
-
-
 local battleArtOwns=syncBattleArtSpecies(context,0,false)
 local battle=context.battle
 local b=liveBattler(context,side)
@@ -979,9 +844,6 @@ local ok,resolved=pcall(battle.picImage,battle,image)
 if ok and resolved then image=resolved end
 end
 
-
-
-
 local seamOwned=false
 local spriteApi,spriteHandle
 P.spriteError=nil
@@ -990,10 +852,6 @@ if not battleArtOwns then
 local seamImage
 seamImage,seamOwned=engineResolvedSprite(context,side,b,image)
 if seamOwned then image=seamImage end
-
-
-
-
 
 spriteApi,spriteHandle=portableSpriteService(context)
 P.spriteApi=spriteApi
@@ -1021,12 +879,8 @@ if not (image and type(image.getDimensions)=="function") then return nil end
 return image,b
 end
 
-
-
 local SIDES_EP={"enemy","player"}
 local SIDES_PE={"player","enemy"}
-
-
 
 local faintQuad=nil
 
@@ -1046,11 +900,6 @@ local ok,sx,sy=pcall(fn,x,y,z)
 if not ok or type(sx)~="number" or type(sy)~="number" then return nil end
 return sx,sy
 end
-
-
-
-
-
 
 local MOVE_FX_PIXEL=[[
 extern vec4 cbePrim;
@@ -1109,10 +958,38 @@ local fmt=type(spec)=="table" and tonumber(spec.fmt)
 return (fmt==0 or fmt==1) and 1 or 0
 end
 
+-- A particle is a flat picture facing the camera, but it stands at its own distance: bodies in front of it hide it.
+P.moveFxVertex=[[
+extern float cbeDepth;
+vec4 position(mat4 transform_projection, vec4 vertex_position) {
+  vec4 at=transform_projection*vertex_position;
+  at.z=cbeDepth*at.w;
+  return at;
+}
+]]
+-- Effects sit on a body's middle, so their own body never hides them.
+function P.sendParticleDepth(g,shader,context,p,world,body)
+if not shader then return end
+local s=context and context.services;local vp=s and (s.vp or s.stageVP)
+local depth
+if type(vp)=="table" and vp[16] and not (p and p.noZComp) then
+local x,y,z=world[1],world[2],world[3]
+local lx,ly,lz=vp[13],vp[14],vp[15];local l=math.sqrt(lx*lx+ly*ly+lz*lz)
+if body and body>0 and l>1e-6 then
+local near=lx*x+ly*y+lz*z+vp[16]
+local step=math.min(body,near*.5)/l
+x,y,z=x-lx/l*step,y-ly/l*step,z-lz/l*step
+end
+local w=vp[13]*x+vp[14]*y+vp[15]*z+vp[16]
+if w>1e-4 then depth=(vp[9]*x+vp[10]*y+vp[11]*z+vp[12])/w end
+end
+shader:send("cbeDepth",depth and math.max(-.9999,math.min(.9999,depth)) or 0)
+if depth then g.setDepthMode("lequal",false) else g.setDepthMode() end
+end
 local function moveFxShader()
 if P.moveFxShader~=nil then return P.moveFxShader or nil end
 if not (love and love.graphics and love.graphics.newShader) then P.moveFxShader=false;return nil end
-local ok,sh=pcall(love.graphics.newShader,MOVE_FX_PIXEL)
+local ok,sh=pcall(love.graphics.newShader,MOVE_FX_PIXEL,P.moveFxVertex)
 P.moveFxShader=ok and sh or false
 if not ok then P.moveFxError=tostring(sh) end
 return ok and sh or nil
@@ -1124,7 +1001,6 @@ local cached=P.moveFxImages[spec.path]
 if cached~=nil then return cached or nil end
 local bytes=GeneratedAssets.read(spec.path)
 
-
 if type(bytes)~="string" then return nil end
 local okData,data=pcall(love.image.newImageData,spec.w,spec.h,"rgba8",bytes)
 if not okData or not data then return nil end
@@ -1133,6 +1009,21 @@ if not okImg or not img then return nil end
 if not pcall(img.setFilter,img,"linear","linear",8) then pcall(img.setFilter,img,"linear","linear",1) end
 P.moveFxImages[spec.path]=img
 return img
+end
+function P.moveFxBytes(spec)
+local n=0
+for _,texture in ipairs(spec and spec.textures or {}) do
+if P.moveFxImages[texture.path] then n=n+(tonumber(texture.w) or 0)*(tonumber(texture.h) or 0)*4 end
+end
+return n
+end
+-- Nothing is released by hand: a picture still on its way out keeps its own reference.
+function P.dropMoveFx(specs,kept)
+local wanted={}
+for spec in pairs(kept) do for _,texture in ipairs(spec.textures or {}) do wanted[texture.path]=true end end
+for spec in pairs(specs) do for _,texture in ipairs(spec.textures or {}) do
+if not wanted[texture.path] then P.moveFxImages[texture.path]=nil end
+end end
 end
 function P.prewarmMoveFxSpec(spec)
 for _,texture in ipairs(spec and spec.textures or {}) do
@@ -1154,12 +1045,6 @@ local ok,has=pcall(WazaSequence.hasTimeline,WazaSequence,spec,role)
 return ok and has==true
 end
 
-
-
-
-
-
-
 local PKX_SLOT_BY_INDEX={
 [0]="idle",[1]="specialA",[2]="physicalA",[3]="physicalB",[4]="physicalC",
 [5]="physicalD",[6]="specialB",[7]="physicalE",[8]="damage",[9]="damageHeavy",
@@ -1178,8 +1063,6 @@ local kind=tonumber(phase.sequenceKind)
 if kind and kind>=0 and kind<=16 and math.floor(kind)==kind then
 local slot=PKX_SLOT_BY_INDEX[kind]
 if slot then
-
-
 
 if #(phase.entries or {})>0 then return slot,kind,phase end
 fallback=fallback or {slot,kind,phase}
@@ -1220,9 +1103,6 @@ local img=moveFxImage(tex)
 if not img then missingImages=missingImages+1 else
 local wrapped={image=img,spec=tex}
 
-
-
-
 imagesByBank[bank]=imagesByBank[bank] or {}
 imagesByBank[bank][#imagesByBank[bank]+1]=wrapped
 if container and texture then
@@ -1258,20 +1138,12 @@ P.moveFxError="source GPT1 textures failed to create LÖVE images ("..tostring(m
 return false
 end
 
-
-
 local entryKey=wazaEntryKey(wazaEntry)
 if wazaSerial and entryKey then
 for _,old in ipairs(P.moveFxActive) do
 if old.wazaSerial==wazaSerial and old.wazaEntryKey==entryKey then return true,old end
 end
 end
-
-
-
-
-
-
 
 for i=#P.moveFxActive,1,-1 do
 local old=P.moveFxActive[i]
@@ -1302,7 +1174,6 @@ refreshMoveFxBasis(context,active)
 return true,active
 end
 
-
 function P:stageReleaseParticles(context,side,spec,entry,geometry,serial)
 local view={};for k,v in pairs(spec)do view[k]=v end;view.releaseGeometry=geometry
 return stageMoveFx(context,side,view,nil,"attack",entry,serial)
@@ -1325,8 +1196,6 @@ local fx=state.cbeParticle
 if not fx or not fx.vm or fx.vm.done then return false end
 refreshMoveFxBasis(context,fx)
 
-
-
 local delta=math.max(0,frame-(state.cbeParticleFrame or frame))
 state.cbeParticleFrame=frame
 if delta==0 then return true end
@@ -1336,10 +1205,7 @@ if fx.vm.truncated then P.moveFxError="Source particle watchdog: "..tostring(ins
 return alive
 end,
 
-
 finish=function() return true end,
-
-
 
 cancel=function(context,instance)
 for i=#P.moveFxActive,1,-1 do
@@ -1370,9 +1236,6 @@ local timingActor=timingSide and P.stadiumActors[timingSide] and P.stadiumActors
 if not timingActor and timingSide then timingActor=stadiumActor(context,timingSide) end
 if role=="attack" and P.mode=="stadium" then
 
-
-
-
 if not timingActor or timingActor.action~="attack" or not timingActor.nativeSlot then
 P.moveFxError="source PKX attack timing row unavailable; Waza attack timeline withheld"
 return false
@@ -1391,8 +1254,6 @@ if not ok or type(inst)~="table" then
 P.moveFxError=tostring(ok and (err or "WazaSequence did not start") or inst)
 return false
 end
-
-
 
 return true
 end
@@ -1416,9 +1277,6 @@ end
 return stageMoveFx(context,side,spec,target,role or "attack")
 end
 
-
-
-
 local function directedMoveFx(context)
 if not (Director and type(Director.consumeFxCue)=="function") then return false end
 for _,side in ipairs(SIDES_PE) do pcall(Director.consumeFxCue,Director,context,side) end
@@ -1430,8 +1288,6 @@ local step=math.max(0,tonumber(dt) or 0)
 for i=#P.moveFxActive,1,-1 do
 local fx=P.moveFxActive[i]
 refreshMoveFxBasis(context,fx)
-
-
 
 local advance=step
 if fx.wazaInstance and not fx.wazaInstance.done then advance=0 end
@@ -1472,12 +1328,13 @@ if row then row[name]=false end
 return nil,actor
 end
 
-
-
-
-
+local actorRootWorld
 local function moveFxWorldPoint(context,side,name)
 local p,actor=actorAttachmentWorld(side,name or "center")
+if not p and name=="origin" then
+p=actorRootWorld(context,side,actor)
+if p then return p,actor,true end
+end
 if not p and name~="chest" then p,actor=actorAttachmentWorld(side,"chest") end
 if p then return p,actor,true end
 local x,z=anchor(context,side);if not x then return nil end
@@ -1489,9 +1346,7 @@ y=math.max(6.6,math.min(31,y))
 return {x,y/k,z},actor,false
 end
 
-local function actorRootWorld(context,side,actor)
-
-
+actorRootWorld=function(context,side,actor)
 
 local r=actor and actor.rootPosition
 if type(r)=="table" and tonumber(r[1]) and tonumber(r[2]) and tonumber(r[3]) then
@@ -1508,7 +1363,6 @@ end
 local function projectMoveFxWorld(context,p)
 if not (p and p[1]) then return nil end
 
-
 return project(context,p[1] or 0,p[2] or 0,p[3] or 0)
 end
 
@@ -1523,9 +1377,6 @@ return {v[1]/l,v[2]/l,v[3]/l}
 end
 local function vcross(a,b)return {(a[2] or 0)*(b[3] or 0)-(a[3] or 0)*(b[2] or 0),(a[3] or 0)*(b[1] or 0)-(a[1] or 0)*(b[3] or 0),(a[1] or 0)*(b[2] or 0)-(a[2] or 0)*(b[1] or 0)} end
 local function effectBasis(source,target)
-
-
-
 
 local delta=vsub(target,source)
 local flat={delta[1] or 0,0,delta[3] or 0}
@@ -1552,11 +1403,6 @@ if not actor then return nil end
 local metadata=actor.sourceMetadata
 local selector=metadata and tonumber(metadata.scaleSelector~=nil and metadata.scaleSelector or metadata.sequenceKind)
 if selector==nil then return nil end
-
-
-
-
-if math.floor((tonumber(opts.flags) or 0)/4)%2==1 then return nil end
 local scene=actor.scene or {}
 local norm=scene.sourceNormalization
 if not norm then
@@ -1573,9 +1419,9 @@ end
 end
 if not (cachePerSource and cachePerSource>0) then return nil end
 local pt=tonumber(opts.positionType)
-if opts.modelEntry and (pt==2 or pt==4 or pt==5 or pt==6) then
-
-
+-- Each emitter says whether its reach grows with the Pokemon.
+local grows=not (opts.scaleEntry and tonumber(opts.scaleEntry.animationMode)) or math.floor(opts.scaleEntry.animationMode/32)%2==1
+if pt==3 or pt==5 or pt==6 or pt==7 or not grows or math.floor((tonumber(opts.flags) or 0)/4)%2==1 then
 local inherited=cachePerSource*(tonumber(actor.worldScale) or 1)
 if inherited>0 and inherited<math.huge then return inherited end
 return nil
@@ -1584,8 +1430,8 @@ local multiplier=RETAIL_EFFECT_OWNER_SCALES[selector] or 1
 local id=tonumber(opts.moveId)
 local group=tonumber(opts.resourceGroup) or (opts.role=='damage' and 2 or 1)
 
-
 if id==177 then multiplier=multiplier*.5
+elseif id==143 and group==2 then multiplier=multiplier*.6
 elseif id==196 then
 if group==1 then multiplier=multiplier*.4000000059604645
 elseif group==2 then multiplier=multiplier*.5 end
@@ -1599,49 +1445,19 @@ local unit=cachePerSource*(tonumber(actor.worldScale) or 1)*multiplier
 if unit>0 and unit<math.huge then return unit end
 end
 
-
 local AIMED_MOVES={[53]=true,[55]=true,[56]=true,[58]=true,[59]=true,[60]=true,[61]=true,[62]=true,[63]=true,[82]=true,[85]=true,[190]=true,[225]=true}
 
-
-
-
-
 local PARTICLE_TRANSIT_SPAN={
-
-
-
-
-
-
-
-
-
-
 
 [53]={sourceBank=1,sourceState=0,selector=23,
 span=2*0.9800000190734863*(1-0.9800000190734863^60)/(1-0.9800000190734863),
 phases={attack=true,sp1=true}},
 
-
-
-
 [55]={sourceBank=1,selector=24,span=60,phases={attack=true,sp1=true}},
 [61]={sourceBank=1,selector=22,span=1.2999999523162842*50,phases={attack=true,sp1=true}},
 
-
-
 [190]={sourceBank=1,selector=45,span=60,phases={attack=true}},
 }
-
-
-
-
-
-
-
-
-
-
 
 local BLIZZARD_PARTICLE_OWNER=2
 local BLIZZARD_CORES={[11]={selector=11,span=57},[12]={selector=12,span=25}}
@@ -1653,20 +1469,11 @@ local profile=SourceTravel.particleProfile(id,entry)
 if profile then return profile end
 end
 
-
-
-
-
 local sourceBank=tonumber(entry.sourceBank);local selector=tonumber(entry.selector or entry.rootRef)
 if id==59 then
 if sourceBank~=1 or tonumber(entry.state)~=BLIZZARD_PARTICLE_OWNER then return nil end
 return BLIZZARD_CORES[selector]
 end
-
-
-
-
-
 
 local profile=PARTICLE_TRANSIT_SPAN[id]
 if profile and profile.sourceBank and sourceBank~=profile.sourceBank then return nil end
@@ -1696,7 +1503,6 @@ if opts.sourceStrict==true and attackRole and SourceTravel and type(SourceTravel
 modelProfile=SourceTravel.modelProfile(moveId,opts.modelEntry)
 end
 
-
 local aimed=particleProfile~=nil or modelProfile~=nil
 or (SourceTravel==nil and opts.sourceStrict==true and attackRole and AIMED_MOVES[moveId]==true)
 or (opts.sourceStrict~=true and tostring(opts.style or ''):lower()=='projectile')
@@ -1711,37 +1517,33 @@ local origin,actor=moveFxWorldPoint(context,side,name)
 local goal,targetActor=moveFxWorldPoint(context,other,"center")
 if not (origin and goal) then return nil end
 
-
-
-
 local ownerActor=actor
-
-
-
 
 if opts.ownerRoot==true then
 local root=actorRootWorld(context,side,ownerActor)
 if root then origin=root end
 end
 
-
-
-
-
-
 local transformSelector
 if opts.sourceStrict and opts.positionType~=nil then
-local pt=math.floor(tonumber(opts.positionType) or -1)
-transformSelector=(pt>=0 and pt<=6) and (pt+1) or 0
+local pt=math.floor(tonumber(opts.positionType) or 0)
+transformSelector=(pt>=1 and pt<=7) and pt or 0
 local inheritsPartPosition=(transformSelector==1 or transformSelector==4 or transformSelector==6 or transformSelector==7)
-if not inheritsPartPosition then
+if not inheritsPartPosition or opts.carrier then
 local root=actorRootWorld(context,side,actor)
 if root then origin=root end
 end
 end
 
 local originSide=side
-
+-- Weather and other field effects sit at the middle of the stage, whoever caused them.
+if opts.sourceStrict and math.floor((tonumber(opts.flags) or 0)/4)%2==1 then
+local ax,az=anchor(context,"player");local bx,bz=anchor(context,"enemy")
+if ax and bx then
+local gy=tonumber(context.groundY) or 0
+origin={(ax+bx)*.5,gy,(az+bz)*.5};goal={bx,gy,bz}
+end
+end
 if opts.ownerRoot~=true and opts.sourceStrict and moveId==94 and tostring(opts.role or 'attack')=='attack' then
 origin,goal=goal,origin;actor,targetActor=targetActor,actor;originSide=other
 end
@@ -1761,12 +1563,7 @@ local sourceStrict=opts.sourceStrict==true
 local style=sourceStrict and "source" or tostring(opts.style or ""):lower()
 local role=tostring(opts.role or "attack"):lower()
 
-
 local groundField=(not sourceStrict) and role=="attack" and GROUND_FIELD_MOVES[moveId]==true
-
-
-
-
 
 if groundField then
 local sx,sz=anchor(context,side);local tx,tz=anchor(context,other)
@@ -1806,29 +1603,14 @@ local travelUnit=aimed and math.max(.001,fullFightDistance/math.max(.001,travelS
 local units={x=sourceUnit,y=sourceUnit,z=travelUnit or sourceUnit}
 if particleProfile or modelProfile then
 
-
-
-
-
-
-
-
-
-
 local fieldUnit=math.max(.001,fullFightDistance/100)
 units={x=fieldUnit,y=fieldUnit,z=travelUnit}
 end
 if spreadWidth then units.x=math.max(units.x,(spreadWidth+sourceHeight*.25)/60) end
 if fieldWave then
 
-
-
 local u=math.max(.001,fullFightDistance/100);units={x=u,y=u,z=u}
 end
-
-
-
-
 
 if (not sourceStrict) and style=="projectile" then
 local fightUnit=math.max(.01,fullFightDistance/100)
@@ -1842,13 +1624,6 @@ local fieldUnit=math.max(.01,fullFightDistance/100)
 units.x=fieldUnit;units.z=fieldUnit
 units.y=((sourceHeight+targetHeight)*.5)/100
 end
-
-
-
-
-
-
-
 
 local interactionHeight=math.sqrt(math.max(.01,sourceHeight*targetHeight))
 interactionHeight=math.max(math.min(sourceHeight,targetHeight)*.72,
@@ -1867,8 +1642,6 @@ elseif groundField then modelTargetSpan=math.max(referenceHeight,fullFightDistan
 elseif style=="wave" then modelTargetSpan=math.max(referenceHeight,fullFightDistance*.82)
 elseif style=="projectile" then
 
-
-
 local projectileHeight=math.max(sourceHeight*.80,math.min(interactionHeight*1.12,sourceHeight*1.85))
 modelTargetSpan=math.max(projectileHeight*.80,math.min(fullFightDistance*.72,projectileHeight*2.55))
 elseif role=="damage" then modelTargetSpan=sourceHeight*.92
@@ -1880,8 +1653,6 @@ local scaleActor=opts.ownerRoot==true and ownerActor or actor
 local sourceScaleSelector=scaleActor and scaleActor.sourceMetadata
 and tonumber(scaleActor.sourceMetadata.scaleSelector~=nil and scaleActor.sourceMetadata.scaleSelector or scaleActor.sourceMetadata.sequenceKind) or nil
 
-
-
 local ownerModelYaw=opts.ownerRoot==true and ownerActor and tonumber(ownerActor.worldYaw) or nil
 local ownerCameraTiming
 local ownerRetailWazaBound
@@ -1889,10 +1660,6 @@ if opts.ownerRoot==true and ownerActor and type(ownerActor.wazaCameraTiming)=="f
 local okTiming,value=pcall(ownerActor.wazaCameraTiming,ownerActor)
 if okTiming and type(value)=="table" and value.exact==true then
 ownerCameraTiming=value
-
-
-
-
 
 ownerCameraTiming.frameShift=0
 end
@@ -1918,9 +1685,6 @@ sourceTravelFieldScaled=(particleProfile~=nil or modelProfile~=nil),
 transformSelector=transformSelector}
 end
 
-
-
-
 function P:wazaBasis(context,side,target,attachment,opts)
 return combatGeometry(context,side,target,attachment,opts)
 end
@@ -1933,8 +1697,6 @@ local value=metadata.scaleSelector
 if value==nil then value=metadata.sequenceKind end
 return value~=nil and tonumber(value) or nil
 end
-
-
 
 function P:retailScaleSelector(actor) return retailScaleSelector(actor) end
 function P:retailScaleSelectors()
@@ -1967,10 +1729,6 @@ local function worldToLocal(origin,right,up,forward,p)
 local d=vsub(p,origin);return {vdot(d,right),vdot(d,up),vdot(d,forward)}
 end
 
-
-
-
-
 function P:wazaLocalPoint(context,side,target,attachment,pos,opts)
 local geometry=combatGeometry(context,side,target,attachment,opts)
 if not geometry then return nil end
@@ -1993,6 +1751,21 @@ end
 return nil
 end
 
+-- And, apart from that, whether its particles do.
+function P.particleSizeFactor(fx,geometry)
+local entry=fx.wazaEntry
+local mode=entry and tonumber(entry.animationMode)
+local pt=entry and tonumber(entry.positionType) or 0
+if not mode or fx.releaseGeometry or geometry.aimed or geometry.fieldWave or not geometry.sourceUnitsFromOwner
+or pt==3 or pt>=5 or math.floor((tonumber(entry.flags) or 0)/4)%2==1 then return 1 end
+local reach,size=math.floor(mode/32)%2==1,math.floor(mode/128)%2==1
+if reach==size then return 1 end
+local plain=sourceOwnerUnit(geometry.actor,{positionType=7})
+local grown=sourceOwnerUnit(geometry.actor,{positionType=1,moveId=fx.moveId or (fx.spec and fx.spec.moveId),role=fx.role,
+resourceGroup=fx.spec and fx.spec.sourceResourceGroup})
+if not (plain and grown) then return 1 end
+return size and grown/plain or plain/grown
+end
 refreshMoveFxBasis=function(context,fx)
 if not fx then return false end
 local originSide=fx.role=="damage" and fx.target or fx.side
@@ -2000,12 +1773,11 @@ local otherSide=originSide==fx.side and fx.target or fx.side
 local rootSlot=fx.rootAttachment
 if rootSlot==nil then rootSlot=sourceRootAttachment(fx.spec,fx.role);fx.rootAttachment=rootSlot end
 local geometry
-local linked=fx.wazaEntry and (tonumber(fx.wazaEntry.flags) or 0)%2==1
+local linked=not fx.releaseGeometry and fx.wazaEntry and (tonumber(fx.wazaEntry.flags) or 0)%2==1
 if linked and fx.wazaInstance and V.WazaHandlers and V.WazaHandlers.linkedParticleFrame then
 local frame,why=V.WazaHandlers.linkedParticleFrame(context,fx.wazaInstance,fx.wazaEntry)
 if not frame then fx.attachmentError=why;return false end
 geometry=frame.basis;fx.modelLinked=true;fx.attachmentError=nil
-if fx.vm then fx.vm.emissionTransform=frame.particleTransform;fx.vm.emissionOrigin=nil end
 fx.linkedFrame=frame
 elseif linked and not fx.wazaInstance then
 return false
@@ -2013,17 +1785,12 @@ else
 geometry=fx.releaseGeometry or combatGeometry(context,originSide,otherSide,rootSlot,{
 moveId=fx.moveId or (fx.spec and fx.spec.moveId),style=fx.spec and fx.spec.style,role=fx.role,
 sourceStrict=type(fx.wazaEntry)=="table",positionType=fx.wazaEntry and fx.wazaEntry.positionType,
-flags=fx.wazaEntry and fx.wazaEntry.flags,particleEntry=fx.wazaEntry})
+flags=fx.wazaEntry and fx.wazaEntry.flags,particleEntry=fx.wazaEntry,scaleEntry=fx.wazaEntry})
 end
 if not geometry then return false end
 originSide=geometry.originSide or originSide
 local liveSource,actor=geometry.origin,geometry.actor
 local liveTarget,targetActor=geometry.target,geometry.targetActor
-
-
-
-
-
 
 if not fx.basisLocked then
 local right,up,forward=geometry.right,geometry.up,geometry.forward
@@ -2040,18 +1807,20 @@ fx.spatialStyle=geometry.style;fx.groundField=geometry.groundField
 fx.sourceVisualHeight=geometry.sourceVisualHeight;fx.targetVisualHeight=geometry.targetVisualHeight
 fx.referenceVisualHeight=geometry.referenceVisualHeight;fx.fightDistance=geometry.fightDistance
 
-
-
-
-
 if fx.aimUnits then geometry.sourceUnits=fx.aimUnits end
 fx.sourceUnits=geometry.sourceUnits
+if fx.sizeFactor==nil then fx.sizeFactor=P.particleSizeFactor(fx,geometry) end
 fx.sourceUnitsFromOwner=geometry.sourceUnitsFromOwner
 fx.sourceUnit=(geometry.sourceUnits.x+geometry.sourceUnits.y+geometry.sourceUnits.z)/3
 
-
-
-if fx.vm and not fx.modelLinked then
+-- Most effects stay on the body part that carries them; some only start there.
+local once=fx.wazaEntry and math.floor((tonumber(fx.wazaEntry.flags) or 0)/2)%2==1
+if fx.vm and fx.modelLinked then
+if not once then
+local lp=worldToLocal(source,right,up,forward,liveSource);local u=fx.sourceUnits
+fx.vm.emissionOrigin={lp[1]/math.max(1e-6,u.x),lp[2]/math.max(1e-6,u.y),lp[3]/math.max(1e-6,u.z)}
+end
+elseif fx.vm then
 local joints={}
 local ux=math.max(1e-6,geometry.sourceUnits.x)
 local uy=math.max(1e-6,geometry.sourceUnits.y)
@@ -2065,7 +1834,8 @@ end
 end
 if fx.releaseGeometry then for i=0,11 do joints[i]={0,0,0} end end
 fx.vm.joints=joints
-if rootSlot and rootSlot>=0 and rootSlot<#BODY_SLOT_NAMES then
+if once then fx.vm.emissionOrigin=nil
+elseif rootSlot and rootSlot>=0 and rootSlot<#BODY_SLOT_NAMES then
 local lp=worldToLocal(source,right,up,forward,liveSource)
 fx.vm.emissionOrigin={lp[1]/ux,lp[2]/uy,lp[3]/uz}
 else fx.vm.emissionOrigin=nil end
@@ -2074,10 +1844,6 @@ return true
 end
 
 local function entryScale(entry)
-
-
-
-
 
 return 1
 end
@@ -2103,8 +1869,6 @@ end
 
 local function particleColors(p)
 
-
-
 local c=p and (p.primDisplay or p.prim) or {255,255,255,255}
 local e=p and (p.envDisplay or p.env) or {0,0,0,0}
 local function f(v,d)return math.max(0,math.min(1,(tonumber(v) or d)/255)) end
@@ -2113,8 +1877,8 @@ return {f(c[1],255),f(c[2],255),f(c[3],255),f(c[4],255)},
 end
 local function particleAlphaCompare(p)
 local a=p and p.alphaCompare
-if MoveFXVM and MoveFXVM._test and type(MoveFXVM._test.alphaCompareCurrent)=="function" then
-local mode,p1,p2=MoveFXVM._test.alphaCompareCurrent(p)
+if MoveFXVM and type(MoveFXVM.alphaCompareCurrent)=="function" then
+local mode,p1,p2=MoveFXVM.alphaCompareCurrent(p)
 return mode,(tonumber(p1) or 1)/255,(tonumber(p2) or 255)/255
 end
 return tonumber(a and a.mode) or 0x33,(tonumber(a and a.p1) or 1)/255,(tonumber(a and a.p2) or 255)/255
@@ -2132,7 +1896,6 @@ elseif mode==2 then ok=pcall(g.setBlendMode,"subtract","alphamultiply")
 elseif mode==3 then ok=pcall(g.setBlendMode,"multiply","premultiplied")
 else ok=pcall(g.setBlendMode,"alpha","alphamultiply") end
 
-
 if not ok then pcall(g.setBlendMode,"alpha","alphamultiply") end
 return ok
 end
@@ -2140,9 +1903,6 @@ end
 local function particleWorld(fx,p,pos)
 if not (fx and fx.sourceWorld and fx.right and fx.up and fx.forward) then return nil end
 local origin=fx.sourceWorld
-
-
-
 
 if p and p.attachmentMatrix then
 local a=p.attachmentMatrix;local q=pos or p.position
@@ -2156,8 +1916,9 @@ local function particlePixelUnit(context,fx,actor,world)
 local rs=context.services and context.services.renderSize
 local fallback=18*((rs and rs.height) or 768)/768
 if not world then return fallback end
-if fx and (fx.modelLinked or fx.sourceUnitsFromOwner) then
-local unit=math.max(1e-6,tonumber(fx.sourceUnits and fx.sourceUnits.y) or fx.sourceUnit or 1)
+if fx and (fx.modelLinked or fx.sourceUnitsFromOwner or fx.sourceUnits) then
+-- A particle reaches its size to either side, so it is twice that across.
+local unit=2*math.max(1e-6,(tonumber(fx.sourceUnits and fx.sourceUnits.y) or fx.sourceUnit or 1)*(fx.sizeFactor or 1))
 local x1,y1=projectMoveFxWorld(context,world)
 local x2,y2=projectMoveFxWorld(context,{world[1],world[2]+unit,world[3]})
 if x1 and x2 then return math.max(.1,math.sqrt((x2-x1)^2+(y2-y1)^2)) end
@@ -2169,32 +1930,42 @@ local x2,y2=projectMoveFxWorld(context,{world[1],world[2]+localHeight,world[3]})
 if not (x1 and x2) then return fallback end
 local apparent=math.sqrt((x2-x1)^2+(y2-y1)^2)
 
-
-
-
-
-
 return math.max(3,math.min(72,apparent*.16))
 end
 
 local particleFilterState=setmetatable({},{__mode="k"})
+-- A picture's own up points the way the particle goes.
+function P.facing(dx,dy)
+if math.abs(dx)<1e-4 and math.abs(dy)<1e-4 then return math.pi*.5 end
+return math.atan2(dx,-dy)
+end
 local function drawParticleAt(g,shader,context,fx,p,entry,pos,trailAlpha)
 local world=particleWorld(fx,p,pos);if not world then return false end
 local x,y=projectMoveFxWorld(context,world);if not x then return false end
 local img=entry.image;local iw,ih=img:getDimensions()
 local sourceSize=math.abs(tonumber(p.size) or 1)
 
-
-
-
 local particlePixels=particlePixelUnit(context,fx,fx.originActor,world)
-local visible=math.max(1,math.min(320,sourceSize*particlePixels*entryScale(entry)))
+local rs=context.services and context.services.renderSize
+local visible=math.max(1,math.min(2.5*(rs and rs.height or 768),sourceSize*particlePixels*entryScale(entry)))
+-- Round glows are stored as a quarter, bright at the top right, and mirrored into place around that corner.
+local flags=tonumber(p.flags) or 0
+local mirrorS,mirrorT=math.floor(flags/32)%2==1,math.floor(flags/64)%2==1
+local quad
+if mirrorS or mirrorT then
+P.mirrorQuads=P.mirrorQuads or setmetatable({},{__mode="k"})
+local set=P.mirrorQuads[img]
+if not set then set={};P.mirrorQuads[img]=set;img:setWrap("mirroredrepeat","mirroredrepeat") end
+local k=(mirrorS and 1 or 0)+(mirrorT and 2 or 0)
+local qw,qh=mirrorS and iw*2 or iw,mirrorT and ih*2 or ih
+quad=set[k]
+if not quad then quad=g.newQuad(0,mirrorT and -ih or 0,qw,qh,iw,ih);set[k]=quad end
+iw,ih=qw,qh
+end
 local sc=visible/math.max(iw,ih)
 if sc<=0 then return false end
 local prim,env=particleColors(p)
 local alpha=prim[4]*(trailAlpha or 1)
-
-
 
 local visibleAlpha=(shader and p.primEnv) and math.max(alpha,env[4]*(trailAlpha or 1)) or alpha
 if visibleAlpha<=0.002 then return false end
@@ -2215,46 +1986,62 @@ if ok then particleFilterState[img]=(p.nearest==true) end
 end
 local angle=tonumber(p.rotation) or 0
 if p.dirVec then
-local vel=p.velocity or {0,0,0}
+local vel=p.motion or p.velocity or {0,0,0}
 local wp2=localToWorld(world,fx.right,fx.up,fx.forward,vel,fx.sourceUnits or fx.sourceUnit)
 local x2,y2=projectMoveFxWorld(context,wp2)
-if x2 then angle=math.atan2 and math.atan2(y2-y,x2-x) or angle end
+if x2 then angle=angle+P.facing(x2-x,y2-y) end
 end
-
 
 local sx=(p.flipS and -sc or sc);local sy=(p.flipT and -sc or sc)
 blendForParticle(g,p)
-g.draw(img,x,y,angle,sx,sy,iw*.5,ih*.5)
+P.sendParticleDepth(g,shader,context,p,world,P.effectBody(fx))
+if quad then g.draw(img,quad,x,y,angle,sx,sy,iw*.5,ih*.5) else g.draw(img,x,y,angle,sx,sy,iw*.5,ih*.5) end
 return true
 end
 
+function P.effectBody(fx)
+local height=tonumber(fx.referenceVisualHeight) or fx.originActor and actorVisualHeight(fx.originActor) or 0
+return height*.7
+end
 local TRAIL_MESH_FORMAT={{"VertexPosition","float",2},{"VertexTexCoord","float",2},{"VertexColor","float",4}}
 local particleTrailMesh
 local function drawTrailRibbon(g,shader,context,fx,p,entry)
 if not (p and p.trail and entry and entry.image and p.position and p.velocity) then return false end
 
-
-
-local prev={p.position[1]-(p.velocity[1] or 0),p.position[2]-(p.velocity[2] or 0),p.position[3]-(p.velocity[3] or 0)}
+local vel=p.motion or p.velocity;local prev={p.position[1]-(vel[1] or 0),p.position[2]-(vel[2] or 0),p.position[3]-(vel[3] or 0)}
 local oldWorld=particleWorld(fx,p,prev);local liveWorld=particleWorld(fx,p,p.position)
 if not (oldWorld and liveWorld) then return false end
 local x0,y0=projectMoveFxWorld(context,oldWorld);local x1,y1=projectMoveFxWorld(context,liveWorld)
 if not (x0 and x1) then return false end
 local dx,dy=x1-x0,y1-y0;local len=math.sqrt(dx*dx+dy*dy)
-if len<1e-5 then return false end
-local nx,ny=-dy/len,dx/len
 local sourceSize=math.max(.20,math.abs(tonumber(p.size) or 1))
 local point=math.floor((tonumber(p.flags) or 0)/0x40000000)%2==1
 local width
-if point then width=math.max(1,math.min(255,6*sourceSize))
-else width=math.max(1,math.min(320,particlePixelUnit(context,fx,fx.originActor,liveWorld)*sourceSize)) end
+if point then
+if len<1e-5 then return false end
+width=math.max(1,math.min(255,6*sourceSize))
+else
+local rs=context.services and context.services.renderSize
+width=math.max(1,math.min(2.5*(rs and rs.height or 768),particlePixelUnit(context,fx,fx.originActor,liveWorld)*sourceSize*entryScale(entry)))
+end
 local hw=width*.5
+-- The whole square, up along the movement, its back edge left where the particle was a frame ago.
+local angle=P.facing(dx,dy)+(p.dirVec and tonumber(p.rotation) or 0)
+local fx1,fy1=math.sin(angle),-math.cos(angle)
+local nx,ny=-fy1,fx1
+local reach=point and 0 or hw
+local flags=tonumber(p.flags) or 0
+local mirrorS,mirrorT=math.floor(flags/32)%2==1,math.floor(flags/64)%2==1
+if mirrorS or mirrorT then entry.image:setWrap("mirroredrepeat","mirroredrepeat") end
+local u0,u1,v0,v1=0,mirrorS and 2 or 1,mirrorT and -1 or 0,1
+if p.flipS then u0,u1=u1,u0 end
+if p.flipT then v0,v1=v1,v0 end
 local tailAlpha=math.max(0,math.min(1,tonumber(p.trailAlpha) or 1))
 local verts={
-{x0+nx*hw,y0+ny*hw,0,0,1,1,1,tailAlpha},
-{x0-nx*hw,y0-ny*hw,0,1,1,1,1,tailAlpha},
-{x1+nx*hw,y1+ny*hw,1,0,1,1,1,1},
-{x1-nx*hw,y1-ny*hw,1,1,1,1,1,1},
+{x0-fx1*reach-nx*hw,y0-fy1*reach-ny*hw,u0,v1,1,1,1,tailAlpha},
+{x0-fx1*reach+nx*hw,y0-fy1*reach+ny*hw,u1,v1,1,1,1,tailAlpha},
+{x1+fx1*reach-nx*hw,y1+fy1*reach-ny*hw,u0,v0,1,1,1,1},
+{x1+fx1*reach+nx*hw,y1+fy1*reach+ny*hw,u1,v0,1,1,1,1},
 }
 
 local mesh=particleTrailMesh
@@ -2275,15 +2062,11 @@ shader:send("cbeIntensityAlpha",particleIntensityAlpha(entry.spec))
 sendParticleAlphaCompare(shader,p)
 end
 blendForParticle(g,p)
+P.sendParticleDepth(g,shader,context,p,liveWorld,P.effectBody(fx))
 g.setColor(1,1,1,1)
 g.draw(mesh)
 return true
 end
-
-
-
-
-
 
 local function graphicsScope(g,fn)
 local pushed=false
@@ -2291,7 +2074,6 @@ local okPush,pushErr=pcall(g.push,"all")
 if not okPush then return false,nil,pushErr end
 pushed=true
 local ok,value=pcall(fn)
-
 
 pcall(g.setShader)
 pcall(g.setDepthMode)
@@ -2307,8 +2089,6 @@ P.moveFxError=msg
 P.moveFxRenderFaults=(tonumber(P.moveFxRenderFaults) or 0)+1
 if type(p)=="table" then
 p._cbeRenderFaults=(tonumber(p._cbeRenderFaults) or 0)+1
-
-
 
 if p._cbeRenderFaults>=3 then p._cbeRenderDisabled=true end
 end
@@ -2389,9 +2169,6 @@ local arena=context.arena or {}
 local k=math.max(.08,tonumber(arena.figureScale) or .38)
 local px,py=project(context,x,0,z); if not px then return nil end
 
-
-
-
 local physicalH=side=="player" and 24.5 or 25.5
 local tx,ty=project(context,x,physicalH/k,z)
 local targetH=ty and math.abs(py-ty) or nil
@@ -2432,9 +2209,6 @@ V.BattleCache.noteRenderError(context.game,renderFault)
 end
 end
 
-
-
-
 for _,record in ipairs(P.retiringActors) do
 local side=record.side
 local actor=record.actor
@@ -2457,6 +2231,7 @@ local other=arena[side=="player" and "enemy" or "player"]
 if actor and type(cell)=="table" and type(other)=="table"
 and type(actor.matrix)=="function" and type(actor.draw)=="function" then
 driveSpawn(context,side,actor)
+actor.carried=V.WazaHandlers and actor.state~="faint" and V.WazaHandlers.carry(actor,side) or nil
 local ok,matrix=pcall(actor.matrix,actor,cell[1],context.groundY or 0,cell[2],
 (other[1] or 0)-(cell[1] or 0),(other[2] or 0)-(cell[2] or 0))
 if ok and matrix then jobs[#jobs+1]={side=side,actor=actor,matrix=matrix} else fault(matrix or "Colosseum matrix unavailable") end
@@ -2473,6 +2248,10 @@ built=okBuild and value~=false
 if not built then fault(value or "Colosseum actor build failed") end
 end
 if built then
+local wh=V and V.WazaHandlers
+if wh and wh.ownerModulation and not job.retiring and not job.actor.cbeSourceFaintReturn then
+job.actor.sourceModulation=wh.ownerModulation(nil,job.side)
+end
 local okDraw,value=pcall(job.actor.draw,job.actor,job.matrix,0)
 if okDraw and value~=false then
 P.drawn[job.side]=true;P.presented[job.side]=true;any=true
@@ -2514,11 +2293,6 @@ stadiumService()
 selectPresentation(context,true)
 local available=self:available(context)
 
-
-
-
-
-
 return available
 end
 
@@ -2534,8 +2308,6 @@ end
 local function beginPendingFaintReturn(context,side,record)
 if not (record and record.faintReturnPending) or P.faintReturns[side] then return false,"not-pending" end
 local actor=record.actor
-
-
 
 if actor and actor.state~="faint" then return false,"waiting-for-faint-state" end
 local RP=V and V.ReleasePresentation
@@ -2556,16 +2328,11 @@ end
 function P:update(context,dt)
 if V.DoublesRuntime and (V.DoublesRuntime.presentation or V.DoublesRuntime.combat)(context and context.battle) then return end
 
-
-
 liveBattler(context,"player")
 liveBattler(context,"enemy")
 selectPresentation(context,false)
 directedMoveFx(context)
 updateMoveFx(context,dt)
-
-
-
 
 battleArtRuntime()
 syncBattleArtSpecies(context,dt,true)
@@ -2579,9 +2346,6 @@ elseif P.mode=="stadium" then
 local actorDt=actorDelta(context,dt)
 local RP=V and V.ReleasePresentation
 
-
-
-
 for _,side in ipairs(SIDES_PE) do
 local sourceReturn=P.faintReturns and P.faintReturns[side]
 if sourceReturn and RP and type(RP.updateFaintSingle)=="function" then
@@ -2593,7 +2357,6 @@ P.faintReturns[side]=nil
 end
 end
 end
-
 
 for i=#P.retiringActors,1,-1 do
 local record=P.retiringActors[i]
@@ -2616,7 +2379,7 @@ end
 for _,side in ipairs(SIDES_PE) do
 syncStadiumActor(context,side)
 local existing=P.stadiumActors[side] and P.stadiumActors[side].actor
-local actor=existing or (actorVisible(context,side,existing) and stadiumActor(context,side) or nil)
+local actor=existing or ((P.staged(side) or actorVisible(context,side,existing)) and stadiumActor(context,side) or nil)
 driveSpawn(context,side,actor)
 local TP=V and V.TrainerPerformance
 local actorStep=TP and TP.pokemonDt and TP.pokemonDt(context,actorDt,actor) or actorDt
@@ -2625,10 +2388,20 @@ if WH and type(WH.actorControllerState)=="function" and not (actor and (actor.st
 local okController,controller=pcall(WH.actorControllerState,WH,side)
 if okController and type(controller)=="table" and controller.motionFrozen==true then actorStep=0 end
 end
-
-
+local SE=V and V.StatusEffects
+if actor and SE and SE.condition then
+local host=V.StandaloneHost and V.StandaloneHost.session
+local battle=context.battle
+if host and battle and V.StatusCues then
+local okStep,step=pcall(SE.condition,context,side,actor,V.StatusCues.shown(host,battle._view or battle,side),actorStep)
+if okStep and step then actorStep=step end
+end
+end
 
 if actor and type(actor.update)=="function" then pcall(actor.update,actor,actorStep) end
+if actor and V.SubstituteDoll and WH and WH.dollCue then
+pcall(V.SubstituteDoll.step,context,context.battle,side,actor,liveBattler(context,side),actorStep,WH.dollCue(side),WH.attacking(side))
+end
 if P.stadiumActors[side] and P.stadiumActors[side].faintReturnPending then
 beginPendingFaintReturn(context,side,P.stadiumActors[side])
 end
@@ -2646,20 +2419,7 @@ end
 function P:covers(context,side)
 if not self:available(context) then return false end
 
-
-
-
 if doublesOpeningPending(context) then return true end
-
-
-
-
-
-
-
-
-
-
 
 local doublesRuntime=V and V.DoublesRuntime
 if doublesRuntime then
@@ -2672,21 +2432,11 @@ end
 end
 if self.mode=="native" then return false end
 
-
-
-
-
-
 if self.mode=="stadium" and self.modeId=="cbe:colosseum-pokemon"
 and cbePokemonModelsEnabled(context) then
 local b=liveBattler(context,side)
 if b then return true end
 end
-
-
-
-
-
 
 if self.mode=="stadium" then
 if hasRetiringActor(side) then return true end
@@ -2697,12 +2447,6 @@ if actor and (absent or actorVisible(context,side,actor)) then return true end
 elseif self.drawn[side]==true and visible(context,side) then
 return true
 end
-
-
-
-
-
-
 
 local b=liveBattler(context,side)
 return self.presented[side]==true and b~=nil and b.fainted==true
@@ -2729,8 +2473,6 @@ if self.drawn[side] then self.presented[side]=true end
 any=any or self.drawn[side]
 end
 
-
-
 externalValue=value==true
 else
 finishExternal(context,"draw-failed")
@@ -2743,10 +2485,6 @@ g.setDefaultFilter("nearest","nearest",oldAniso or 1)
 local spriteOk,_,spriteErr=graphicsScope(g,function()
 g.setShader();g.setDepthMode();g.setColor(1,1,1,1)
 for _,side in ipairs(SIDES_EP) do
-
-
-
-
 
 local cbeAbsolute=self.mode=="stadium"
 and self.modeId=="cbe:colosseum-pokemon"
@@ -2788,8 +2526,6 @@ self.drawn[side]=true;self.presented[side]=true; any=true
 end
 else
 
-
-
 local presentScale=(grow~=nil and grow or 1)*captureScale
 if presentScale>0 then
 if presentScale<.999 then
@@ -2814,6 +2550,8 @@ if wh and type(wh.drawWorld)=="function" then
 local okW,drewW=pcall(wh.drawWorld,context)
 if okW and drewW then any=true end
 end
+if V.SingleSendout and V.SingleSendout.draw(context) then any=true end
+if V.StatusEffects and V.StatusEffects.draw(context) then any=true end
 any=drawMoveFx(context) or any
 local RP=V and V.ReleasePresentation
 if RP and type(RP.drawFaintSingle)=="function" then
@@ -2838,8 +2576,12 @@ function P:screenCenter(context,side) return self:center(context,side) end
 function P:showing(context,side) return self.drawn[side]==true end
 function P:footprint() return 18 end
 
-
-
+-- Still taking the blow that brought it down.
+function P:reacting(side)
+local record=self.mode=="stadium" and self.stadiumActors[side]
+local actor=record and record.actor
+return actor~=nil and (actor.state=="hit" or actor.pendingHits~=nil and #actor.pendingHits>0)
+end
 function P:faintPresentationBusy(context)
 if self.mode~="stadium" then return false end
 local RP=V and V.ReleasePresentation
@@ -2856,8 +2598,6 @@ return false
 end
 function P:event(context,name,payload)
 
-
-
 if type(payload)=="table" then
 if seenEventPayload[payload]==name then return end
 seenEventPayload[payload]=name
@@ -2870,17 +2610,7 @@ P.mode="sprites";P.modeId="builtin:resolved-sprites"
 end
 local S=V.BattleSides
 local side
-local gen2=context and context.battle and context.battle.__cbeGeneration==2
-local gen3Owned=context and context.battle and context.battle.__cbeGeneration==3
-and V.Gen3Presentation and V.Gen3Presentation.session
-and V.Gen3Presentation.session.screen==context.battle
-local queueSync=context and context.battle and context.battle.__cbePresentationQueueSync==true
-
-
-
-if queueSync and ((gen2 or gen3Owned) and
-(name=="battle.move_used" or name=="battle.damage_dealt" or name=="battle.fainted")) then return end
-if queueSync and name=="battle.fainted" then return end
+if S and S.awaitsPresentation(context and context.battle,name) then return end
 local semantic=name
 if name=="battle.presentation_damage" then semantic="battle.damage_dealt"
 elseif name=="battle.presentation_faint" then semantic="battle.fainted" end
@@ -2916,9 +2646,6 @@ local okPeek,value=pcall(MoveFX.peek,resolvedId,move)
 if okPeek and type(value)=="table" then spec=value end
 end
 
-
-
-
 if not spec and type(MoveFX.queuePrefetch)=="function" then
 pcall(MoveFX.queuePrefetch,resolvedId,move,context and context.battle)
 P.moveFxError="source MoveFX cache queued; first uncached use failed open without blocking"
@@ -2937,8 +2664,6 @@ if ownership and type(ownership.relinquish)=="function" then
 pcall(ownership.relinquish,ownership,context,resolvedId,reason)
 end
 end
-
-
 
 if P.mode=="stadium" and (not activeActor or not activeActor.nativeSlot) then
 P.moveFxError="source Pokemon attack timing row unavailable; Waza attack timeline withheld"
@@ -2985,9 +2710,6 @@ elseif not hasAttackTimeline and roleHasSource(spec,"damage") then
 P.moveFxError=nil
 end
 
-
-
-
 local selectedReceiving=spec.phaseSelection and spec.phaseSelection.damage
 local power=tonumber(type(move)=="table" and move.power)
 local category=type(move)=="table" and tostring(move.category or ""):lower() or ""
@@ -3000,6 +2722,7 @@ local targetKind=type(move)=="table" and tostring(move.target or ""):lower() or 
 targetSide=(spec.style=="self" or targetKind=="self" or targetKind=="user") and side
 or (side=="player" and "enemy" or "player")
 end
+local function receive()
 local started=false
 if roleHasTimeline(spec,"damage") and Director and type(Director.bindDamage)=="function" then
 local okStatus,inst=pcall(Director.bindDamage,Director,context,side,targetSide,spec,resolvedId,move,nil,0)
@@ -3011,6 +2734,8 @@ if not started then
 P.moveFxError=P.moveFxError or "source status Waza could not start at move boundary"
 releaseFailedVisual(P.moveFxError)
 end
+end
+if not (hasAttackTimeline and Director and Director.whenLanded and Director:whenLanded(context,side,receive)) then receive() end
 end
 elseif resolvedId~=nil then
 startMoveFx(context,side,resolvedId,move,"attack")
@@ -3047,14 +2772,8 @@ end
 elseif semantic=="battle.damage_dealt" then
 side=(S and S.payload and S.payload(context,payload,{"target","side"})) or (payload and payload.side)
 
-
-
 local actor=side and P.stadiumActors[side] and P.stadiumActors[side].actor or nil
 if not actor and side then actor=stadiumActor(context,side) end
-
-
-
-
 
 local attacker=side=="player" and "enemy" or (side=="enemy" and "player" or nil)
 local damageSeq
@@ -3068,12 +2787,14 @@ local damageSlot,damageSequenceKind
 if damageSpec then damageSlot,damageSequenceKind=sourceNativeSlot(damageSpec,"damage") end
 local function bindStartedDamage(activeActor,nativeSampled)
 
-
-
-
 if damageSeq then
 local seq=damageSeq
 local points=actorWazaTiming(activeActor)
+local first=type(points)=="table" and tonumber(points[1])
+if first and first>0 then
+local shifted={};for i,v in ipairs(points) do shifted[i]=v-first end
+points=shifted
+end
 local damageFrames
 if activeActor and type(activeActor.stateDuration)=="function" then
 local okDur,dur=pcall(activeActor.stateDuration,activeActor,"hit")
@@ -3094,7 +2815,6 @@ bound=startWazaSequence(context,attacker,damageSpec,side,"damage",seq.moveId,seq
 end
 if not hasDamageTimeline and roleHasSource(damageSpec,"damage") then
 
-
 stageMoveFx(context,attacker,damageSpec,side,"damage")
 elseif hasDamageTimeline and not bound then
 P.moveFxError=P.moveFxError or "source damage Waza timeline could not start"
@@ -3103,7 +2823,7 @@ end
 return true
 end
 if actor and type(actor.hit)=="function" then
-pcall(actor.hit,actor,payload,{nativeSlot=damageSlot,
+pcall(actor.hit,actor,payload,{nativeSlot=damageSlot,deferFaint=name=="battle.presentation_damage",
 sourceSequenceKind=damageSequenceKind,onStarted=bindStartedDamage})
 else bindStartedDamage(nil,true) end
 elseif semantic=="battle.fainted" then
@@ -3111,8 +2831,6 @@ side=(S and S.payload and S.payload(context,payload,{"battler","side"})) or (pay
 local record=side and P.stadiumActors[side]
 local actor=record and record.actor
 if actor and type(actor.faint)=="function" then
-
-
 
 pcall(actor.faint,actor,"collapse")
 local RP=V and V.ReleasePresentation
@@ -3154,14 +2872,10 @@ local record=P.stadiumActors[side]
 local live=liveBattler(context,side)
 local previous=payload and (payload.previous or payload.oldBattler)
 
-
-
-
 if record and ((previous and record.battler==previous) or record.battler~=live) then
 retireStadiumActor(side,"switch-return")
 end
 else
-
 
 syncStadiumActor(context,"player");syncStadiumActor(context,"enemy")
 end
@@ -3204,19 +2918,6 @@ local function patchPreferred(stadium)
 local built=stadium and stadium.exports and stadium.exports.modelProvider
 if type(built)~="table" then return false end
 
-
-
-
-
-
-
-
-
-
-
-
-
-
 restoreCbeWrapper(built,"update","__cbeOriginalUpdate")
 restoreCbeWrapper(built,"begin","__cbeOriginalBegin")
 restoreCbeWrapper(built,"finish","__cbeOriginalFinish")
@@ -3228,15 +2929,6 @@ built.__cbeStartupRecoveryOwnerInstance=nil
 built.__cbeStartupGrowRecoveryState=nil
 built.__cbeActorPreferenceVersion=nil
 built.__cbePreferenceOwnerInstance=nil
-
-
-
-
-
-
-
-
-
 
 P.preferredPatched=true
 return true
@@ -3282,8 +2974,6 @@ end
 
 function P.prewarm()
 
-
-
 local sh=moveFxShader()
 return sh~=nil or P.moveFxShader==false
 end
@@ -3317,24 +3007,6 @@ spriteOwner=P.spriteOwner,spriteError=P.spriteError,externalError=P.externalErro
 contract="CBE Arenas ON = CBE stage always; Models ON = GC6E01 actors; Models OFF = portable battleActors or resolved sprites (full battlePresentation only when Arenas OFF)"}
 end
 
-P._test=P._test or {}
-P._test.sourceNativeSlot=sourceNativeSlot
-P._test.particleIntensityAlpha=particleIntensityAlpha
-P._test.particleShaderSource=MOVE_FX_PIXEL
-P._test.particleColors=particleColors
-P._test.particleAlphaCompare=particleAlphaCompare
-P._test.particleImage=particleImage
-P._test.relinquishMoveFx=relinquishMoveFx
-P._test.drawParticleAt=drawParticleAt
-P._test.drawTrailRibbon=drawTrailRibbon
-P._test.stadiumActor=stadiumActor
-P._test.actorVisible=actorVisible
-P._test.actorGoneByBattle=actorGoneByBattle
-P._test.beginPendingFaintReturn=beginPendingFaintReturn
-P._test.syncStadiumActor=syncStadiumActor
-P._test.retireStadiumActor=retireStadiumActor
-P._test.doublesOpeningPending=doublesOpeningPending
-P._test.particleTransitSpan=particleTransitSpan
 function P:particleTransitSpan(moveId,role,entry) return particleTransitSpan(moveId,role,entry) end
 local function particleTransitProgress(fx,p)
 if not (fx and p and fx.sourceWorld and fx.targetWorld) then return nil end
@@ -3343,10 +3015,7 @@ local lane=vsub(fx.targetWorld,fx.sourceWorld);local d2=vdot(lane,lane)
 if d2<1e-8 then return nil end
 return vdot(vsub(world,fx.sourceWorld),lane)/d2
 end
-P._test.particleTransitProgress=particleTransitProgress
 function P:particleTransitProgress(fx,p) return particleTransitProgress(fx,p) end
-P._test.combatGeometry=combatGeometry
-P._test.sourceOwnerUnit=sourceOwnerUnit
 
 function P:sourceNativeSlot(spec,role) return sourceNativeSlot(spec,role) end
 installWazaHandlers()

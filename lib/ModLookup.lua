@@ -30,9 +30,6 @@ if type(id)=="string" then target[id]=true end
 end
 end
 
-
-
-
 function M.each(mod,game)
 game=game or (mod and mod.game)
 local loaded=game and game.modStatus and game.modStatus.loaded

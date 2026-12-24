@@ -1,40 +1,7 @@
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 local V=... or {}
 local req=V.engineRequire or require
-local Archetypes=V.MtBattleArchetypes
+local Tactics=V.MoveTactics
 local BO={}
-
-local function isSetupMove(mdef)
-local eff=tostring(mdef and mdef.effect or "")
-return eff:find("UP1") or eff:find("UP2") or eff:find("_up") or eff:find("Up")
-end
-
-
-
-
-
-
-
-
-
-
 
 function BO.attach(battle,generation,onComplete)
 local Runtime=req("src.mods.Runtime")
@@ -43,8 +10,6 @@ leadSpecies=nil,winConditionSpecies=nil,lastPlayerBattlerId=nil,
 playerKnockouts={},enemyKnockouts={}}
 local unsubs={}
 local detached=false
-
-
 
 battle.__cbeMtBattleKOTracking=true
 battle.__cbeMtBattlePlayerKnockouts=summary.playerKnockouts
@@ -61,20 +26,16 @@ local mdef=payload.move
 if mdef and mdef.type then
 summary.moveTypes[mdef.type]=(summary.moveTypes[mdef.type] or 0)+1
 end
-if mdef and Archetypes and Archetypes.effectCategory(Archetypes.STATUS_EFFECTS,generation,mdef.effect) then
+if mdef and Tactics and Tactics.group(mdef,mdef.id) then
 summary.statusMovesUsed=summary.statusMovesUsed+1
 end
-if mdef and isSetupMove(mdef) then
+if mdef and Tactics and Tactics.isSetup(mdef,mdef.id) then
 summary.setupMovesUsed=summary.setupMovesUsed+1
 end
 end,0,"mtbattle-behavior")
 
 unsubs[#unsubs+1]=Runtime.events:on("battle.battler_switched",function(payload)
 if not isOurs(payload) then return end
-
-
-
-
 
 local isPlayer=payload.isPlayer
 if isPlayer==nil and payload.battler then isPlayer=payload.battler.isPlayer end
@@ -118,9 +79,6 @@ if detached then return end
 detached=true
 for _,u in ipairs(unsubs) do u() end
 if endedUnsub then endedUnsub() end
-
-
-
 
 if payload.result=="win" and battle.enemyParty then
 local last=battle.enemyParty[#battle.enemyParty]

@@ -4,15 +4,14 @@ local byte=string.byte
 local char=string.char
 local concat=table.concat
 
-
-
-local CHR={} for i=0,255 do CHR[i]=char(i) end
-
 local E4={} for i=0,15 do E4[i]=i*17 end
 local E5={} for i=0,31 do E5[i]=floor(i*255/31+.5) end
 local E6={} for i=0,63 do E6[i]=floor(i*255/63+.5) end
 
 local GREY={} for i=0,255 do GREY[i]=char(i,i,i,255) end
+
+local IA4,IA8={},{}
+for i=0,255 do IA4[i]=char(E4[i%16],E4[i%16],E4[i%16],E4[floor(i/16)]) end
 
 local function be16(s,p)local a,b=s:byte(p,p+1);if not b then return 0 end;return a*256+b end
 local function rgb565(v)return E5[floor(v/2048)%32],E6[floor(v/32)%64],E5[v%32],255 end
@@ -27,8 +26,6 @@ if fmt==0 then local a=floor(v/256);local i=v%256;return i,i,i,a
 elseif fmt==1 then return rgb565(v)
 else return rgb5a3c(v) end
 end
-
-
 
 local function palTable(pal,fmt,count)
 local t={}
@@ -97,10 +94,7 @@ local row=ry*w
 for x=0,7 do
 local q=byte(data,o+1) or 0;o=o+1
 local cx=bx+x
-if cx<w then
-local a=E4[floor(q/16)];local i=E4[q%16]
-px[row+cx+1]=CHR[i]..CHR[i]..CHR[i]..CHR[a]
-end
+if cx<w then px[row+cx+1]=IA4[q] end
 end
 else o=o+8 end
 end
@@ -115,13 +109,18 @@ local row=ry*w
 for x=0,3 do
 local a=byte(data,o+1) or 0;local i=byte(data,o+2) or 0;o=o+2
 local cx=bx+x
-if cx<w then px[row+cx+1]=CHR[i]..CHR[i]..CHR[i]..CHR[a] end
+if cx<w then
+local id=a*256+i;local v=IA8[id]
+if not v then v=char(i,i,i,a);IA8[id]=v end
+px[row+cx+1]=v
+end
 end
 else o=o+8 end
 end
 end end
 elseif fmt==4 or fmt==5 then
 local five=(fmt==4)
+local seen={}
 local o=0
 for by=0,h-1,4 do for bx=0,w-1,4 do
 for y=0,3 do
@@ -132,9 +131,12 @@ for x=0,3 do
 local v=be16(data,o+1);o=o+2
 local cx=bx+x
 if cx<w then
-local r,g,b,a
-if five then r,g,b,a=rgb565(v) else r,g,b,a=rgb5a3c(v) end
-px[row+cx+1]=char(r,g,b,a)
+local e=seen[v]
+if not e then
+if five then e=char(rgb565(v)) else e=char(rgb5a3c(v)) end
+seen[v]=e
+end
+px[row+cx+1]=e
 end
 end
 else o=o+8 end
@@ -196,7 +198,6 @@ else o=o+8 end
 end
 end end
 else
-
 
 local LUT={}
 local o=0

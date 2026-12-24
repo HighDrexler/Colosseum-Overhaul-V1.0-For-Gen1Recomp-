@@ -1,6 +1,3 @@
-
-
-
 local P={version=1}
 local definitions={
 water={root='cache/stages/water/source/',offsets={0x0d5b60,0x0ddb60}},
@@ -14,10 +11,6 @@ relic_chamber={offsets={}},relic_cave={offsets={}},outskirts={offsets={}},outdoo
 local sets={}
 for id,def in pairs(definitions)do
 local set={};for _,offset in ipairs(def.offsets)do set[offset]=true end;sets[id]=set
-end
-function P.hasSourceAudience(arenaId)
-local def=definitions[arenaId]
-return def~=nil and #def.offsets>0
 end
 function P.classifySourceTexture(arenaId,path)
 local def=definitions[arenaId]

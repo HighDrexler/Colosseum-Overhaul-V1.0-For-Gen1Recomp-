@@ -1,4 +1,3 @@
-
 local V=...
 local req=V.engineRequire or require
 local S=V.Gen3Services
@@ -9,10 +8,68 @@ local K=req('src.ui.game3.rse.scene_kit');local man=K.manifest('rse/trainer_card
 return man and K.image(man.badges.png)
 end
 if M.badgeImage==nil then
-local raw=req('src.core.game3.dataset').cache():read('data/generated/gba/trainer_card/badges.rgba')
+local raw=req('src.core.game3.dataset').cache():read(req('src.core.game3.cache_paths').CACHE_ROOT..'/trainer_card/badges.rgba')
 M.badgeImage=raw and love.graphics.newImage(love.image.newImageData(128,16,'rgba8',raw)) or false
 end
 return M.badgeImage or nil
+end
+local BADGES={
+kanto={'BOULDER','CASCADE','THUNDER','RAINBOW','SOUL','MARSH','VOLCANO','EARTH'},
+hoenn={'STONE','KNUCKLE','DYNAMO','HEAT','BALANCE','FEATHER','MIND','RAIN'}}
+-- The picture the cartridge puts on its own card.
+local function trainerPicture(N,data)
+local female=data.female or data.gender==1 or data.gender=='female' or data.gender=='F'
+local key=tostring(N)..(female and 'f' or 'm')
+if M.pictureKey==key then return M.picture or nil end
+M.pictureKey=key;M.picture=false
+local ok,image=pcall(function()
+local K=req('src.ui.game3.rse.scene_kit')
+if N._man then return K.image(N._man.pics[female and 'female' or 'male'].png) end
+local pics
+if N._rse then pics=K.manifest('rse/trainer_card').pics
+else
+local src=req('src.core.game3.dataset').cache():read(req('src.core.game3.cache_paths').CACHE_ROOT..'/trainer_card/manifest.lua')
+pics=src and load(src,'@trainer_card','t',{})().pics
+end
+local row=pics and req('src.core.game3.trainer_pic').front(female and pics.female or pics.male)
+return row and row.image
+end)
+M.picture=ok and image or false
+return M.picture or nil
+end
+local function star(G,x,y,r)
+local points={}
+for i=0,9 do
+local a=-math.pi/2+i*math.pi/5;local d=i%2==0 and r or r*.42
+points[#points+1]={x+math.cos(a)*d,y+math.sin(a)*d}
+end
+for i=1,10 do local a,b=points[i],points[i%10+1];G.polygon('fill',x,y,a[1],a[2],b[1],b[2]) end
+end
+local function records(N,d)
+local function n(value) value=tonumber(value) or 0;return value~=0 and tostring(value) or '--' end
+local h,mi,s=tonumber(d.hofDebutHours) or 0,tonumber(d.hofDebutMinutes) or 0,tonumber(d.hofDebutSeconds) or 0
+local won,lost=tonumber(d.linkBattleWins) or 0,tonumber(d.linkBattleLosses) or 0
+local rows={{'HALL OF FAME DEBUT',h+mi+s>0 and ('%d:%02d:%02d'):format(h,mi,s) or '--'},
+{'LINK BATTLES',won+lost>0 and ('%d WON   %d LOST'):format(won,lost) or '--'},
+{'POKéMON TRADES',n(d.pokemonTrades)}}
+if N._rse or N._man then
+rows[#rows+1]={'POKéBLOCKS WITH FRIENDS',n(d.pokeblocksWithFriends)}
+rows[#rows+1]={'CONTESTS WITH FRIENDS',n(d.contestsWithFriends)}
+if N._man then
+local wins,best=tonumber(d.battleTowerWins) or 0,tonumber(d.battleTowerLosses) or 0
+rows[#rows+1]={'BATTLE TOWER',wins+best>0 and ('%d WON   BEST %d'):format(wins,best) or '--'}
+else rows[#rows+1]={'BATTLE POINTS WON',n(d.frontierBP)} end
+else
+rows[#rows+1]={'UNION ROOM',n(d.unionRoomNum)}
+rows[#rows+1]={'BERRY CRUSH',n(d.berryCrushPoints)}
+end
+return rows
+end
+local function badgeQuad(art,i)
+if M.quadArt~=art then M.quadArt=art;M.quads={} end
+local quad=M.quads[i]
+if not quad then quad=love.graphics.newQuad((i-1)*16,0,16,16,art:getDimensions());M.quads[i]=quad end
+return quad
 end
 function M.trainer(c,N,events)
 local data=N._card or {};local G=love.graphics
@@ -21,26 +78,35 @@ if N._flip then
 local scale=math.max(.02,(160-2*N._flip.top)/160)
 G.translate(0,c.y+80*c.k);G.scale(1,scale);G.translate(0,-c.y-80*c.k)
 end
-c.panel(0,7,240,140)
-c.text(data.playerName or data.name or '',8,14,157,16,9)
-c.text(string.format('ID %05d',data.trainerId or 0),169,16,64,12,5,S.accent,'right')
+local view={name=data.playerName or data.name or '',id=('ID %05d'):format(data.trainerId or 0)}
 if N.side=='front' then
-c.text('TRAINER RECORD',8,39,216,11,5,S.muted)
-local rows={{'MONEY',tostring(data.money or 0)},{'POKéDEX',data.hasPokedex and tostring(data.pokedexSeen or data.caughtMonsCount or 0) or 'NOT OBTAINED'},
-{'PLAY TIME',string.format('%d:%02d',data.playTimeHours or 0,data.playTimeMinutes or 0)}}
-for i,row in ipairs(rows) do local y=56+(i-1)*18;c.panel(7,y,225,17);c.text(row[1],13,y+3,113,11,5,S.muted);c.text(row[2],125,y+3,100,11,5,S.ink,'right') end
-c.text('LEAGUE BADGES',8,112,135,10,4.5,S.muted)
+local link=N._link and true or false
+view.section='TRAINER RECORD'
+view.rows={{'MONEY','¥'..tostring(data.money or 0)},
+{'POKéDEX',data.hasPokedex and tostring(data.pokedexSeen or data.caughtMonsCount or 0) or '--'},
+{'PLAY TIME',('%d:%02d'):format(data.playTimeHours or 0,data.playTimeMinutes or 0)}}
+local picture=trainerPicture(N,data)
+if picture then view.portrait=function(_,x,y,w,h) c.image(picture,x,y,w,h) end end
+if not link then
 local art=badges(N)
-for i=1,8 do local x=8+(i-1)*28;local got=data.badges and data.badges[i]
-c.panel(x,126,25,16,got)
-if got and art then c.image(art,x+6,127,13,14,G.newQuad((i-1)*16,0,16,16,art:getDimensions()))
-else c.text(tostring(i),x+3,129,19,9,5,got and S.accent or S.muted,'center') end
+local names=(N._rse or N._man) and BADGES.hoenn or BADGES.kanto
+local group={title=((N._rse or N._man) and 'HOENN' or 'KANTO')..' BADGES',cells={}};local count=0
+for i=1,8 do
+local owned=data.badges and data.badges[i] and true or false
+if owned then count=count+1 end
+group.cells[i]={owned=owned,label=names[i],always=true,draw=art and function(_,x,y,w,h)
+local k=math.min(w,h)*c.k/16
+G.setColor(1,1,1,owned and 1 or .13)
+G.draw(art,badgeQuad(art,i),c.x+(x+w/2)*c.k-8*k,c.y+(y+h/2)*c.k-8*k,0,k,k)
+end or nil}
 end
-else
-local rows=N.texts and N.texts(data,'back',N._printColon)
-or (N._rse and N.backTextsRse or N.backTexts)(data)
-
-for _,row in ipairs(rows) do if row.y>28 then c.text(row.text,row.x,row.y+4,240-row.x-8,14,5,row.stat and S.accent or S.ink) end end
+group.count=count..' / 8';view.badges={group};view.badgeNames=true
+end
+else view.section='BATTLE RECORD';view.rows=records(N,data) end
+V.ServicePages.card(c,view)
+if N.side=='front' then
+G.setColor(S.accent or V.ServiceKit.accent)
+for i=1,math.min(4,tonumber(data.stars) or 0) do star(G,c.x+(163-(i-1)*8)*c.k,c.y+40*c.k,3.2*c.k) end
 end
 G.pop();c.footer(N.side=='front' and 'A TURN CARD   B CLOSE' or 'A CLOSE   B TURN CARD')
 end
@@ -56,7 +122,6 @@ function M.progress(c,N,events,egg)
 c.panel(0,7,240,103)
 local G=love.graphics
 if egg and N._eggShown then
-
 
 local eggs=N._sheets and N._sheets.hatch
 if eggs then c.image(eggs.image,101+(N._eggOffset or 0),39,38,38,eggs.quads[N._eggFrame or 0] or eggs.quads[0])
@@ -94,18 +159,16 @@ function M.install()
 if M.installed then return end
 local Stats=req('src.ui.game3.stat_growth');local statsDraw=Stats.draw
 Stats.draw=function(...)
-if not Stats.isOpen() or not V.Gen3Overlay.available() then return statsDraw(...) end
+if not Stats.isOpen() or not V.Gen3Overlay.wanted('revampedLevelUpUI') then return V.Gen3Overlay.native('revampedLevelUpUI',statsDraw,...) end
 return V.Gen3Overlay.paint(function(w,h)
-local c=S.canvas(w,h);local gains=Stats._page==1
-c.panel(143,7,97,132);c.text(gains and 'LEVEL UP' or 'TOTAL STATS',150,12,83,13,5.5,S.accent)
+local gains=Stats._page==1
 local old,new=Stats._oldStats or {},Stats._newStats or {}
-local labels={'HP','ATTACK','DEFENSE','SP. ATK','SP. DEF','SPEED'}
+local labels={'HP','ATTACK','DEFENSE','SP. ATK','SP. DEF','SPEED'};local rows={}
 for i,key in ipairs({'maxHp','atk','def','spa','spd','spe'}) do
-local n=(new[key] or 0)-(gains and (old[key] or 0) or 0)
-c.text(labels[i],150,30+(i-1)*14,55,13,4.5)
-c.text((gains and n>=0 and '+' or '')..n,206,30+(i-1)*14,27,13,5,nil,'right')
+rows[i]={label=labels[i]}
+if gains then rows[i].delta=(new[key] or 0)-(old[key] or 0) else rows[i].value=new[key] or 0 end
 end
-c.text('A / B CONTINUE',150,120,83,12,3.9,S.muted)
+V.ServiceKit.levelUp(S.canvas(w,h),{title=gains and 'LEVEL UP' or 'TOTAL STATS',rows=rows})
 end)
 end
 S.wrap(req('src.ui.game3.trainer_card'),'TRAINER CARD',M.trainer)
@@ -116,13 +179,12 @@ if V.Gen3EvolutionModels then V.Gen3EvolutionModels.install() end
 S.wrap(req('src.ui.game3.egg_hatch'),'EGG HATCH',function(c,N,e) M.progress(c,N,e,true) end)
 local found,RsHatch=pcall(req,'src.ui.game3.rs.egg_hatch')
 if found then
-V.Gen3MenuScene.register(RsHatch)
+V.Gen3MenuScene.register(RsHatch,nil,'revampedEvolutionUI')
 local native=RsHatch.draw
 RsHatch.draw=function(...)
 local scene=RsHatch._scene
-if not scene or scene.headless or not V.Gen3Overlay.available() then return native(...) end
+if not scene or scene.headless or not V.Gen3Overlay.wanted('revampedEvolutionUI') then return V.Gen3Overlay.native('revampedEvolutionUI',native,...) end
 local sprites=scene:sp();local shown=sprites.oamShown;local filtered={};local frontVisible=false
-
 
 for _,entry in ipairs(shown or {}) do
 if scene.frontSheet and entry.sheet==scene.frontSheet then frontVisible=true
@@ -152,12 +214,12 @@ end)
 end
 end
 
-
-
 local B=req('src.ui.game3.bag_menu');local old=B.draw
-V.Gen3MenuScene.register(B)
+local function switch() return B.mode=='sell' and 'revampedPokeMartUI' or 'revampedBagUI' end
+V.Gen3MenuScene.register(B,function() return V.UIStyle.feature(switch()) end)
 local function drawService(native,...)
-if not B.open or (B.mode~='sell' and B.mode~='party') or not V.Gen3Overlay.available() then return native(...) end
+if not B.open or (B.mode~='sell' and B.mode~='party') then return native(...) end
+if not V.Gen3Overlay.wanted(switch()) then return V.Gen3Overlay.native(switch(),native,...) end
 local events=S.capture(native,...)
 return V.Gen3Overlay.paint(function(w,h)
 local c=S.canvas(w,h);c.header(B.mode=='sell' and 'SELL ITEMS' or 'CHOOSE POKéMON')

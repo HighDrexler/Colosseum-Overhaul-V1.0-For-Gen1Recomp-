@@ -1,15 +1,6 @@
-
-
-
-
-
-
-
-
+local V=... or {}
+local Tactics=V.MoveTactics
 local F={}
-
-
-
 
 function F.analyze(data,speciesRows)
 local out={
@@ -33,18 +24,18 @@ for _,mv in ipairs(row.moves or {}) do
 local id=type(mv)=="table" and mv.id or mv
 local mdef=data.moves and data.moves[id]
 if mdef then
-local cat=mdef.category
-if cat=="physical" then out.physical=out.physical+1
-elseif cat=="special" then out.special=out.special+1
-elseif cat=="status" then out.status=out.status+1;status=true end
+local kind=Tactics and Tactics.kind(mdef,id)
+if (tonumber(mdef.power) or 0)>0 then
+local side=mdef.category or Tactics and Tactics.side(mdef) or "physical"
+if side=="special" then out.special=out.special+1 else out.physical=out.physical+1 end
+else out.status=out.status+1;status=true end
 if mdef.type and (mdef.power or 0)>0 then
 out.coverageTypes[mdef.type]=(out.coverageTypes[mdef.type] or 0)+1
 if memberTypes[mdef.type] then out.stab[mdef.type]=(out.stab[mdef.type] or 0)+1 end
 end
-if mdef.priority and mdef.priority>0 then out.hasPriority=out.hasPriority+1 end
-local eff=tostring(mdef.effect or "")
-if eff:find("HEAL") or eff=="recover" or eff:find("recover") then recovery=true end
-if eff:find("UP1") or eff:find("UP2") or eff:find("_up") then setup=true end
+if Tactics and Tactics.isPriority(mdef,id) then out.hasPriority=out.hasPriority+1 end
+if kind=="heal" or kind=="seed" then recovery=true end
+if Tactics and Tactics.isSetup(mdef,id) then setup=true end
 end
 end
 if recovery then out.hasRecovery=out.hasRecovery+1 end
@@ -52,22 +43,6 @@ if setup then out.hasSetup=out.hasSetup+1 end
 if status then out.hasStatus=out.hasStatus+1 end
 end
 return out
-end
-
-
-
-
-
-
-
-function F.coverageGaps(fingerprint,allTypes)
-local gaps={}
-for _,t in ipairs(allTypes or {}) do
-if not fingerprint.stab[t] or fingerprint.stab[t]==0 then
-gaps[#gaps+1]=t
-end
-end
-return gaps
 end
 
 return F

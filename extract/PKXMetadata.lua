@@ -2,12 +2,6 @@ local V=...
 local FSYS,Dex=V.FSYS,V.ColosseumDex
 local P={version=6}
 
-
-
-
-
-
-
 local BODY_KEYS={
 "origin","mouth","chest","tail","eye_left","eye_right","hand_left","hand_right",
 "additional_1","additional_2","additional_3","additional_4",
@@ -21,10 +15,6 @@ local SLOT_KEYS={
 [12]="specialC",[13]="extra2",[14]="extra3",[15]="extra4",[16]="takeFlight",
 }
 
-local function u16(s,o)
-local a,b=s:byte(o+1,o+2);if not b then return nil end
-return a*256+b
-end
 local function u32(s,o)
 local a,b,c,d=s:byte(o+1,o+4);if not d then return nil end
 return ((a*256+b)*256+c)*256+d
@@ -39,12 +29,6 @@ return math.floor((n+31)/32)*32
 end
 
 local function parseSlot(blob,offset,index)
-
-
-
-
-
-
 
 local cameraTimingCount=u32(blob,offset) or 0
 local cameraTimingRaw,cameraTimingFrames={},{}
@@ -99,18 +83,11 @@ local count=u32(blob,0x08)
 if not datSize or datSize<0x20 then return nil,"invalid Colosseum DAT size" end
 if not count or count<1 or count>17 then return nil,"invalid PKX animation slot count" end
 
-
 if u32(blob,0x40)~=datSize then return nil,"not a Colosseum PKX wrapper" end
 local datOffset=0x40
 local gpt1Offset=datOffset+align32(datSize)
 local metadataOffset=gpt1Offset+align32(gpt1Length or 0)
 if metadataOffset+count*0xD0>#blob then return nil,"PKX animation metadata is truncated" end
-
-
-
-
-
-
 
 local sequenceKind=s32(blob,0x0C) or 0
 local out={
@@ -154,5 +131,4 @@ end
 
 P.bodyKeys=BODY_KEYS
 P.slotKeys=SLOT_KEYS
-P._test={u16=u16,u32=u32,s32=s32,align32=align32}
 return P

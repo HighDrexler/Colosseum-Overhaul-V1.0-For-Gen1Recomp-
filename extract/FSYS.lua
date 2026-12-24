@@ -10,17 +10,7 @@ local MODEL_TYPES={
 [0x20]={ext="wzx",model=false},
 }
 
-
-
 local CHR={};for i=0,255 do CHR[i]=string.char(i) end
-
-
-
-
-
-
-
-
 
 function F.decompressLZSS(blob,expected,opts)
 assert(type(blob)=="string" and blob:sub(1,4)=="LZSS","missing LZSS header")
@@ -37,9 +27,6 @@ local src=17;local srcEnd=packedSize
 local ring={};for i=0,4095 do ring[i]=0 end
 local rp=0xFEE
 
-
-
-
 local chunks,chunkCount={},0
 local chunk,chunkN={},0
 local outN=0;local nextHeartbeat=262144
@@ -55,7 +42,6 @@ local flags=byte(blob,src);src=src+1
 if not flags then break end
 for _=1,8 do
 if src>srcEnd or outN>=limit then break end
-
 
 local literal=flags%2
 flags=(flags-literal)*0.5
@@ -105,13 +91,6 @@ if name=="" then return nil end
 return name:gsub("[%c\r\n]","")
 end
 
-
-
-
-
-
-
-
 local function parseCanonical(disc,file)
 if file.size<0x44 then return nil,"FSYS header too small" end
 local hdr=disc:readFile(file,0,math.min(file.size,0x60))
@@ -126,10 +105,6 @@ for i=0,count-1 do
 local entryOff=u32(ptrs,i*4+1)
 if entryOff and entryOff>0 and entryOff+0x28<=file.size then
 local ebuf=disc:readFile(file,entryOff,0x28)
-
-
-
-
 
 local resourceId=u32(ebuf,1) or 0
 local fileType=ebuf:byte(0x02+1) or 0

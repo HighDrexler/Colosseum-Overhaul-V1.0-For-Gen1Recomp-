@@ -1,17 +1,3 @@
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 local V=... or {}
 local Difficulty=V.MtBattleDifficulty
 local GenerationCompat=V.GenerationCompat
@@ -20,12 +6,6 @@ local G1={}
 G1.SLOT_COUNT=100
 G1.SLOT_PREFIX="MTB_G1_"
 G1.LEVEL_LOCK=50
-
-
-
-
-
-
 
 function G1.levelLockedRoster(roster)
 if type(roster)~="table" then return roster end
@@ -53,36 +33,11 @@ local n=oppClass:match("^"..G1.SLOT_PREFIX.."(%d%d%d)$")
 return n and tonumber(n) or nil
 end
 
-
-
-
-
-
-
-
-
-
 function G1.setRosterProvider(fn)
 G1.rosterProvider=fn
 end
 
-
-
-
-
-
-
-
-
-
-
-
-
 function G1.install(mod,placeholderSpecies)
-
-
-
-
 
 if GenerationCompat and type(GenerationCompat.current)=="function" then
 local ok,generation=pcall(GenerationCompat.current)
@@ -94,17 +49,6 @@ placeholderSpecies=placeholderSpecies or "FIXMON_A"
 
 for _,tier in ipairs(Difficulty.TIERS) do
 mod.content.ai_classes:register(tier.id,tier.gen1Class)
-
-
-
-
-
-
-
-
-
-
-
 
 for _,personality in ipairs(Difficulty.PERSONALITIES) do
 local combinedId=Difficulty.combinedAiClassId(tier.id,personality.id)
@@ -119,12 +63,6 @@ id=G1.slotId(i),name="MT. BATTLE",
 aiClass=tier.id,aiMods=tier.aiMods,
 parties={{{species=placeholderSpecies,level=50}}},
 }
-
-
-
-
-
-
 
 if i==G1.SLOT_COUNT then
 record.cbeBossIntro=true

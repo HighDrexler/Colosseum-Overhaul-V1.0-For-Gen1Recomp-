@@ -1,5 +1,3 @@
-
-
 local V=...
 local A={version=1}
 local S=assert(V.BattleAudioSpec)
@@ -73,7 +71,6 @@ if currentJingle then currentJingle:stop()end
 for _,t in ipairs(queue)do t:stop()end
 currentJingle=nil;queue={};owned={}
 
-
 end
 local function sync()
 local b=liveBattle();local on=enabled()
@@ -133,7 +130,6 @@ local function ownLevel(t)
 for name in pairs(S.levelNames)do owned[name]=t end
 end
 local function emit(name)
-
 
 if modRef and modRef.id and modRef.events and type(modRef.events.emit)=="function" then
 pcall(modRef.events.emit,modRef.events,"mod."..modRef.id..".battle_sound",
@@ -215,7 +211,6 @@ local ret=original(self,...)
 if sync()==self and event and event.kind=="experience" and (tonumber(event.amount) or 0)>0 and not self.expAnim then
 local b=self.battle;local mon=b and b.party and b.party[event.index]
 
-
 local crossedToCap=false
 if mon and tonumber(mon.level)==100 then
 for _,ahead in ipairs(self.queue or {})do
@@ -249,6 +244,7 @@ local function victoryWrapper(next,song,ctx)
 local selected=next(song,ctx)
 local b=sync();local reason=type(ctx)=="table" and ctx.reason
 if reason=="map" or reason=="restore" then A.stopAll();return selected end
+if selected~=song then return selected end
 if reason~="victory" or not b or not sources.victory then return selected end
 local state=b.battle or b
 local outcome=state.outcome or state.result
@@ -258,7 +254,6 @@ if victorySeen[b] then return nil end
 local t=jingle("victory")
 if not t then return selected end
 victorySeen[b]=true
-
 
 return nil
 end
@@ -363,5 +358,4 @@ local ready={};for _,c in ipairs(S.cues)do ready[c.id]=sources[c.id]~=nil end
 return {installed=installed,ready=ready,enabled=enabled(),errors=errors,totals=totals,
 pendingFanfares=#queue,expPlaying=playing(sources.exp),version=S.version}
 end
-A._test={update=update,sync=sync,awardWrapper=awardWrapper,victoryWrapper=victoryWrapper,taggedRows=taggedRows}
 return A

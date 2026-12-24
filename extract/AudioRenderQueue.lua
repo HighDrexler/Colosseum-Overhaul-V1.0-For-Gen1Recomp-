@@ -28,7 +28,6 @@ end
 end
 function Q.startBackground(mod,work)
 
-
 if not jobApi(mod)then return nil end
 local ticket={thread=coroutine.create(work)}
 backgroundThreads[ticket.thread]=ticket
@@ -48,6 +47,7 @@ if not ok or not api or type(api.available)~="function" then support[mod]=false;
 local available,value=pcall(api.available,api)
 if not available or not value then support[mod]=false;return nil end
 if support[mod] then return api end
+while V.ExtractQueue and V.ExtractQueue.inflight()>=2 do pause()end
 local ran,handle=pcall(api.run,api,"extract/PortableMusyX.lua",{cbeAudioJob=1,mode="probe"},{assetIO=true,maxSeconds=5})
 if not ran or not handle then return nil end
 while true do
@@ -60,7 +60,6 @@ end
 pause()
 end
 end
-
 
 function Q.map(mod,tasks,receive,progress)
 local api=jobApi(mod);local pending={};local nextTask,done=1,0
@@ -77,9 +76,11 @@ end,contexts[bank]),task)
 done=done+1
 end
 local function run()
+local function shared() return V.ExtractQueue and V.ExtractQueue.inflight()or 0 end
 while done<#tasks do
 for slot=1,2 do
-if not pending[slot] and nextTask<=#tasks then
+local used=shared()+(pending[1]and 1 or 0)+(pending[2]and 1 or 0)
+if not pending[slot] and nextTask<=#tasks and(not api or used<2)then
 local task=tasks[nextTask];nextTask=nextTask+1
 task.cbeAudioJob=1;task.progressPath=api and progress and ("build/audio_jobs_v1/slot_%d.txt"):format(slot)or nil
 if task.progressPath then pcall(mod.cache.write,mod.cache,task.progressPath,"")end
@@ -108,7 +109,7 @@ progress(item.task,tonumber(frame)or 0,tonumber(total)or 0)
 end
 end
 end
-if pending[1] or pending[2] then pause()end
+if pending[1] or pending[2] or api then pause()end
 end
 end
 local ok,why=pcall(run)
@@ -118,13 +119,21 @@ return {workers=workers,fallbacks=fallbacks,seconds=now()-started}
 end
 function Q.renderAll(mod,payload,send)
 local tasks={};local complete=0;local rate=tonumber(payload.sampleRate)or 48000
+local function fresh(...)
+for _,path in ipairs({...})do if mod.cache:info(path)then return false end end
+return true
+end
 for _,song in ipairs(payload.songs or {})do tasks[#tasks+1]={mode="song",music=payload.music,sequence=song.sequence,setup=song.setup,
-quality=payload.quality,rate=rate,loop=true,source=song.source,introPath=song.introPath,loopPath=song.loopPath}end
+quality=payload.quality,rate=rate,loop=true,direct=fresh(song.introPath,song.loopPath),source=song.source,introPath=song.introPath,loopPath=song.loopPath}end
 for _,shot in ipairs(payload.oneShots or {})do tasks[#tasks+1]={mode="song",music=payload.music,sequence=shot.sequence,setup=shot.setup,
-quality=payload.quality,rate=rate,source=shot.source,outputPath=shot.outputPath}end
+quality=payload.quality,rate=rate,direct=fresh(shot.outputPath),source=shot.source,outputPath=shot.outputPath}end
 local stats=Q.map(mod,tasks,function(r,t)
 assert(type(r.stats)=="table" and r.stats.peak>0.00001,t.source..": portable synthesis produced silence")
-if t.loop then
+if r.files then
+for i,f in ipairs(r.files)do
+send({kind="asset",source=t.source..(t.loop and(i==1 and" intro"or" loop")or""),path=f.path,size=f.size,sum=f.sum,stats=r.stats});complete=complete+1
+end
+elseif t.loop then
 send({kind="asset",source=t.source.." intro",path=t.introPath,bytes=r.intro,stats=r.stats});complete=complete+1
 send({kind="asset",source=t.source.." loop",path=t.loopPath,bytes=r.loop,stats=r.stats});complete=complete+1
 else send({kind="asset",source=t.source,path=t.outputPath,bytes=r.intro,stats=r.stats});complete=complete+1 end

@@ -1,25 +1,6 @@
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 local FI={}
 
 FI.FINALE_FIGHT=100
-
-
-
-
-
 
 function FI.forceBossIntro(game)
 local prefs=game and game.save and game.save.colosseumBattle
@@ -28,10 +9,6 @@ local original=prefs.bossIntroEnabled
 prefs.bossIntroEnabled=true
 return function() prefs.bossIntroEnabled=original end
 end
-
-
-
-
 
 function FI.gen2TrainerMeta(baseMeta)
 local meta={}

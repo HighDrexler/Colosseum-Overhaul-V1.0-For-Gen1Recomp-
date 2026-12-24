@@ -1,5 +1,3 @@
-
-
 local V=...
 local P={}
 local function platformOS()
@@ -15,10 +13,6 @@ return mon and not mon.isEgg and not mon.egg and (tonumber(mon.hp) or 0)>0
 end
 local tryAcquire
 
-
-
-
-
 local MODEL_WAIT_DIAGNOSTIC=6.0
 local function call(actor,method,...)
 if actor and type(actor[method])=='function' then return pcall(actor[method],actor,...) end
@@ -26,8 +20,6 @@ end
 local function beginFaintReturnWhenReady(s,r)
 if not (r and r.faintReturnPending) or r.faintReturn then return false,'not-pending' end
 local actor=r.actor
-
-
 
 if actor and actor.state~='faint' then return false,'waiting-for-faint-state' end
 if not (V.ReleasePresentation and type(V.ReleasePresentation.beginFaint)=='function') then return false,'runtime-unavailable' end
@@ -46,7 +38,7 @@ end
 return true,f
 end
 function P.begin(s)
-s.actors={};s.actorOrder={};s.visualClock=0;s.openingThrown={}
+s.actors={};s.actorOrder={};s.visualClock=0
 s.context=s.context or (V.StandaloneHost and V.StandaloneHost.session and V.StandaloneHost.session.context)
 local old=V.CurrentSpriteModels or {}
 
@@ -59,9 +51,6 @@ s.actors[slot.battlerId]=r;s.actorOrder[#s.actorOrder+1]=r;old.stadiumActors[sid
 end
 end
 
-
-
-
 for _,id in ipairs(ACTIVE_POSITIONS) do
 local slot=s.core.slots[id]
 if slot and healthy(slot.mon) and slot.battlerId and not s.actors[slot.battlerId] then
@@ -71,18 +60,15 @@ s.actors[slot.battlerId]=r;s.actorOrder[#s.actorOrder+1]=r
 end
 end
 if s.groupedOpening then
+local last={}
 for _,e in ipairs(s.core.queue)do if e.kind=='send' and e.opening then
 local side=e.slot:match('^player') and 'player' or 'enemy';local names={}
 for _,lane in ipairs({'left','right'})do local slot=s.core.slots[side..'-'..lane];if slot.mon then names[#names+1]=s.adapter:name(slot.mon) end end
-e.text=(side=='player' and 'Go! ' or 'Opponent sent out ')..table.concat(names,' and ')..'!'
+e.text=s.core:sendLine(side,table.concat(names,' and '))
+-- One line for both: the second ball follows without saying it again.
+e.continued=last[side];last[side]=true
 end end
 end
-
-
-
-
-
-
 
 if V.PokemonActors and type(V.PokemonActors.queueBattlePrewarm)=='function' then
 for _,id in ipairs({'player-left','player-right','enemy-left','enemy-right'}) do
@@ -109,16 +95,10 @@ end
 r.visible=true;r.retireAt=nil;r.structuralHidden=nil
 if r.transferred then
 r.transferred=nil;r.spawnAge=nil;e.alreadyPresented=true
-local side=e.slot:match('^player') and 'player' or 'enemy';s.openingThrown=s.openingThrown or {};s.openingThrown[side]=true
 else
 r.spawnAge=0;r.spawnProgress=0;call(r.actor,'spawn',0)
-local side=e.slot:match('^player') and 'player' or 'enemy';s.openingThrown=s.openingThrown or {}
-local releaseOnly=e.opening and s.openingThrown[side]==true
-if e.opening then s.openingThrown[side]=true end
-r.sendout={event=e,phase=releaseOnly and 1 or 0,elapsed=0,releaseOnly=releaseOnly};e.presentationPending=true
+r.sendout={event=e,phase=0,elapsed=0};e.presentationPending=true
 e.duration=4.1
-
-
 
 if V.PokemonActors and type(V.PokemonActors.queueBattlePrewarm)=='function' then
 pcall(V.PokemonActors.queueBattlePrewarm,s.screen,r.slot,r.battler,true)
@@ -129,13 +109,20 @@ local r=s.actors[e.battlerId]
 if not r then return end
 if e.kind=='visibility' then
 r.structuralHidden=e.hidden==true
+elseif e.kind=='cue' then
+local S=V.StatusEffects
+if S and s.context and r.visible and r.actor and not r.terminal then
+local ok,effect=pcall(S.play,s.context,r,e.name,s)
+if ok and effect then s.cue={event=e,effect=effect};e.presentationPending=true end
+end
 elseif e.kind=='move' then
 if V.DoublesMovePresentation then V.DoublesMovePresentation.begin(s,e) else call(r.actor,'attack',e.move,e.moveDef,{}) end
 elseif e.kind=='damage' or e.kind=='reaction' then
 if V.DoublesMovePresentation then V.DoublesMovePresentation.begin(s,e) else call(r.actor,'hit',{damage=e.amount,target={mon={hp=e.hp},hp=e.hp}},{}) end
 elseif e.kind=='faint' or e.kind=='recall' then
 r.structuralHidden=nil
-call(r.actor,e.kind,e.kind=='faint' and 'collapse' or 'switch')
+local back=e.kind=='recall' and r.visible and r.actor and not r.faintReturn and V.ReleasePresentation and V.ReleasePresentation.beginFaint(s,r,true)
+if not back then call(r.actor,e.kind,e.kind=='faint' and 'collapse' or 'switch') end
 if e.kind=='faint' then r.faintReturnPending=true;beginFaintReturnWhenReady(s,r) end
 r.terminal={event=e,kind=e.kind,age=0};r.retireAt=nil;e.presentationPending=true
 end
@@ -162,21 +149,11 @@ end
 local slot=s.core.slots[r.slot]
 local opts={side=slot.side,context=s.context,battler=r.battler,doublesPosition=r.slot,doublesBattlerId=r.battlerId,
 
-
-
-
-
-
-
-
-
 allowStorageBattleBody=MOBILE_RUNTIME or streaming,allowLegacyMaterialBody=true,
 noSource=streaming or MOBILE_RUNTIME}
 local variant=(V.ShinySupport and V.ShinySupport.variant(r.mon)) or (r.mon.shiny and 'shiny' or 'normal')
 local ok,actor,why=pcall(api.acquireCached,'selected',dex,variant,opts)
 if (not ok or not actor) and MOBILE_RUNTIME and not streaming then
-
-
 
 local cacheOpts={side=opts.side,context=opts.context,battler=opts.battler,
 doublesPosition=opts.doublesPosition,doublesBattlerId=opts.doublesBattlerId,
@@ -189,7 +166,6 @@ why=cacheOK and cacheWhy or cacheActor
 end
 end
 if (not ok or not actor) and (MOBILE_RUNTIME or streaming) then
-
 
 if V.PokemonActors and type(V.PokemonActors.queueBattlePrewarm)=='function' then
 pcall(V.PokemonActors.queueBattlePrewarm,s.screen,r.slot,r.battler,true)
@@ -206,15 +182,9 @@ r.error=tostring(ok and why or actor)
 r.pendingModel=true;r.acquireWhy=r.error;r.spriteMode=nil;r.retryAt=(s.visualClock or 0)+0.1
 if V.BattleCache then V.BattleCache.noteRenderError(s.screen.game,r.error) end
 
-
 end
 return true
 end
-
-
-
-
-
 
 function P.readiness(s,opts)
 opts=type(opts)=='table' and opts or nil
@@ -243,11 +213,6 @@ out.ready=out.ready and out.readyCount==out.expected
 return out
 end
 function P.activeReady(s) return P.readiness(s).ready end
-function P.preflightReady(s) return P.readiness(s,{preflight=true}).ready end
-
-
-
-
 
 function P.prepareActive(s,maxAcquire)
 if not (s and s.core and s.core.slots) then
@@ -299,41 +264,42 @@ if side=='enemy' and trainer and trainer.forBattler then trainer=trainer:forBatt
 local x,z,dx,dz=P.anchor(s.context,r.slot)
 if x then
 local ok,duration
-if not send.releaseOnly then ok,duration=call(trainer,'beginSendout',{x,(s.context.groundY or 0)+3.85,z},{dx,dz}) end
+local entry
+if V.ReleasePresentation then entry,send.lead=V.ReleasePresentation.entry(s.context,r.mon,r.actor,{x,z,dx,dz},trainer) end
+entry=entry or {x,(s.context.groundY or 0)+3.85,z}
+entry.ball=V.ReleasePresentation and V.ReleasePresentation.ballKey(r.mon)
+ok,duration=call(trainer,'beginSendout',entry,{dx,dz})
 send.trainer=ok and duration and trainer or nil
 send.duration=tonumber(duration) or 1.48;send.started=true;send.elapsed=0
-send.event.duration=(send.releaseOnly and 0 or send.duration)+2.65
+send.event.duration=send.duration+2.65
 end
 end
 local ok,status=call(send.trainer,'sendoutStatus')
-if send.releaseOnly then send.phase=1
-elseif ok and status and status.active then send.phase=math.max(send.phase,status.phase or 0)
+if ok and status and status.active then send.phase=math.max(send.phase,status.phase or 0)
 elseif send.trainer then
 
 send.phase=1
 else send.phase=math.min(1,send.elapsed/(send.duration or 1.48)) end
 
-
-
-
 local landed=ok and status and status.ballLanded==true
 if send.phase>=1 or landed then
 if not send.releaseStarted then
-send.releaseStarted=true;send.releaseAge=0
+send.releaseStarted=true;send.releaseAge=send.trainer and send.lead or 0
 if send.trainer then call(send.trainer,'markBallOpened') end
-if V.ReleasePresentation then V.ReleasePresentation.begin(s,r) end
+if V.ReleasePresentation then V.ReleasePresentation.begin(s,r);if r.release then r.release.age=send.releaseAge end end
 end
 send.releaseAge=send.releaseAge+dt
-
 
 r.spawnProgress=math.max(0,math.min(1,(send.releaseAge-50/60)/.32))
 if V.ReleasePresentation then V.ReleasePresentation.update(s,r,dt) end
 end
 local releaseDone=send.releaseStarted and (send.releaseAge or 0)>=2.65
 local waitingModel=r.requiresActor==true and not r.actor
-
-
-
+-- The battle goes on once the Pokemon stands there; the last of the light fades on its own.
+if send.releaseStarted and not waitingModel and send.event.presentationPending
+and send.releaseAge>=1.65 then
+send.event.presentationPending=nil;send.event.duration=0
+end
 
 if waitingModel and send.elapsed>MODEL_WAIT_DIAGNOSTIC*.72 and not r.slowModelNoted then
 r.slowModelNoted=true
@@ -341,7 +307,10 @@ s.presentationWarning='Waiting for required doubles actor: '..tostring(r.slot)
 end
 if releaseDone and not waitingModel then
 r.spawnProgress=1;r.spawnAge=nil;send.event.presentationPending=nil
-call(send.trainer,'clearSendoutTarget');r.sendout=nil;r.slowModelNoted=nil
+local throwing=false
+for _,o in ipairs(s.actorOrder) do if o~=r and o.sendout and o.sendout.trainer==send.trainer and not o.sendout.releaseStarted then throwing=true end end
+if not throwing then call(send.trainer,'clearSendoutTarget') end
+r.sendout=nil;r.slowModelNoted=nil
 end
 end
 if r.actor then
@@ -351,9 +320,15 @@ local MP=V.DoublesMovePresentation
 local TP=V.TrainerPerformance
 local actorDt=MP and MP.actorDt and MP.actorDt(s,r,dt)
 or (TP and TP.pokemonDt and TP.pokemonDt(s.context,dt,r.actor) or dt)
-
-
+local shown=s.core.display[r.battlerId]
+if V.StatusEffects and s.context and r.visible and not r.sendout and not r.terminal then
+actorDt=V.StatusEffects.condition(s.context,r,r.actor,shown and shown.status,actorDt,s)
+end
 call(r.actor,'update',actorDt)
+if V.SubstituteDoll and MP and MP.doll then
+local cued,busy=MP.doll(s,r)
+pcall(V.SubstituteDoll.step,s.context,s.screen or s.context and s.context.battle,r.slot,r.actor,r.battler or s.core.slots[r.slot] and s.core.slots[r.slot].battler or r,actorDt,cued,busy)
+end
 end
 local sourceStarted=false
 if r.faintReturnPending then sourceStarted=beginFaintReturnWhenReady(s,r)==true end
@@ -377,7 +352,7 @@ local age=actor and actor[terminal.kind=='faint' and 'faintAge' or 'recallAge']
 
 local waiting=actor and (terminal.kind=='faint' and actor.pendingFaint or actor.pendingRecall)
 age=tonumber(age) or (not waiting and terminal.age or 0)
-local sourceReturn=terminal.kind=='faint' and r.faintReturn
+local sourceReturn=(terminal.kind=='faint' or r.faintReturn and r.faintReturn.recall) and r.faintReturn
 local sourceDone=sourceReturn and V.ReleasePresentation and V.ReleasePresentation.faintComplete(sourceReturn)
 if (sourceDone and not waiting and age>=duration) or (not sourceReturn and (age>=duration or terminal.age>30)) then
 if not sourceReturn and terminal.age>30 then s.presentationError='Terminal animation timed out: '..tostring(r.battlerId) end
@@ -395,8 +370,9 @@ r.visible=false;call(r.actor,'release');r.actor=nil
 end
 end
 end
-if V.DoublesMovePresentation and s.movePresentation then V.DoublesMovePresentation.update(s,dt)
-elseif V.CurrentSpriteModels.updateReleaseFx then V.CurrentSpriteModels:updateReleaseFx(s.context,dt) end
+if s.cue and not V.StatusEffects.holding(s.cue.effect) then s.cue.event.presentationPending=nil;s.cue=nil end
+if V.DoublesMovePresentation and s.movePresentation then V.DoublesMovePresentation.update(s,dt) end
+if V.CurrentSpriteModels.updateReleaseFx then V.CurrentSpriteModels:updateReleaseFx(s.context,dt) end
 end
 function P.actorAnchor(context,id)
 local arena=context.arena or {};local side=id:match('^player') and 'player' or 'enemy'
@@ -404,7 +380,7 @@ local a=arena[side];local b=arena[side=='player' and 'enemy' or 'player']
 if not (a and b) then return nil end
 local dx,dz=b[1]-a[1],b[2]-a[2];local distance=math.max(1,math.sqrt(dx*dx+dz*dz))
 local lane=id:find('left',1,true) and -1 or 1
-local spread=math.max(9,math.min(16,distance*.28))
+local spread=distance*.375
 return a[1]-dz/distance*spread*lane,a[2]+dx/distance*spread*lane,dx,dz
 end
 function P.anchor(context,id)
@@ -413,91 +389,6 @@ local k=tonumber(context.arena and context.arena.figureScale) or tonumber((conte
 return x*k,z*k,dx*k,dz*k
 end
 
-
-function P.camera(base,s,context)
-if V.DoublesCamera then return V.DoublesCamera.pose(base,s,context) end
-local wide={eye={base.eye[1],base.eye[2]+3,base.eye[3]},focus={base.focus[1],base.focus[2],base.focus[3]},
-fov=math.min(1.5,(base.fov or .8)*1.26),curve=0}
-if not (s and context and s.core) then return wide end
-local event=s.core.currentEvent
-if not event or not event.slot then return wide end
-local kind=event.kind=='reaction' and 'damage' or event.kind
-if kind=='send' and event.alreadyPresented then return wide end
-if kind~='send' and kind~='move' and kind~='damage' and kind~='heal' and kind~='faint' then return wide end
-local x,z,dx,dz=P.anchor(context,event.slot)
-if not x then return wide end
-local distance=math.max(1,math.sqrt(dx*dx+dz*dz));dx=dx/distance;dz=dz/distance
-local ground=context.groundY or 0
-local height=9
-local rec=s.actors and s.actors[event.battlerId]
-if kind=='send' and rec and rec.sendout and rec.sendout.phase<.79 and V.Camera and V.Camera.sendoutShot then
-local side=event.slot:match('^player') and 'player' or 'enemy'
-local pose=V.Camera:sendoutShot(context,context.arena,side)
-if pose then return pose end
-end
-if rec and rec.actor and rec.actor.scene and rec.actor.scene.bounds then
-local bound=rec.actor.scene.bounds
-height=math.max(5,math.min(18,(bound.max[2] or 9)-(bound.min[2] or 0)))
-if rec.actor.height then height=math.max(3,math.min(20,rec.actor.height*(rec.actor.worldScale or 1)*((context.services or {}).figureScale or context.arena.figureScale or .38))) end
-end
-local focus={x,ground+height*.48,z}
-local range=math.max(24,height*2.5)
-
-
-local ax,az=base.eye[1]-base.focus[1],base.eye[3]-base.focus[3]
-local axisLength=math.max(1,math.sqrt(ax*ax+az*az));ax=ax/axisLength;az=az/axisLength
-local eye={x+ax*range,ground+height*.63+4,z+az*range}
-if kind=='send' then
-
-eye[2]=ground+math.max(3,height*.35);focus[2]=ground+height*.52
-end
-local fov=.78
-if kind=='move' and type(event.targets)=='table' and #event.targets>0 then
-local function point(id)
-local px,pz=P.anchor(context,id);if not px then return nil end
-local slot=s.core.slots and s.core.slots[id]
-local r=slot and s.actors and s.actors[slot.battlerId]
-local actor=r and r.actor
-local h=actor and (actor.height or 16)*(actor.worldScale or 1)*((context.services or {}).figureScale or context.arena.figureScale or .38) or height
-local pos={px,ground+h*.5,pz}
-if actor and actor.attachment then
-local ok,a=pcall(actor.attachment,actor,'center')
-if ok and a and a.position then
-local k=(context.services or {}).figureScale or context.arena.figureScale or .38
-pos={a.position[1]*k,a.position[2]*k,a.position[3]*k}
-end
-end
-return pos,math.max(3,h)
-end
-local src,sh=point(event.slot)
-local points={src};local maxHeight=sh
-for _,id in ipairs(event.targets)do local pos,h=point(id);if pos then points[#points+1]=pos;maxHeight=math.max(maxHeight,h)end end
-local minx,maxx,minz,maxz=src[1],src[1],src[3],src[3]
-local sy=0
-for _,p in ipairs(points)do minx=math.min(minx,p[1]);maxx=math.max(maxx,p[1]);minz=math.min(minz,p[3]);maxz=math.max(maxz,p[3]);sy=sy+p[2]end
-local centre={(minx+maxx)/2,sy/#points,(minz+maxz)/2}
-local span=math.sqrt((maxx-minx)^2+(maxz-minz)^2)
-local age=s.movePresentation and s.movePresentation.chapterAge or s.core.eventTime or 0
-
-
-local t=#event.targets>1 and 1 or math.max(0,math.min(1,(age-.42)/.36));t=t*t*(3-2*t)
-focus={src[1]+(centre[1]-src[1])*t,src[2]+(centre[2]-src[2])*t,src[3]+(centre[3]-src[3])*t}
-local size=(context.services or {}).renderSize or {}
-local aspect=(size.width or 1280)/math.max(1,size.height or 720)
-fov=math.rad(39.09)
-local launchRange=math.max(23,sh*3.3)
-local trackRange=math.max(launchRange,(span*.58+maxHeight)/math.tan(fov*.5)/math.min(1.45,aspect))
-local radius=launchRange+(trackRange-launchRange)*t
-eye={focus[1]+ax*radius,focus[2]+math.max(5,maxHeight*.7)+radius*.12,focus[3]+az*radius}
-elseif kind=='damage' then
-
-fov=math.rad(36.5);eye[2]=ground+height*.72+3
-end
-
-
-local pose={eye=eye,focus=focus,fov=fov,curve=0}
-return V.Camera and V.Camera.guardPose and V.Camera:guardPose(pose,context.arena,kind=='send' and 'switch' or (kind=='damage' and 'passive' or kind)) or pose
-end
 function P.draw(s,context)
 s.context=context
 local api=V.PokemonActors.service;local services=context.services or {}
@@ -513,6 +404,7 @@ and (not V.ReleasePresentation or V.ReleasePresentation.faintActorVisible(r.fain
 and (not V.DoublesMovePresentation or V.DoublesMovePresentation.visible(s,r)) then
 local x,z,dx,dz=P.actorAnchor(context,r.slot)
 if x then
+r.actor.carried=V.DoublesMovePresentation and V.DoublesMovePresentation.carry(s,r)
 local ok,matrix=call(r.actor,'matrix',x,context.groundY or 0,z,dx,dz)
 if ok and matrix then jobs[#jobs+1]={r=r,matrix=matrix} else fault(matrix or 'Colosseum matrix unavailable') end
 end
@@ -535,10 +427,9 @@ if not ok or accepted==false then fault(ok and why or accepted) end
 end
 if V.ReleasePresentation then V.ReleasePresentation.draw(s,context) end
 if V.ReleasePresentation then for _,r in ipairs(s.actorOrder or {})do V.ReleasePresentation.drawFaint(s,r,context) end end
-if V.DoublesMovePresentation and s.movePresentation then V.DoublesMovePresentation.draw(s,context)
-elseif V.CurrentSpriteModels.drawReleaseFx then V.CurrentSpriteModels:drawReleaseFx(context) end
-
-
+if V.DoublesMovePresentation and s.movePresentation then V.DoublesMovePresentation.draw(s,context) end
+if V.StatusEffects then V.StatusEffects.draw(context) end
+if V.CurrentSpriteModels.drawReleaseFx then V.CurrentSpriteModels:drawReleaseFx(context) end
 
 if services.project then
 g.push('all');g.setShader();g.setDepthMode();g.setColor(1,1,1,1)

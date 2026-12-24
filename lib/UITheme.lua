@@ -1,6 +1,3 @@
-
-
-
 local T=... or {}
 local C={}
 local presets={
@@ -11,7 +8,7 @@ brown={.47,.30,.17},gray={.46,.47,.45},white={.91,.91,.87},black={.08,.08,.07},
 }
 local roleKeys={surface='uiPrimaryColor',trim='uiPrimaryColor',
 selection='uiSecondaryColor',accent='uiSecondaryColor'}
-local epoch,primary,secondary
+local epoch,primary,secondary,border
 local caches={};local builds,hits,resets=0,0,0
 local function refresh()
 local current=T.epoch and T.epoch() or 0
@@ -19,6 +16,7 @@ if epoch==current then return end
 epoch=current
 local p=T.get and T.get('uiPrimaryColor') or 'default'
 local s=T.get and T.get('uiSecondaryColor') or 'default'
+border=presets[T.get and T.get('uiBorderColor') or 'default']
 
 p=presets[p] and p or 'default';s=presets[s] and s or 'default'
 if p~=primary or s~=secondary then
@@ -30,10 +28,14 @@ function C.color(role,r,g,b,a)
 a=a==nil and 1 or a
 if not roleKeys[role] then return r,g,b,a end
 refresh()
+-- A border colour of the player's own is that very colour, a little deeper where a window draws its second, quieter edge.
+if role=='trim' and border then
+local k=math.max(.62,math.min(1,math.max(r,g,b)/.44))
+return border[1]*k,border[2]*k,border[3]*k,a
+end
 local name=roleKeys[role]=='uiPrimaryColor' and primary or secondary
 local tint=presets[name]
 if not tint then return r,g,b,a end
-
 
 local cache=caches[role]
 if not cache then cache={count=0,rows={}};caches[role]=cache end
@@ -45,7 +47,6 @@ local value=math.max(r,g,b)*(.55+.45*peak)
 local nr=value*(.12+.88*tint[1]/peak)
 local ng=value*(.12+.88*tint[2]/peak)
 local nb=value*(.12+.88*tint[3]/peak)
-
 
 if role=='surface' or role=='selection' then
 local luma=.2126*nr+.7152*ng+.0722*nb

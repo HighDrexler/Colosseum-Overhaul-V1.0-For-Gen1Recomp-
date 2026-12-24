@@ -1,10 +1,3 @@
-
-
-
-
-
-
-
 local V=...
 local Arena=V.Arena
 local Camera=V.Camera
@@ -34,14 +27,6 @@ if ok then return v~=false end
 end
 return true
 end
-
-
-
-
-
-
-
-
 
 local function cameraWanted(s)
 local settings=V.BattleSettings
@@ -86,65 +71,23 @@ phase="intro",progress=0,groundY=0,services={cbeStandalone=true},
 }
 end
 
-local function baseCamera(arena)
-local R=(arena and arena.camera) or {side=58,back=17,height=20,lookX=0,lookY=6,frameH=50}
-local mid=(arena and arena.mid) or {0,0}
-local focus={mid[1]+(R.lookX or 0),R.lookY or 0,mid[2]}
-local eye={mid[1]+(R.side or 58),R.height or 20,mid[2]+(R.back or 17)}
-local dx,dy,dz=eye[1]-focus[1],eye[2]-focus[2],eye[3]-focus[3]
-local dist=math.max(2,math.sqrt(dx*dx+dy*dy+dz*dz))
-local fov=2*math.atan(((R.frameH or 50)/2)/dist)
-return {eye=eye,focus=focus,fov=fov,curve=0}
-end
-
 local function cameraPose(s)
-local base=baseCamera(s.context.arena)
-if s.battle and s.battle.__cbeGeneration==3 and s.battle.double then
-base.fov=math.min(1.5,base.fov*1.28)
+local ctx=s.context
+local free=V.FreeLookCamera
+if s.battle and s.battle.__mtbHub==true then
+local mid=(ctx.arena and ctx.arena.mid) or {0,0}
+local pose={eye={mid[1],8.2,mid[2]-30.0},focus={mid[1],4.4,mid[2]},fov=math.rad(31.5),curve=0}
+return free and free.pose(ctx,pose) or pose
 end
-if s and s.battle and s.battle.__mtbHub==true then
-
-
-
-
-
-
-local mid=(s.context.arena and s.context.arena.mid) or {0,0}
-local pose={
-eye={mid[1],8.2,mid[2]-30.0},
-focus={mid[1],4.4,mid[2]},
-fov=math.rad(31.5),curve=0,
-}
-local adjusted=V.FreeLookCamera and V.FreeLookCamera.pose(s.context,pose)
-return adjusted or pose
+local moving=syncCameraOwnership(s)
+local intro=V.BossIntro and V.BossIntro.active(ctx.battle)
+if intro and moving then
+if free then free.reset() end
+return Camera:opening(ctx,intro.elapsed/math.max(.1,intro.duration))
 end
-if V.BossIntro then
-local intro=V.BossIntro.camera(base,s.context);if intro then if V.FreeLookCamera then V.FreeLookCamera.reset()end;return intro end
+local pose=moving and Camera:pose(ctx) or Camera:still(ctx)
+return free and free.pose(ctx,pose) or pose
 end
-local doubles=V.DoublesRuntime and (V.DoublesRuntime.presentation or V.DoublesRuntime.combat)(s.battle)
-if doubles then
-local cinematic=syncCameraOwnership(s)
-local pose=cinematic and V.DoublesPresenter.camera(base,doubles,s.context)
-or (V.DoublesCamera and V.DoublesCamera.neutral(base)) or base
-
-
-local adjusted=V.FreeLookCamera and V.FreeLookCamera.pose(s.context,pose)
-return adjusted or pose
-end
-if not Camera or not syncCameraOwnership(s) then return base end
-local okClaim,claim=pcall(Camera.claim,Camera,s.context,s.context.phase)
-if not okClaim or claim==false then return base end
-local ok,pose=pcall(Camera.shot,Camera,s.context,s.context.phase,s.context.progress,base,s.context.arena)
-if ok and pose and pose.eye and pose.focus and pose.fov then
-if V.Gen3DeploymentCamera and s.battle and s.battle.__cbeGeneration==3 then
-local deployed=V.Gen3DeploymentCamera.pose(base,V.Gen3Presentation.session,s.context)
-if deployed then pose=deployed end
-end
-return (V.FreeLookCamera and V.FreeLookCamera.pose(s.context,pose)) or pose
-end
-return base
-end
-
 local function project(vp,w,h,x,y,z)
 local cx=vp[1]*x+vp[2]*y+vp[3]*z+vp[4]
 local cy=vp[5]*x+vp[6]*y+vp[7]*z+vp[8]
@@ -180,6 +123,12 @@ if CurrentSprites then pcall(CurrentSprites.begin,CurrentSprites,s.context) end
 return true
 end
 
+local function queueSync(s,on)
+if not s.battle then return end
+s.battle.__cbePresentationQueueSync=on
+s.battle.__cbeQueuedMoves=on and s.context.services.gen1CameraQueueSync==true
+and s.battle.__cbeGeneration~=2 and s.battle.__cbeGeneration~=3 or nil
+end
 function H.begin(battle)
 H.finish("replaced")
 battle=Compat and Compat.prepare(battle) or battle
@@ -190,11 +139,7 @@ s.context.services.gen1CameraQueueSync=H.gen1CameraQueueInstalled==true
 H.session=s
 local ok,why=beginProviders(s)
 if not ok then
-if s.battle then s.battle.__cbePresentationQueueSync=nil end
-
-
-
-
+queueSync(s,nil)
 
 s.started=false
 s.ownershipOnly=false
@@ -211,7 +156,7 @@ log(level,"standalone arena begin failed; retaining safe retry host: %s",tostrin
 return false
 end
 s.started=true
-if s.battle then s.battle.__cbePresentationQueueSync=true end
+queueSync(s,true)
 H.lastError=nil;H.lastUpdateError=nil
 log("info","standalone arena host began: arena=%s actor=current-sprites",tostring(s.context.arena and s.context.arena.id))
 return true
@@ -219,27 +164,10 @@ end
 
 local releaseGen1PresentationFaints
 
-local function emitGen1Camera(s,name,payload)
-if not (s and s.started and s.cameraActive and Camera
-and s.context.services and s.context.services.gen1CameraQueueSync) then return end
-payload=payload or {};payload.battle=s.battle;payload.presentationBoundary=true
-pcall(Camera.event,Camera,s.context,name,payload)
-end
-
-local function syncGen1CameraPhase(s)
-if not s.context.services.gen1CameraQueueSync then return end
-local phase=s.battle and s.battle.phase
-if phase~=s.gen1CameraNativePhase then
-s.gen1CameraNativePhase=phase
-if phase=="menu" then emitGen1Camera(s,"battle.presentation_command") end
-end
-end
-
 function H.updateCamera(dt)
 local s=H.session
 if not (s and s.started and tonumber(dt)) then return end
 if syncCameraOwnership(s) then
-syncGen1CameraPhase(s)
 s.context.services=s.context.services or {}
 s.context.services.cameraFrameClock=true
 pcall(Camera.update,Camera,s.context,math.max(0,math.min(.05,dt)))
@@ -253,15 +181,19 @@ dt=tonumber(dt) or 0
 s.context.progress=(s.context.progress or 0)+dt
 syncBattlers(s)
 
-
-
-
 if releaseGen1PresentationFaints then releaseGen1PresentationFaints(s) end
+local out=s.gen2Sendout
+if out and not out.early and not (V.SingleSendout and V.SingleSendout.holding(out.side)) then
+s.gen2Sendout=nil
+-- The same way out the game takes when its own send-out animation ends: shiny sparkle, cry, HUD.
+out.view.afterSendOut=out.after
+pcall(out.view.endSendOutAnim,out.view)
+s.gen2Settle=out.side
+end
 local frame=V.FrameWork
 if not (s.context.services and s.context.services.presentationFrameClock)
 and not (frame and frame.active and frame.active(s.context.game)) then
 s.context.services.cameraFrameClock=nil
-syncGen1CameraPhase(s)
 if syncCameraOwnership(s) then pcall(Camera.update,Camera,s.context,dt) end
 end
 if Arena then
@@ -277,6 +209,8 @@ log("error","standalone arena update failed: %s",msg)
 end
 end
 end
+if V.SingleSendout then V.SingleSendout.update(s.context,dt) end
+if V.StatusEffects then V.StatusEffects.update(s.context,dt) end
 if CurrentSprites then pcall(CurrentSprites.update,CurrentSprites,s.context,dt) end
 end
 
@@ -319,8 +253,6 @@ if type(source)=="table" then for k,v in pairs(source) do out[k]=v end end
 if type(event)=="table" then
 for k,v in pairs(event) do
 
-
-
 if not (kind=="move" and k=="move" and type(out.move)=="table") then out[k]=v end
 end
 end
@@ -346,8 +278,6 @@ local ok,value=pcall(battle.fxFaintActive,battle,battler)
 active=ok and value==true
 end
 
-
-
 if not active and battler and battler.fainted==true then active=true end
 if active then
 H.presentationFaintEvents=(H.presentationFaintEvents or 0)+1
@@ -371,46 +301,182 @@ local prepared=Compat and Compat.prepare(battle) or battle
 return (Compat and Compat.matches and Compat.matches(s.battle,prepared)) or s.battle==prepared or s.battle==battle
 end
 
-local function emitGen1HitCamera(s,hit)
+-- What the queue is showing right now -------------------------------------------------------
+-- A hit waits for the attack to land, and the next action waits for the last one to play out.
+local LONGEST,AFTER_HIT=8,3
+-- The second blow of a flurry does not wait for the first one to finish hurting.
+local NEXT_BLOW=.5
+local function stageMove(s,side)
+s.acting={side=side,at=s.context.progress or 0}
+end
+local function landed(s,side)
+return not (BattleDirector and BattleDirector.landed) or BattleDirector:landed(s.context,side)
+end
+local function heldFor(s,kind,attacker)
+local a=s.acting
+if not a then return false end
+local now=s.context.progress or 0
+if now-a.at>LONGEST or (a.hitAt and now-a.hitAt>AFTER_HIT) then s.acting=nil;return false end
+if kind=="hit" then return not landed(s,attacker or a.side) end
+if kind=="text" and a.hitAt then return false end
+if BattleDirector and BattleDirector.playing and BattleDirector:playing(s.context) then return true end
+if now-a.at>.1 then s.acting=nil end
+return false
+end
+local function gen1Hit(s,hit)
 if type(hit)~="table" then return end
 local t=tonumber(hit.animType)
-local target=hit.blink or (s.gen1CameraActiveMove and s.gen1CameraActiveMove.target)
+local row=s.gen1Row
+if t==3 or t==6 then return end
+local target=hit.blink
 local side=target and target.isPlayer~=nil and (target.isPlayer and "player" or "enemy")
-or (t and (t<=3 and "player" or "enemy"))
+or (row and (row.attackerIsPlayer and "enemy" or "player")) or (t and (t<=3 and "player" or "enemy"))
 if not side then return end
-emitGen1Camera(s,(t==3 or t==6) and "battle.presentation_reaction" or "battle.presentation_damage",
-{target=target or (s.battle and s.battle[side]),targetSide=side,side=side})
+local payload=takeSemantic(s,"damage",side)
+if not payload then
+-- A held-down victim is hurt again without a new announcement; the second flash of an explosion hurts nobody.
+if not (row and row.__cbeStaged) then return end
+local user=s.battle and s.battle[side=="player" and "enemy" or "player"]
+payload={damage=user and user.trapDamage}
+end
+local out={};for k,v in pairs(payload) do out[k]=v end
+out.battle=s.battle;out.side=side;out.target=out.target or (s.battle and s.battle[side]);out.presentationBoundary=true
+if s.acting then s.acting.hitAt=s.context.progress or 0 end
+H.presentationDamageEvents=(H.presentationDamageEvents or 0)+1
+H.event("battle.presentation_damage",out)
+end
+local CHARGES={XSTATITEM_ANIM=true,XSTATITEM_DUPLICATE_ANIM=true,SLIDE_DOWN_ANIM=true,TELEPORT=true}
+local function gen1Announced(s,row)
+local payloads=s.gen1Payloads
+local own=payloads and payloads[row]
+if own then return own end
+local last=s.gen1Moves and s.gen1Moves[row.attackerIsPlayer and "player" or "enemy"]
+local move=last and last.move
+if not move then return nil end
+if tostring(move.id)==tostring(row.anim) then return last end
+if CHARGES[row.anim] and last.user and last.user.charging then return last,true end
+end
+local function gen1Stage(s,row)
+s.gen1Row=row
+if row.__cbeStaged~=nil then return end
+local payload,charging=gen1Announced(s,row)
+row.__cbeStaged=payload~=nil
+if not payload then return end
+local out={};for k,v in pairs(payload) do out[k]=v end
+out.side=row.attackerIsPlayer and "player" or "enemy"
+out.moveId=out.move and (out.move.index or out.move.id) or row.anim
+out.user=out.user or (s.battle and s.battle[out.side]);out.battle=s.battle
+out.charging=charging;out.presentationBoundary=true
+stageMove(s,out.side)
+H.presentationMoveEvents=(H.presentationMoveEvents or 0)+1
+H.event("battle.presentation_move",out)
+end
+local function gen1Due(self,row)
+if self.waitingUI or (self.waitFrames or 0)>0 or self.waitingSound or self.draining or self.animPlaying then return false end
+if not row.animDelayed then return false end
+return row.animOffDelayed or CAPTURE_ANIMS[row.anim] or (self.animationsOn and self:animationsOn())
+end
+-- Which side's ball is due, once the line announcing it is the one on screen.
+local function gen1Sendout(self)
+local q=self.queue or {}
+local a,b=q[1],q[2]
+if type(a)~="table" then return nil end
+if self.enemySendingOut and a.fn then return "enemy" end
+if self.sendingOut and (a.anim=="POOF_ANIM" or (a.wait and type(b)=="table" and b.anim=="POOF_ANIM")) then return "player" end
 end
 
-local function runGen1CameraQueue(inner,self,...)
+local function recalling(side)
+local C=V.CurrentSpriteModels
+return C and C.recalling and C:recalling(side) or false
+end
+local function gen1Throw(s,self)
+local stage=V.SingleSendout
+if not stage then return false end
+if self.shrinkOut and s.recalled~=self.shrinkOut then
+s.recalled=self.shrinkOut
+V.CurrentSpriteModels:recall(s.context,"player")
+end
+if recalling("player") and not self.current then return true end
+if s.sendout and not stage.active(s.sendout) then s.sendout=nil end
+local side=not s.sendout and gen1Sendout(self)
+if side and recalling(side) then return true end
+if side and s.sendoutTried~=self.queue[1] then
+s.sendoutTried=self.queue[1]
+if stage.begin(s.context,side,self[side] and self[side].mon) then s.sendout=side end
+end
+side=s.sendout
+if not side or self.current then return false end
+local row=self.queue and self.queue[1]
+local sending=side=="player" and self.sendingOut or side=="enemy" and self.enemySendingOut
+if not sending then return stage.opened(side) and stage.settling(side) end
+if type(row)~="table" or row.text then return false end
+if row.anim=="POOF_ANIM" and side=="player" and self.sendingOut then
+if not stage.opened(side) then return true end
+-- The ball opens in the arena; the handheld puff of smoke would only repeat it.
+table.remove(self.queue,1)
+return true
+end
+if row.fn then return stage.holding(side) end
+return false
+end
+
+local function runGen1Queue(inner,self,...)
 local s=H.session
-if not (s and ownsSessionBattle(s,self) and s.context.services.gen1CameraQueueSync) then
+if not (s and ownsSessionBattle(s,self) and s.battle and s.battle.__cbeQueuedMoves) then
 return inner(self,...)
 end
+local held=s.gen1Hit
+if held then
+if heldFor(s,"hit",held.side) then return true end
+s.gen1Hit=nil
+self:applyHitFx(held.hit)
+return true
+end
+if gen1Throw(s,self) then return true end
 local row=not self.current and self.queue and self.queue[1]
-s.gen1CameraInQueue=true;s.gen1CameraHits={}
-local function pack(...)return {n=select("#",...),...}end
-local results=pack(pcall(inner,self,...))
-s.gen1CameraInQueue=nil
-local hits=s.gen1CameraHits;s.gen1CameraHits=nil
-if not results[1] then error(results[2],0) end
--- The native pre-animation delays put the same row back at the head.
--- Announce a move only when that row is actually consumed, once per row.
-if type(row)=="table" and row.anim and not CAPTURE_ANIMS[row.anim]
-and (not self.queue or self.queue[1]~=row) and not row.__cbeCameraPresented then
-row.__cbeCameraPresented=true
-local original=s.gen1CameraPayloads and s.gen1CameraPayloads[row]
-local payload={};for k,v in pairs(type(original)=="table" and original or {}) do payload[k]=v end
-payload.side=row.attackerIsPlayer and "player" or "enemy";payload.moveId=row.anim
-payload.user=payload.user or (s.battle and s.battle[payload.side])
-s.gen1CameraActiveMove=payload
-emitGen1Camera(s,"battle.presentation_move",payload)
-H.gen1CameraMoves=(H.gen1CameraMoves or 0)+1
+-- The handheld shows the blast of an Explosion a second time on its target.
+if type(row)=="table" and row.anim=="MEGA_PUNCH" and s.gen1Row and s.gen1Row.__cbeStaged
+and (s.gen1Row.anim=="EXPLOSION" or s.gen1Row.anim=="SELFDESTRUCT") then table.remove(self.queue,1);return true end
+local idle=not (self.waitingUI or (self.waitFrames or 0)>0 or self.waitingSound or self.draining or self.animPlaying)
+if type(row)=="table" and idle and s.acting then
+local kind=(row.fn or row.ui or row.anim or row.mimicSelect) and "act" or (row.text and "text")
+local was=s.gen1Row
+if row.anim and was and was~=row and was.__cbeStaged and was.anim==row.anim and was.attackerIsPlayer==row.attackerIsPlayer
+and s.acting.hitAt and (s.context.progress or 0)-s.acting.hitAt>=NEXT_BLOW then s.acting=nil;kind=nil end
+if kind and heldFor(s,kind) then return true end
 end
-for _,hit in ipairs(hits or {}) do emitGen1HitCamera(s,hit) end
-return (table.unpack or unpack)(results,2,results.n)
+if idle and s.started and V.StatusCues and V.StatusCues.gen1(s,self) then return true end
+local anim=type(row)=="table" and row.anim and not (CAPTURE_ANIMS[row.anim] and not CHARGES[row.anim])
+if anim and gen1Due(self,row) then gen1Stage(s,row) end
+if type(row)=="table" and idle and row.hitRow then s.gen1Row=row end
+local result=inner(self,...)
+if anim and self.queue and self.queue[1]~=row then gen1Stage(s,row) end
+-- The original animation has landed: the hidden handheld one underneath has nothing left to say.
+if self.animPlaying and s.gen1Row and s.gen1Row.__cbeStaged and s.acting and landed(s,s.acting.side)
+and MoveFXOwnership and MoveFXOwnership.ownsNativeAudio and MoveFXOwnership:ownsNativeAudio(self) then
+for _=1,900 do
+if not self.animPlaying or (self.animPlayer and self.animPlayer.isDone and self.animPlayer:isDone()) then break end
+inner(self,...)
 end
-
+end
+return result
+end
+function H.moveLanded(battle)
+local s=H.session
+return s~=nil and s.acting~=nil and ownsSessionBattle(s,battle) and landed(s,s.acting.side)
+end
+local FREE={["text-pause"]=true,experience=true,level=true,money=true,["win-text"]=true}
+function H.queueHeld(battle)
+local s=H.session
+if not (s and s.acting and ownsSessionBattle(s,battle)) then return false end
+local event=battle.queue and battle.queue[1]
+if type(event)~="table" or FREE[event.kind] then return false end
+local side=BattleSides and BattleSides.value and BattleSides.value(event.side) or event.side
+if event.kind=="damage" then
+return not s.acting.hitAt and heldFor(s,"hit",s.acting.side) or false
+end
+return heldFor(s,event.kind=="message" and "text" or "act")
+end
 local function captureStatus(s)
 if not (s and PlayerTrainer and type(PlayerTrainer.captureStatus)=="function") then return nil end
 local ok,st=pcall(PlayerTrainer.captureStatus,PlayerTrainer,s.context)
@@ -421,10 +487,6 @@ local function captureAnimationActive(s)
 local st=captureStatus(s)
 return st and st.active==true
 end
-
-
-
-
 
 local function stripNativeCapturePrefix(battle,s)
 if not (type(battle)=="table" and type(battle.queue)=="table" and s and s.captureHold and not s.captureHold.stripped) then return 0 end
@@ -442,7 +504,6 @@ table.remove(q,i);removed=removed+1
 elseif row.hitRow or row.hit then
 break
 elseif row.fn then
-
 
 break
 else
@@ -464,20 +525,28 @@ end
 function H.event(name,payload)
 local s=H.session
 if not s then return end
-if s.context.services.gen1CameraQueueSync and name=="battle.move_used" then
-local row=s.battle and s.battle.moveAnimRow
+if name=="battle.turn_started" and s.pendingSemantics then
+s.pendingSemantics.move={player={},enemy={}};s.pendingSemantics.damage={player={},enemy={}}
+end
+if s.battle and s.battle.__cbeQueuedMoves then
+if name=="battle.move_used" then
+local side=semanticSide(s,name,payload)
+s.gen1Moves=s.gen1Moves or {};if side then s.gen1Moves[side]=payload end
+local row=s.battle.moveAnimRow
 if type(row)=="table" then
-s.gen1CameraPayloads=s.gen1CameraPayloads or setmetatable({},{__mode="k"})
-s.gen1CameraPayloads[row]=payload
+s.gen1Payloads=s.gen1Payloads or setmetatable({},{__mode="k"})
+s.gen1Payloads[row]=payload
+end
+return
+elseif name=="battle.damage_dealt" then
+if (tonumber(payload and payload.damage) or 0)>0 then stashSemantic(s,name,payload) end
+return
 end
 end
 if name=="battle.ball_thrown" then
 s.captureHold={active=true,stripped=false,hideUI=true,released=false,caught=type(payload)=="table" and payload.caught or nil}
 H.captureQueueHolds=(H.captureQueueHolds or 0)+1
 end
-
-
-
 
 local gen2=Compat and Compat.isGen2Battle and Compat.isGen2Battle(s.battle)
 local rawQueueSemantic=name=="battle.move_used" or name=="battle.damage_dealt" or name=="battle.fainted"
@@ -486,8 +555,6 @@ and s.battle and s.battle.__cbePresentationQueueSync==true
 if ((gen2 and rawQueueSemantic) or deferGen1Faint) and stashSemantic(s,name,payload) then
 return
 end
-
-
 
 syncBattlers(s)
 if BattleDirector and type(BattleDirector.event)=="function" then
@@ -505,14 +572,9 @@ elseif name=="battle.fainted" or name=="battle.presentation_faint" then s.contex
 elseif name=="battle.battler_switched" then s.context.phase="switch"
 elseif name=="battle.ended" then s.context.phase="exit" end
 
-
-
-
 if CurrentSprites and type(CurrentSprites.event)=="function" then
 pcall(CurrentSprites.event,CurrentSprites,s.context,name,payload)
 end
-if syncCameraOwnership(s) then pcall(Camera.event,Camera,s.context,name,payload) end
-
 
 if name=="battle.presentation_move" or name=="battle.presentation_damage" or name=="battle.presentation_faint" then
 if PlayerTrainer and type(PlayerTrainer.event)=="function" then pcall(PlayerTrainer.event,PlayerTrainer,s.context,name,payload) end
@@ -532,8 +594,6 @@ s.battle=battle;s.context.battle=battle;s.context.game=(battle and battle.game) 
 syncBattlers(s)
 if not (battle and Arena) then return false end
 
-
-
 if not s.started then
 local okBegin,whyBegin=beginProviders(s)
 if not okBegin then
@@ -542,7 +602,7 @@ H.lastError=tostring(whyBegin);persistRenderError("Arena.begin.retry",whyBegin)
 return nil
 end
 s.started=true;s.retryBegin=false;s.beginError=nil
-if s.battle then s.battle.__cbePresentationQueueSync=true end
+queueSync(s,true)
 end
 s.context.services.camera={pose=cameraPose(s)}
 local ok,surface=pcall(Arena.render,Arena,s.context,s.context.arena,function(world)
@@ -582,19 +642,12 @@ s.presented=true;H.frames=H.frames+1
 return surface
 end
 
-
-
-
-
-
-
 function H.renderHubFrame()
 local s=H.session
 local battle=s and s.battle
 if not (battle and battle.__mtbHub==true) then return nil end
 return render(s)
 end
-
 
 function H.renderGen3Frame(battle)
 local s=H.session
@@ -606,8 +659,6 @@ function H.coversSide(battle,side)
 local s=H.session
 local same=s and ((Compat and Compat.matches(s.battle,battle)) or s.battle==battle)
 if not (same and CurrentSprites) or s.failOpen==true then return false end
-
-
 
 local ownsBeforeDraw=s.started and CurrentSprites.mode=="stadium"
 and CurrentSprites.modeId=="cbe:colosseum-pokemon"
@@ -633,9 +684,6 @@ local function captureHidesNativeEnemy(battle)
 if not PlayerTrainer then return false end
 local ctx={battle=battle,game=battle and battle.game}
 
-
-
-
 if type(PlayerTrainer.captureHidesEnemy)=="function" then
 local ok,hidden=pcall(PlayerTrainer.captureHidesEnemy,PlayerTrainer,ctx)
 if ok then return hidden==true end
@@ -646,21 +694,11 @@ local ok,status=pcall(PlayerTrainer.captureStatus,PlayerTrainer,ctx)
 return ok and type(status)=="table" and status.active==true
 end
 
-
-
-
-
 function H.suppressesNativeSide(battle,side)
 if not cbeWorldOwns(battle) then return H.coversSide(battle,side) end
 if side=="enemy" and captureHidesNativeEnemy(battle) then return true end
 
-
-
 return H.coversSide(battle,side)
-end
-
-function H.presentationFor(battle)
-return Compat and Compat.prepare(battle) or battle
 end
 
 local function drawGen2Surface(surface,targetW,targetH)
@@ -673,14 +711,6 @@ love.graphics.setColor(1,1,1,1)
 love.graphics.draw(surface,0,0,0,targetW/w,targetH/h)
 return true
 end
-
-
-
-
-
-
-
-
 
 local function withoutGen2Field(view,battle,fn,fieldW,fieldH)
 local g=love.graphics
@@ -708,7 +738,6 @@ skippedPaper=true
 return
 end
 
-
 if not chromeClear and mode=="fill" and x==0 and y==0 and w==160 and h==144 then return end
 return rectangle(mode,x,y,w,h,...)
 end
@@ -720,12 +749,6 @@ view.drawPic=function(self,mon,back,...)
 local side=back and "player" or "enemy"
 local trainerHidden=V.NativeTrainerSprites and type(V.NativeTrainerSprites.hides)=="function"
 and V.NativeTrainerSprites:hides(battle,side)
-
-
-
-
-
-
 
 local trainerCall=(back and battle and battle.showPlayerBack==true)
 or ((not back) and battle and battle.showEnemyTrainer==true)
@@ -745,9 +768,6 @@ if ownDrawPic~=nil then view.drawPic=ownDrawPic else view.drawPic=nil end
 if not ok then error(res,0) end
 return res
 end
-
-
-
 
 local function withoutBattleField(battle,fn)
 local g=love.graphics
@@ -789,8 +809,6 @@ if g.setScissor then g.setScissor() end
 if g.setShader then g.setShader() end
 if g.setDepthMode then g.setDepthMode() end
 
-
-
 g.clear(0.025,0.075,0.145,1)
 g.pop();pushed=false
 end)
@@ -799,17 +817,6 @@ return ok
 end
 
 local function installGen1FrameIsolation(req)
-
-
-
-
-
-
-
-
-
-
-
 
 local okRenderer,Renderer=pcall(req,"src.render.Renderer")
 if not okRenderer or type(Renderer)~="table" or type(Renderer.endFrame)~="function" then return false end
@@ -829,8 +836,6 @@ local originalDraw=g and g.draw
 local patchedDraw=false
 
 if override and g then
-
-
 
 if g.origin then g.origin() end
 if g.setScissor then g.setScissor() end
@@ -893,9 +898,10 @@ local epoch=H.hitCameraEpoch
 H.hitCameraWrapper=function(self,hit,...)
 if epoch~=H.hitCameraEpoch then return innerHit(self,hit,...) end
 local s=H.session
-if s and ownsSessionBattle(s,self) and s.context.services.gen1CameraQueueSync then
-if s.gen1CameraInQueue then s.gen1CameraHits[#s.gen1CameraHits+1]=hit
-else emitGen1HitCamera(s,hit) end
+if s and ownsSessionBattle(s,self) and s.battle and s.battle.__cbeQueuedMoves then
+local side=s.acting and s.acting.side
+if side and not s.acting.hitAt and heldFor(s,"hit",side) then s.gen1Hit={hit=hit,side=side};return end
+gen1Hit(s,hit)
 end
 return innerHit(self,hit,...)
 end
@@ -907,9 +913,6 @@ local inner=BattleState.drawPicsLayer
 H.picsEpoch=(H.picsEpoch or 0)+1
 local epoch=H.picsEpoch
 H.picsWrapper=function(self,slide,sx,sy,onlySide,skipMenuClip)
-
-
-
 
 if epoch~=H.picsEpoch then
 return inner(self,slide,sx,sy,onlySide,skipMenuClip)
@@ -927,11 +930,6 @@ end
 BattleState.drawPicsLayer=H.picsWrapper
 end
 
-
-
-
-
-
 if type(BattleState.updateQueue)=="function" and BattleState.updateQueue~=H.updateQueueWrapper then
 local inner=BattleState.updateQueue
 H.updateQueueEpoch=(H.updateQueueEpoch or 0)+1
@@ -947,13 +945,10 @@ end
 if not s.captureHold.released then
 s.captureHold.released=true
 
-
-
 if type(self.shown)=="table" then self.shown={} end
 self.msgHold=nil;self.msgPrompt=nil
 end
 local result=inner(self,...)
-
 
 if self.current or self.waitingUI or self.waitingSound or not result then
 s.captureHold.hideUI=false
@@ -970,13 +965,11 @@ H.gen1FaintQueueHolds=(H.gen1FaintQueueHolds or 0)+1
 return true
 end
 end
-return runGen1CameraQueue(inner,self,...)
+return runGen1Queue(inner,self,...)
 end
 BattleState.updateQueue=H.updateQueueWrapper
+if V.StatusCues then V.StatusCues.installGen1(BattleState) end
 end
-
-
-
 
 if type(BattleState.drawTextArea)=="function" and BattleState.drawTextArea~=H.textWrapper then
 local inner=BattleState.drawTextArea
@@ -990,10 +983,6 @@ end
 BattleState.drawTextArea=H.textWrapper
 end
 
-
-
-
-
 if type(BattleState.bottomUIVisible)=="function" and BattleState.bottomUIVisible~=H.bottomWrapper then
 local inner=BattleState.bottomUIVisible
 H.bottomEpoch=(H.bottomEpoch or 0)+1;local epoch=H.bottomEpoch
@@ -1005,10 +994,6 @@ return inner(self,...)
 end
 BattleState.bottomUIVisible=H.bottomWrapper
 end
-
-
-
-
 
 if type(BattleState.statusHUDVisible)=="function" and BattleState.statusHUDVisible~=H.statusWrapper then
 local inner=BattleState.statusHUDVisible
@@ -1022,12 +1007,6 @@ end
 BattleState.statusHUDVisible=H.statusWrapper
 end
 
-
-
-
-
-
-
 if type(BattleState.drawPanel)=="function" and BattleState.drawPanel~=H.panelWrapper then
 local inner=BattleState.drawPanel
 H.panelEpoch=(H.panelEpoch or 0)+1;local epoch=H.panelEpoch
@@ -1040,11 +1019,6 @@ end
 BattleState.drawPanel=H.panelWrapper
 end
 
-
-
-
-
-
 if Compat and Compat.current and Compat.current()==2
 and type(BattleState.advanceQueue)=="function"
 and BattleState.advanceQueue~=H.queueWrapper then
@@ -1054,13 +1028,36 @@ local epoch=H.queueEpoch
 H.queueWrapper=function(self,...)
 if epoch~=H.queueEpoch then return inner(self,...) end
 local s=H.session
+local out=s and s.gen2Sendout
+if out and out.view==self then
+if out.early and self.pendingSendOut then self.pendingSendOut=nil;self:startSendOut(out.side,out.after.mon) end
+if not out.early then return true end
+end
+local leaving=s and s.started and not (out and out.view==self) and ownsSessionBattle(s,self) and self.queue and self.queue[1]
+if leaving and type(leaving)=="table" and (leaving.kind=="send" or leaving.kind=="sendout") and not leaving.__cbeRecall then
+leaving.__cbeRecall=true
+local side=leaving.kind=="sendout" and "player" or (BattleSides and BattleSides.value and BattleSides.value(leaving.side) or leaving.side)
+local standing=self.activeMon and self:activeMon(side)
+if standing and standing~=leaving.mon and (tonumber(standing.hp) or 0)>0 then V.CurrentSpriteModels:recall(s.context,side) end
+end
+if leaving and (V.CurrentSpriteModels:recalling("player") or V.CurrentSpriteModels:recalling("enemy")) then return true end
+if s and s.started and CurrentSprites and ownsSessionBattle(s,self) then
+local falling=self.queue and self.queue[1]
+if type(falling)=="table" and falling.kind=="faint" and not falling.slid
+and CurrentSprites:reacting(BattleSides and BattleSides.value and BattleSides.value(falling.side) or falling.side) then return true end
+if CurrentSprites:faintPresentationBusy(s.context) then return true end
+end
+if s and s.gen2Settle then
+if V.SingleSendout and V.SingleSendout.settling(s.gen2Settle) and ownsSessionBattle(s,self) then return true end
+s.gen2Settle=nil
+end
 if s and ownsSessionBattle(s,self) and s.captureHold then
 if captureAnimationActive(s) then return true end
 if not s.captureHold.released then s.captureHold.released=true end
-
-
 s.captureHold.hideUI=false;s.captureHold=nil
 end
+if H.queueHeld(self) then return true end
+if s and s.started and V.StatusCues and ownsSessionBattle(s,self) and V.StatusCues.gen2(s,self) then return true end
 local event=self.queue and self.queue[1]
 if s and type(event)=="table" then
 local battle=Compat and Compat.prepare(self) or self
@@ -1071,15 +1068,16 @@ local side=BattleSides and BattleSides.value and BattleSides.value(event.side) o
 if event.kind=="move" and not event.missed and not event.__cbePortableActorMove then
 event.__cbePortableActorMove=true
 H.presentationMoveEvents=H.presentationMoveEvents+1
+s.blast=(event.move=="EXPLOSION" or event.move=="SELFDESTRUCT") and side or nil
+stageMove(s,side)
 H.event("battle.presentation_move",visiblePayload(s,liveBattle,"move",side,event))
 elseif event.kind=="damage" and side and not event.__cbePortableActorDamage then
 event.__cbePortableActorDamage=true
 H.presentationDamageEvents=H.presentationDamageEvents+1
-H.event("battle.presentation_damage",visiblePayload(s,liveBattle,"damage",side,event))
+if s.acting then s.acting.hitAt=s.context.progress or 0 end
+-- Whoever blows itself up goes down with the blast, not with a flinch of its own.
+if side~=s.blast then H.event("battle.presentation_damage",visiblePayload(s,liveBattle,"damage",side,event)) end
 elseif event.kind=="faint" and side and not event.__cbePortableActorFaint then
-
-
-
 
 event.__cbePortableActorFaint=true
 H.presentationFaintEvents=H.presentationFaintEvents+1
@@ -1087,9 +1085,39 @@ H.event("battle.presentation_faint",visiblePayload(s,liveBattle,"faint",side,eve
 end
 end
 end
-return inner(self,...)
+local result=inner(self,...)
+-- A long "sent out" line turns a page first. The throw belongs to the line, not to its last page.
+local pending=self.pendingSendOut
+if pending and s and s.started and H.session==s and not s.gen2Sendout and ownsSessionBattle(s,self)
+and V.SingleSendout and V.SingleSendout.begin(s.context,pending.side,pending.mon) then
+self.picHidden[pending.side]=true
+s.gen2Sendout={view=self,side=pending.side,early=true,after={side=pending.side,mon=pending.mon,shiny=pending.mon and pending.mon.shiny and true}}
+end
+return result
 end
 BattleState.advanceQueue=H.queueWrapper
+if V.StatusCues then V.StatusCues.install() end
+end
+if Compat and Compat.current and Compat.current()==2
+and type(BattleState.startSendOut)=="function" and type(BattleState.finishSendOut)=="function"
+and BattleState.startSendOut~=H.sendOutWrapper then
+local inner=BattleState.startSendOut
+H.sendOutEpoch=(H.sendOutEpoch or 0)+1
+local epoch=H.sendOutEpoch
+H.sendOutWrapper=function(self,side,mon,...)
+local s=H.session
+if epoch~=H.sendOutEpoch or not (s and s.started and ownsSessionBattle(s,self)) then return inner(self,side,mon,...) end
+local early=s.gen2Sendout
+if early and early.early and early.side==side and early.view==self then early.early=nil
+elseif not (V.SingleSendout and V.SingleSendout.begin(s.context,side,mon)) then return inner(self,side,mon,...)
+else early=nil end
+self.picHidden[side]=true
+self.faintSlide=nil
+self.ballRows.player=false;self.ballRows.enemy=false
+s.gen2Sendout=early or {view=self,side=side,after={side=side,mon=mon,shiny=mon and mon.shiny and true}}
+return true
+end
+BattleState.startSendOut=H.sendOutWrapper
 end
 
 if BattleState.draw~=H.drawWrapper then
@@ -1114,12 +1142,9 @@ drawGen2Surface(surface)
 return withoutGen2Field(self,battle,function() return inner(self,unpack(args)) end)
 end
 self.letterboxWhite=false
+H.blackout(battle,surface)
 love.graphics.clear(0,0,0,0)
 local results={withoutBattleField(self,function() return inner(self,unpack(args)) end)}
-
-
-
-
 
 local renderer=(battle and battle.game and battle.game.renderer) or (self.game and self.game.renderer)
 if renderer and type(renderer.setWorldOverride)=="function" then
@@ -1128,9 +1153,6 @@ end
 return unpack(results)
 end
 if owns then
-
-
-
 
 local renderer=(battle and battle.game and battle.game.renderer) or (self.game and self.game.renderer)
 if renderer and type(renderer.setWorldOverride)=="function" then renderer:setWorldOverride(nil) end
@@ -1146,11 +1168,21 @@ self.letterboxWhite=nil
 return inner(self,unpack(args))
 end
 BattleState.draw=H.drawWrapper
+-- The game darkens its own small picture after a loss; the arena around it has to go dark with it.
+function H.blackout(battle,surface)
+local stack=battle and battle.blackoutBlank and battle.game and battle.game.stack
+local veil=stack and stack.top and stack:top()
+if type(veil)~="table" or veil==battle or veil.phase~="out" or not tonumber(veil.t) or not tonumber(veil.frames) then return end
+veil.draw=function() end
+local steps=math.max(2,math.floor(veil.frames/8))
+local alpha=math.min(1,math.floor(veil.t/(veil.frames/steps))/(steps-1))
+local g=love.graphics
+local before=g.getCanvas()
+g.push("all");g.reset();g.setCanvas(surface);g.setColor(0,0,0,alpha)
+g.rectangle("fill",0,0,surface:getDimensions())
+g.pop();g.setCanvas(before)
 end
-
-
-
-
+end
 
 if type(BattleState.drawWidescreen)=="function" and BattleState.drawWidescreen~=H.wideWrapper then
 local inner=BattleState.drawWidescreen
@@ -1174,8 +1206,6 @@ return withoutGen2Field(self,battle,function() return inner(self,w,h,unpack(args
 end
 if owns and Compat and Compat.isGen2Battle(battle) then
 
-
-
 drawSafeFailureBase()
 return withoutGen2Field(self,battle,function() return inner(self,w,h,unpack(args)) end,w,h)
 end
@@ -1192,13 +1222,24 @@ function H.finish(reason)
 if V.BossIntro then V.BossIntro.finish(reason or "arena closed") end
 local s=H.session
 if not s then return end
+local out=s.gen2Sendout
+if out then
+s.gen2Sendout=nil
+if not out.early then
+out.view.afterSendOut=out.after
+pcall(out.view.endSendOutAnim,out.view)
+end
+end
+if V.SingleSendout then V.SingleSendout.finish() end
+if V.StatusEffects then V.StatusEffects.finish() end
 if CurrentSprites then pcall(CurrentSprites.finish,CurrentSprites,s.context,reason) end
 if Camera and s.cameraActive then pcall(Camera.finish,Camera,s.context,reason) end
 if Arena then pcall(Arena.finish,Arena,s.context,reason) end
-if s.battle then s.battle.__cbePresentationQueueSync=nil end
+queueSync(s,nil)
 if Compat then Compat.release(s.battle) end
 H.session=nil
 if V.FreeLookCamera then V.FreeLookCamera.reset() end
+if V.MoveFXExtractor and V.MoveFXExtractor.trim then pcall(V.MoveFXExtractor.trim) end
 end
 
 function H.status()

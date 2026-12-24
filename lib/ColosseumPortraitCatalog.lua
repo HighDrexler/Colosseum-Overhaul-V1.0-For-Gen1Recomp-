@@ -1,11 +1,3 @@
-
-
-
-
-
-
-
-
 local V=... or {}
 local Names=V.names or V.ColosseumDexNames or {}
 local PortraitIndex=assert(V.portraitIndex or V.ColosseumPortraitIndex,
@@ -41,15 +33,6 @@ if not face then return 0 end
 return P.multiFrames[face] or 1
 end
 
-function P.sourceFace(dex)
-dex=dexNumber(dex)
-if not dex then return nil end
-if dex==201 then return "face201a" end
-local face=PortraitIndex.faceForDex(dex)
-if not face then return nil end
-return ("face%03d"):format(face)
-end
-
 function P.assetPath(dex,frame,shiny)
 dex=dexNumber(dex)
 if not dex then return nil end
@@ -63,10 +46,6 @@ end
 
 function P.supported(dex) return dexNumber(dex)~=nil end
 
-
-
-
-
 function P.dexForSpecies(species)
 local direct=dexNumber(species)
 if direct then return direct end
@@ -74,19 +53,10 @@ if species==nil then return nil end
 return speciesToDex[tostring(species):upper()]
 end
 
-
-
-
-
 function P.dexForMon(game,mon)
 mon=type(mon)=="table" and (type(mon.mon)=="table" and mon.mon or mon) or nil
 if not mon then return nil end
 local species=mon.species or mon.id
-
-
-
-
-
 
 local dex
 if type(species)=="string" then
@@ -107,8 +77,6 @@ end
 dex=dexNumber(def.nationalDex) or dexNumber(def.dex) or dexNumber(def.number)
 if dex then return dex end
 end
-
-
 
 return dexNumber(mon.nationalDex) or dexNumber(mon.speciesIndex)
 or dexNumber(mon.dexNumber) or dexNumber(mon.dex)

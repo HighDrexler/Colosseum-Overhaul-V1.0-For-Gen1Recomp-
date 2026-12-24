@@ -1,7 +1,3 @@
-
-
-
-
 local groups={}
 local function V(x,y,z,u,v,r,g,b,a)
 return {x,y,z,u or 0,v or 0,r or 1,g or 1,b or 1,a or 1}
@@ -38,8 +34,6 @@ local WATER_B='cache/stages/water/source/tex_0cdb60_256x256_f14.rgba'
 local STONE='cache/stages/water/source/tex_05db60_512x512_f14.rgba'
 local ROCK='cache/stages/d2_crater/textures/tex_0ce920_256x256_f14.rgba'
 
-
-
 local sky=G('sky',nil,nil,nil,{1,1,1},false)
 sky.useDiffuseLighting=false
 local latitudes={-.20,-.06,0,.018,.055,.10,.18,.32,.55,.86,math.pi*.5}
@@ -48,7 +42,6 @@ local function skyPoint(a,e)
 local y=math.sin(e);local r=math.cos(e)*skyRadius
 local u=math.max(0,math.min(1,y/.70));u=u*u*(3-2*u)
 local c={.285+(.075-.285)*u,.430+(.205-.430)*u,.520+(.365-.520)*u}
-
 
 local bank=math.max(0,math.cos(a*3+.55)*.55+math.sin(a*7-1.2)*.30+.15)
 local cloud=bank*math.max(0,1-math.abs(y-.065)/.07)*.19
@@ -61,23 +54,11 @@ Q(sky,skyPoint(a,latitudes[l]),skyPoint(b,latitudes[l]),
 skyPoint(b,latitudes[l+1]),skyPoint(a,latitudes[l+1]))
 end end
 
-
-
-
 local WATER_Y=-3.8
 local ocean=G('ocean',WATER_A,256,256,{.14,.30,.39},false)
 ocean.flow=1
 local rings={0,50,100,160,250,400,650,1100,2000,3500,6000}
 for i=1,#rings-1 do RING(ocean,0,0,rings[i],rings[i+1],WATER_Y,96,.0055) end
-
-
-
-
-
-
-
-
-
 
 local battleDistance=math.sqrt(9.6^2+35^2)
 local spread=math.max(9,math.min(16,(battleDistance/.36)*.28))*.36
@@ -95,8 +76,6 @@ local SINGLE_PADS={
 {kind='pokemon',slot='enemy-single',cx=19.2,cz=-70,r=68},
 }
 
-
-
 local tops=G('platform-tops',nil,nil,nil,{1,.97,.90})
 local edges=G('platform-edges',nil,nil,nil,{.88,.88,.84})
 tops.ambient={.53,.53,.48};edges.ambient={.45,.48,.45}
@@ -111,7 +90,6 @@ local supports=side==1 and {BATTLE_PADS[1],BATTLE_PADS[2],BATTLE_PADS[5],SINGLE_
 or {BATTLE_PADS[3],BATTLE_PADS[4],BATTLE_PADS[6],SINGLE_PADS[2]}
 local outline={};local n=128;local seed=side*2.31
 
-
 for j=0,n-1 do
 local a=j*math.pi*2/n;local ux,uz=math.cos(a),math.sin(a);local radius=0
 for _,pad in ipairs(supports) do
@@ -123,7 +101,6 @@ end
 radius=radius*(1+.006*(1+math.sin(a*5+seed))+.004*(1+math.cos(a*3-seed)))
 local x,z=cx+ux*radius,cz+uz*radius
 
-
 local inner=sign*(x*nx+z*nz)
 if inner<4 then x=x+sign*nx*(4-inner);z=z+sign*nz*(4-inner) end
 outline[#outline+1]={x,z}
@@ -134,7 +111,6 @@ local mott=.013*math.sin(x*.10+seed)*math.cos(z*.08)+.009*math.sin(x*.035-z*.065
 local edge=math.max(0,(t-.72)/.28)
 return V(x,0,z,0,0,.77+mott-.045*edge,.72+mott-.036*edge,.57+mott-.021*edge,1)
 end
-
 
 local rings={0,.20,.40,.60,.78,1}
 for k=1,#rings-1 do for j=1,n do
@@ -172,13 +148,11 @@ Q(foam,f(q,j,false),f(r,j+1,false),f(r,j+1,true),f(q,j,true))
 end
 end
 
-
 local shoal=G('shoals',WATER_B,256,256,{.14,.37,.42},true)
 shoal.alpha=.10;shoal.flow=.25
 for _,p in ipairs({{-107,19,26,57},{105,26,24,52},{-157,103,31,70},{149,-108,34,76}}) do
 RING(shoal,p[1],p[2],p[3],p[4],WATER_Y+.045,40,.007,{.70,.95,1,.60},0)
 end
-
 
 local rock=G('basalt-stacks',ROCK,256,256,{.42,.49,.53})
 local coast=G('basalt-shores',ROCK,256,256,{.35,.44,.48})
@@ -224,8 +198,6 @@ for i,p in ipairs(islands) do
 stack(p[1],p[2],p[3],p[4],p[5],p[6])
 if i<=8 then stack(p[1]+p[3]*1.18,p[2]+p[4]*.45,p[3]*.56,p[4]*.64,p[5]*.35,p[6]+19) end
 end
-
-
 
 local ruins=G('shore-masonry',STONE,512,512,{.43,.51,.54})
 local function block(cx,cz,w,d,h,yaw)

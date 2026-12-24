@@ -1,8 +1,3 @@
-
-
-
-
-
 local V=... or {}
 local Identity=assert(V.ColosseumDexIdentity or V.IdentityCompat,"ColosseumDexIdentity dependency required")
 local OwnedSidecar=V.ColosseumDexOwnedSidecar or V.OwnedPokemonSidecar
@@ -57,9 +52,6 @@ elseif type(identity)=="string" then
 row=byId and byId[identity]
 if not row then local dex=tonumber(identity);if dex then row=byDex and byDex[dex] end end
 elseif type(identity)=="table" then
-
-
-
 
 local claimedDex=tonumber(identity.dex or identity.number)
 local claimedId=identity.id or identity.species
@@ -157,8 +149,6 @@ end
 return {route="extended-sidecar",dex=dex,species=id,key=dexKey(dex),stableKey=rowStable(row),field=kind}
 end
 
-
-
 function C.markExtended(save,generation,registry,identity,kind)
 local route,err=C.markRoute(generation,registry,identity,kind);if not route then return nil,err end
 if route.route~="extended-sidecar" then
@@ -199,8 +189,6 @@ if mon.isEgg~=true then out[dex]="owned-sidecar-invariant" end
 end
 end
 
-
-
 local function add(mon)
 if type(mon)~="table" or mon.isEgg==true then return end
 local row=select(1,resolve(registry,mon.species))
@@ -222,9 +210,6 @@ end
 return out
 end
 
-
-
-
 function C.reconcileOwned(save,generation,registry)
 local doc,err=C.document(save,generation,registry);if not doc then return nil,err end
 local owned,oerr=ownedExtendedDexes(save,generation,registry);if not owned then return nil,oerr end
@@ -239,9 +224,6 @@ if not changed then return save,nil,{changed=false} end
 local out=copy(save or {});out.modData=out.modData or {};out.modData[C.BUCKET]=doc
 return out,doc,{changed=true}
 end
-
-
-
 
 function C.snapshot(save,generation,registry)
 generation=tonumber(generation)
@@ -263,7 +245,6 @@ local seen,caught,stateSource
 if isNative then
 caught=nativeCaught[id]==true
 seen=nativeSeen[id]==true
-
 
 if generation==1 and caught then seen=true end
 stateSource="native-pokedex"
@@ -289,10 +270,6 @@ end
 local function blockedDexes(limit)
 local out={};for dex=limit+1,C.MAX_DEX do out[#out+1]=dex end;return out
 end
-
-
-
-
 
 function C.catalog(snapshot,mode,opts)
 if type(snapshot)~="table" or type(snapshot.rowsByDex)~="table" then return fail("invalid-dex-snapshot","snapshot","snapshot required") end
@@ -336,26 +313,6 @@ end
 return out
 end
 
-
-
-
-function C.navigate(rows,index,delta,opts)
-local n=type(rows)=="table" and #rows or 0
-if n==0 then return 1,0 end
-opts=opts or {};index=math.max(1,math.min(n,math.floor(tonumber(index) or 1)))
-delta=math.floor(tonumber(delta) or 0)
-if opts.page then delta=delta*(tonumber(opts.pageSize) or 7) end
-local nextIndex=index+delta
-if opts.wrap then nextIndex=((nextIndex-1)%n)+1
-else nextIndex=math.max(1,math.min(n,nextIndex)) end
-local visible=math.max(1,math.floor(tonumber(opts.visibleRows) or 7))
-local scroll=math.max(0,math.min(nextIndex-1,math.max(0,n-visible)))
-return nextIndex,scroll
-end
-
-
-
-
 function C.presentation(registry,identity,generation)
 local row,err=resolve(registry,identity);if not row then return nil,err end
 local dex=rowDex(row);local src=row.sourceDef or {}
@@ -364,9 +321,6 @@ stableKey=rowStable(row),types=copy(row.types or {}),storageClass=Identity.stora
 sourceKind=row.sourceKind,displayOnly=true,index=nil,
 spriteFront=src.spriteFront,spriteBack=src.spriteBack,icon=src.icon}
 end
-
-
-
 
 function C.detail(snapshotRow,generation,opts)
 opts=opts or {};generation=tonumber(generation)
@@ -412,28 +366,6 @@ AREA={available=area,blocker=area and nil or "no source-backed host nest/area pr
 }
 end
 
-
-
-function C.gen1RawDexWriteRisk(dex)
-dex=tonumber(dex)
-if not dex or dex%1~=0 or dex<1 then return nil,"invalid dex" end
-local bit=dex-1;local byte=math.floor(bit/8);local bitInByte=bit%8
-local ownedOffset=byte;local seenOffset=19+byte
-local function region(off)
-if off<19 then return "owned-array" end
-if off<38 then return "seen-array" end
-if off==38 then return "numBagItems" end
-return "later-main-data"
-end
-local status
-if dex<=151 then status="native"
-elseif byte==18 then status="invalid-padding-bit"
-else status="corrupts-neighboring-native-data" end
-return {dex=dex,status=status,bitIndex=bit,byteIndex=byte,bitInByte=bitInByte,
-ownedWriteOffset=ownedOffset,ownedWriteRegion=region(ownedOffset),
-seenWriteOffset=seenOffset,seenWriteRegion=region(seenOffset)}
-end
-
 C.HOST_SEAMS={
 [1]={
 {id="dex.catalog",source="src/ui/PokedexMenu.lua",anchor="for species, def in pairs(game.data.pokemon) do",
@@ -467,7 +399,6 @@ requirement="lazily persist expandedNationalDexV1 in modData/unknown save fields
 },
 }
 
-function C.hostSeams(generation)return copy(C.HOST_SEAMS[tonumber(generation)] or {})end
 C.resolve=resolve
 C.dexKey=dexKey
 C.deepCopy=copy

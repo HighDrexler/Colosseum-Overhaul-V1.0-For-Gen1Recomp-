@@ -1,14 +1,5 @@
-
-
-
 local P={}
 local function clamp(n,a,b) return math.max(a,math.min(b,n)) end
-
-
-
-
-
-
 
 local mobileRuntime
 function P.isMobile()
@@ -23,7 +14,6 @@ end
 return mobileRuntime
 end
 
-
 P.MOBILE_PILL_BAND=.135
 function P.bottomReserve(sw,sh,ctx,kind)
 local override=ctx and tonumber(ctx.dialogueBottomReserve)
@@ -31,6 +21,96 @@ if override then return math.max(0,override) end
 if P.isMobile() then return math.min(sw,sh)*P.MOBILE_PILL_BAND end
 if kind=="battle" then return 0 end
 return clamp(sh*.03,8,40)
+end
+-- The border style of the player's choice, along a window's own outline and in the colour that is set. Returns false
+-- for the standard look, whose lines every window draws itself.
+-- `cut` is a window with cut corners, `round` one with round ones, `open` one whose right side runs off the picture.
+function P.borderStyle() return 'classic' end
+local line={}
+local function outline(kind,x,y,w,h,c,inset)
+x,y,w,h=x+inset,y+inset,w-inset*2,h-inset*2
+c=clamp(c-inset*.586,0,math.min(w,h)*.5)
+local n=0
+local function put(px,py) line[n+1],line[n+2]=px,py;n=n+2 end
+local r,b=x+w,y+h
+if kind=='open' then
+put(r,b);put(x+c,b);put(x,b-c);put(x,y+c);put(x+c,y);put(r,y)
+elseif kind=='round' and c>0 then
+for q=0,3 do
+local cx,cy=(q==0 or q==3) and x+c or r-c,q<2 and y+c or b-c
+for i=0,3 do
+local a=math.pi+q*math.pi/2+i*math.pi/6
+put(cx+math.cos(a)*c,cy+math.sin(a)*c)
+end
+end
+else
+put(x+c,y);put(r-c,y);put(r,y+c);put(r,b-c);put(r-c,b);put(x+c,b);put(x,b-c);put(x,y+c)
+end
+for i=#line,n+1,-1 do line[i]=nil end
+return n
+end
+local function stroke(g,kind)
+if kind=='open' then g.line(line) else g.polygon('line',line) end
+end
+local PERIOD={dashed=11,dotted=7,striped=9,checker=4}
+function P.border(g,kind,x,y,w,h,c,u)
+local style=P.borderStyle()
+local period=PERIOD[style]
+if not (period or style=='double' or style=='bold' or style=='minimal') then return false end
+local inset=3*u
+if style=='minimal' then
+g.setLineWidth(1.6*u);g.line(x+c+inset,y+h-inset,x+w-(kind=='open' and 0 or c+inset),y+h-inset)
+return true
+end
+local n=outline(kind,x,y,w,h,c,style=='bold' and inset*.7 or inset)
+if style=='bold' then g.setLineWidth(3.4*u);stroke(g,kind);return true end
+if style=='double' then
+g.setLineWidth(1.3*u);stroke(g,kind)
+outline(kind,x,y,w,h,c,inset+3.4*u);stroke(g,kind)
+return true
+end
+-- The marks are spread so that they come out even around the whole window.
+period=period*u
+local last=kind=='open' and n-2 or n
+local total=0
+for at=1,last,2 do
+local j=at+2>n and 1 or at+2
+total=total+math.sqrt((line[j]-line[at])^2+(line[j+1]-line[at+1])^2)
+end
+local count=math.max(8,math.floor(total/period+.5))
+if style=='checker' then count=count+count%2 end
+period=total/count
+g.setLineWidth(1.7*u)
+local at,k=0,0
+for i=1,last,2 do
+local j=i+2>n and 1 or i+2
+local x1,y1=line[i],line[i+1]
+local dx,dy=line[j]-x1,line[j+1]-y1
+local length=math.sqrt(dx*dx+dy*dy)
+if length>1e-6 then
+dx,dy=dx/length,dy/length
+while at<length-1e-6 do
+local px,py=x1+dx*at,y1+dy*at
+if style=='dashed' then
+local to=math.min(period*.6,length-at)
+g.line(px,py,px+dx*to,py+dy*to)
+elseif style=='dotted' then g.circle('fill',px,py,1.25*u,8)
+else
+local a=math.min(style=='checker' and period or period*.42,length-at)
+local lean=style=='striped' and math.min(period*.42,math.max(0,length-at-a)) or 0
+local deep=style=='striped' and 3.6*u or period
+local ox,oy=0,0
+if style=='checker' and k%2==1 then ox,oy=-dy*period,dx*period end
+px,py=px+ox,py+oy
+g.polygon('fill',px,py,px+dx*a,py+dy*a,px+dx*(a+lean)-dy*deep,py+dy*(a+lean)+dx*deep,
+px+dx*lean-dy*deep,py+dy*lean+dx*deep)
+end
+at=at+period;k=k+1
+end
+at=at-length
+end
+end
+return true
 end
 function P.runoffPanel(ctx,x,y,w,h,headerH)
 local g=ctx.g
@@ -40,17 +120,18 @@ g.setColor(0.00,0.01,0.015,0.34)
 g.polygon("fill",x+5,y+3,right,y+3,right,y+h+3,x+5,y+h+3,
 x,y+h-2,x,y+8)
 
-
 ctx.setUIColor("surface",0.030,0.105,0.108,0.88)
 g.polygon("fill",x+5,y,right,y,right,y+h,x+5,y+h,x,y+h-5,x,y+5)
 ctx.setUIColor("surface",0.040,0.175,0.165,0.80)
 g.polygon("fill",x+4,y+3,right,y+3,right,y+headerH,x+7,y+headerH,
 x+3,y+headerH-4)
 ctx.setUIColor("trim",0.36,0.63,0.61,0.95)
+if not P.border(g,'open',x,y,right-x,h,5,.28) then
 g.setLineWidth(1.2)
 g.line(x+6,y,right,y)
 g.line(x+6,y+h,right,y+h)
 g.line(x,y+6,x,y+h-6)
+end
 ctx.setUIColor("trim",0.12,0.45,0.38,0.86)
 g.rectangle("fill",x+8,y+headerH,right-x-10,1)
 end
@@ -64,7 +145,8 @@ ctx.setUIColor("accent",1.00,0.34,0.16,1)
 g.polygon("fill",x+5,y+h*0.5,x+1,y+h*0.22,x+1,y+h*0.78)
 end
 
-function P.consolePanel(ctx,x,y,w,h,u)
+-- `plain` is for the rows of a list: their edge keeps the colour, but the pattern belongs to the window around them.
+function P.consolePanel(ctx,x,y,w,h,u,plain)
 local g=ctx.g
 local c=13*u
 
@@ -82,6 +164,7 @@ x+w-c,y+h,x+c,y+h,x,y+h-c,x,y+c
 )
 
 ctx.setUIColor("trim",0.50,0.52,0.47,0.90)
+if not plain and P.border(g,'cut',x,y,w,h,c,u) then return end
 g.setLineWidth(math.max(1,1.4*u))
 g.line(x+c+3*u,y+3*u,x+w-c-3*u,y+3*u)
 g.line(x+4*u,y+c+2*u,x+4*u,y+h-c-2*u)
@@ -113,10 +196,6 @@ local full1=tostring(sourceLines[1] or ""):gsub("","")
 local full2=tostring(sourceLines[2] or ""):gsub("","")
 local fullCombined=full1
 if full2~="" then fullCombined=(full1.." "..full2):gsub("%s+"," ") end
-
-
-
-
 
 local maximumContent=math.max(1,maxW-padX*2-cursorSpace)
 local joinRows=full2~="" and ctx.measure(f,fullCombined)<=maximumContent
@@ -169,8 +248,6 @@ local desiredW=math.max(standardW,maxLineW+padX*2+cursorSpace)
 local w=clamp(desiredW,minW,maxW)
 local contentW=math.max(1,w-padX*2-cursorSpace)
 
-
-
 while maxLineW>contentW and drawSize>9 do
 drawSize=drawSize-1
 f=font(drawSize)
@@ -197,9 +274,7 @@ else
 y=sh-h-clamp(18*u,13,34)-math.max(0,tonumber(ctx.dialogueLift) or 0)-reserve
 end
 
-
 y=math.max(margin,y)
-
 
 y=y+(sh-y)*clamp(tonumber(ctx.dialogueSlide) or 0,0,1)
 
@@ -252,8 +327,6 @@ local a=clamp(alpha,0,1)
 G.push("all")
 G.origin()
 
-
-
 G.setColor(0.01,0.015,0.02,0.42*a)
 roundedRect("fill",x+math.max(2,math.floor(3*uiScale)),
 y+math.max(2,math.floor(4*uiScale)),w,h,math.max(7,math.floor(12*uiScale)))
@@ -265,19 +338,16 @@ roundedRect("fill",x+inset,y+inset,w-inset*2,h-inset*2,
 math.max(5,math.floor(9*uiScale)))
 
 ctx.setUIColor("trim",0.44,0.68,0.68,0.94*a)
+if not P.border(G,'round',x,y,w,h,math.max(7,math.floor(12*uiScale)),uiScale) then
 G.setLineWidth(math.max(1.5,2*uiScale))
 roundedRect("line",x+inset,y+inset,w-inset*2,h-inset*2,
 math.max(5,math.floor(9*uiScale)))
-
-
+end
 
 G.setColor(0.20,0.62,0.57,0.78*a)
 G.rectangle("fill",x+math.floor(20*uiScale),y+inset,
 math.max(1,w-math.floor(40*uiScale)),math.max(1,math.floor(2*uiScale)))
 G.pop()
-
-
-
 
 local glyphH=textFont and textFont:getHeight() or textSize
 local weight=ctx.textWeight()
@@ -340,8 +410,6 @@ local function polygon(...) ctx.g.polygon("fill",...) end
 local g=ctx.g
 local c=7*u
 
-
-
 ctx.setUIColor("trim",0.18,0.20,0.19,1)
 g.polygon("fill",
 x,y+c, x+c,y, x+4*u,y+4*u, x+4*u,y+size-4*u,
@@ -350,12 +418,10 @@ g.polygon("fill",
 x+size,y+c, x+size-c,y, x+size-4*u,y+4*u,
 x+size-4*u,y+size-4*u, x+size-c,y+size, x+size,y+size-c)
 
-
 ctx.setUIColor("trim",0.30,0.32,0.30,1)
 g.setLineWidth(math.max(1,2.2*u))
 g.line(x+c,y+1*u, x+size-c,y+1*u)
 g.line(x+c,y+size-1*u, x+size-c,y+size-1*u)
-
 
 local i=3*u
 local ic=4*u
@@ -369,7 +435,6 @@ g.line(x+size-ic-i,y+size-i, x+ic+i,y+size-i)
 g.line(x+ic+i,y+size-i, x+i,y+size-ic-i)
 g.line(x+i,y+size-ic-i, x+i,y+ic+i)
 g.line(x+i,y+ic+i, x+ic+i,y+i)
-
 
 g.setColor(0.40,0.42,0.39,0.95)
 g.setLineWidth(math.max(1,1.0*u))

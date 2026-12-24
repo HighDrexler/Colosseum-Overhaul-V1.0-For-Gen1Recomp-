@@ -1,4 +1,3 @@
-
 local UNIT2={1,1}
 local SOURCE_TEX_ID0={1,0,0,0}
 local SOURCE_TEX_ID1={1,0}
@@ -33,8 +32,6 @@ return d1*f4+d0*(time+(f4-f1*inv))+p0*(1+(f2b-f3))+p1*(-f2b+f3)
 end
 return p0
 end
-
-
 
 local function facialSequence(anim)
 if anim._facialSequence~=nil then return anim._facialSequence end
@@ -101,9 +98,6 @@ sourceTexRow0[4]=d*ia+e*id;sourceTexRow1[1]=d*ib+e*ie;sourceTexRow1[2]=d*ic+e*if
 return 1,sourceTexRow0,sourceTexRow1
 end
 
-
-
-
 local function bakeTexture(t)
 if not t or not t.tev or t.tevBaked or type(t.rgba)~='string' then return false end
 local q=t.tev.bytes;local flags=t.tev.active or 0
@@ -132,7 +126,6 @@ local mix=a*(1-c)+b*c
 local v=d+(q[oi]==1 and -mix or mix)
 v=v+(q[oi+2]==1 and .5 or q[oi+2]==2 and -.5 or 0)
 v=v*({1,2,4,.5})[q[oi+4]+1]
-
 
 if q[oi+6]==0 and (v<0 or v>1) then return nil end
 return math.max(0,math.min(1,v))

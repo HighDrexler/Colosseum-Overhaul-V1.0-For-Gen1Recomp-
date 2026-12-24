@@ -1,10 +1,3 @@
-
-
-
-
-
-
-
 local V=... or {}
 local IdentityCompat=assert(V.ColosseumDexIdentity or V.IdentityCompat,"ColosseumDexIdentity dependency required")
 local Sidecar=assert(V.ColosseumDexOwnedSidecar or V.OwnedPokemonSidecar,"ColosseumDexOwnedSidecar dependency required")
@@ -43,8 +36,6 @@ local class,why=IdentityCompat.storageClass(generation,dex)
 if not class then return fail("unprojectable-identity",path..".species",why) end
 return {class=class,dex=dex,row=row,stableKey=rowStable(row,dex,mon.species)}
 end
-
-
 
 local OTHER_PATHS={daycare={"daycare","mon"},man={"dayCare","man","mon"},
 lady={"dayCare","lady","mon"},egg={"dayCare","egg"}}
@@ -165,8 +156,6 @@ end
 local doc={schema=Sidecar.SCHEMA,version=Sidecar.VERSION,hostGeneration=generation,
 nativeLimit=nativeLimit(generation),featureRequired=true,partyLayout={},boxLayouts={},mons={}}
 
-
-
 local reserved={}
 local function reserve(mon,path)
 local uid=type(mon)=="table" and mon.__expandedOwnedUid
@@ -201,7 +190,6 @@ local nativeBox,layout,count,boxErr=appendList(box,"save.boxes["..b.."]",generat
 if not nativeBox then return nil,boxErr end
 out.boxes[b]=nativeBox;doc.boxLayouts[b]=layout;totalExtended=totalExtended+count
 end
-
 
 if partyExtended>0 and generation==2 and hasPartyMail(save) then
 doc.partyMail=deepCopy(save.mail.party);out.mail.party={}

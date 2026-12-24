@@ -3,15 +3,6 @@ local FSYS,HSD=V.FSYS,V.HSD
 local Waza=V.WazaSequenceExtractor
 local Probe={revision=2}
 
-
-
-
-
-
-
-
-
-
 local function u32(s,p) local a,b,c,d=s:byte(p,p+3);if not d then return nil end;return ((a*256+b)*256+c)*256+d end
 local function f32(s,p)
 local v=u32(s,p);if not v then return nil end
@@ -37,8 +28,6 @@ end
 return table.concat(out,"\n")
 end
 
-
-
 local function strings(blob,minLen,limit)
 minLen=minLen or 4;limit=limit or 40
 local out,run,start={},{},nil
@@ -60,9 +49,6 @@ flush()
 return out
 end
 
-
-
-
 local function floatDensity(blob,stride)
 stride=stride or 4
 local total,plausible=0,0
@@ -74,11 +60,6 @@ end
 if total==0 then return 0 end
 return plausible/total
 end
-
-
-
-
-
 
 local function gpt1Report(blob)
 local lines={}
@@ -116,9 +97,6 @@ lines[#lines+1]=("bytes=%d"):format(#blob)
 lines[#lines+1]=("magic=%q  u32@0=0x%08X  u32@4=0x%08X  u32@8=0x%08X  u32@12=0x%08X")
 :format(printable(blob:sub(1,4)),u32(blob,1) or 0,u32(blob,5) or 0,u32(blob,9) or 0,u32(blob,13) or 0)
 lines[#lines+1]=("floatDensity=%.3f"):format(floatDensity(blob))
-
-
-
 
 if isWzx then
 for _,l in ipairs(gpt1Report(blob)) do lines[#lines+1]=l end
@@ -174,12 +152,6 @@ if not okBlob or type(blob)~="string" then return nil,"extract failed: "..tostri
 return blob,entry
 end
 
-
-
-
-
-
-
 local DEFAULT_WZX={
 "wzx_10manvolt_attack.fsys",
 "wzx_10manvolt_damage.fsys",
@@ -189,9 +161,6 @@ local DEFAULT_WZX={
 "wzx_doku_status.fsys",
 "wzx_solarbeam_special.fsys",
 }
-
-
-
 
 local DEFAULT_CAM={
 "fight_common.fsys","fight_demo.fsys","camera_shake_data.fsys",
@@ -242,8 +211,6 @@ end
 out[#out+1]=""
 end
 
-
-
 for _,name in ipairs(opts.cam or DEFAULT_CAM) do
 progress("PROBE CAM",0,1)
 out[#out+1]=("=========== CAM container %s ==========="):format(name)
@@ -265,7 +232,6 @@ out[#out+1]=("--- CAM member %s ---"):format(tostring(e.name))
 local okB,blob=pcall(arc.extract,arc,e,{maxOutput=8*1024*1024})
 if okB and type(blob)=="string" then
 out[#out+1]=describeCommon(blob)
-
 
 out[#out+1]="full dump:"
 out[#out+1]=hexdump(blob,0,math.min(#blob,2048))

@@ -1,27 +1,9 @@
-
 local V=...
 local req=V.engineRequire or require
 local M={}
 local FRLG_BATTLE={[296]=true,[297]=true,[298]=true,[299]=true,[339]=true,[340]=true,[341]=true}
 local BATTLE_ROLES={'battleWild','battleTrainer','battleGymLeader','battleChampion','battleEliteFour',
 'battleRival','battleAquaMagma','battleFrontierBrain'}
-local TITLE_ASSET='assets/audio/colosseum_title.ogg'
-local titleData
-local function titleSource()
-if not (love and love.audio and love.audio.newSource and love.filesystem
-and love.filesystem.newFileData and V.mod and V.mod.read) then return nil end
-if not titleData then
-local bytes=V.mod:read(TITLE_ASSET)
-if type(bytes)~='string' or #bytes<4 or bytes:sub(1,4)~='OggS' then
-return nil
-end
-local ok,data=pcall(love.filesystem.newFileData,bytes,'colosseum_title.ogg')
-if not ok then return nil end
-titleData=data
-end
-local ok,source=pcall(love.audio.newSource,titleData,'stream')
-return ok and source or nil
-end
 local function layout()
 local GameVersion=req('src.core.GameVersion')
 if type(GameVersion.layout)=='function' then return GameVersion.layout(GameVersion.get()) end
@@ -50,30 +32,16 @@ opts=opts or {};local numeric=tonumber(id)
 local info=A.songInfo(id)
 if opts.fanfare or (info and info.kind=='fanfare') then return play(id,opts) end
 
-
 if M.menuOwned and id~='CBE_MT_LOBBY' and not isBattleSong(A,id) then return true end
 if M.active and M.active.id==id and not opts.restart then return true end
 local title=layout()=='rse' and numeric and numeric==tonumber(A.role('title'))
-local environment=id=='CBE_MT_LOBBY' and 'mt_battle_lobby'
+local environment=id=='CBE_MT_LOBBY' and 'mt_battle_lobby' or title and 'title'
 or (numeric==A.role('pokeCenter') and V.Music.pokemonCenterReplacementEnabled() and 'pokemon_center' or nil)
 if not environment and layout()=='frlg'
 and numeric==303 and V.Music.pokemonCenterReplacementEnabled() then environment='pokemon_center' end
 local track
 if isBattleSong(A,id) or environment then track=V.Music.gen3Track(V.Gen3Runtime.game or V.mod.game,environment) end
 clear()
-if title then
-local source=titleSource()
-if source then
-play(0)
-source:setLooping(true)
-M.active={id=id,intro=source,single=true,nativeSource=A._bgmSource}
-A._bgmSource=source
-A._currentSong={id=id,loop=true,startedAt=os.clock()}
-A._fadeOut=nil;A._fadeIn=nil;A._fanfareActive=false;A._fanfareRestore=nil
-A._bgmPaused=false
-A.resumeBgm();return true
-end
-end
 if not (track and love.audio and love.audio.newSource) then
 if id=='CBE_MT_LOBBY' then return A.restoreMapSong() end
 return play(id,opts)
@@ -107,7 +75,7 @@ end
 local result=update(dt,...);local row=M.active
 if row then
 if not A._currentSong or A._currentSong.id~=row.id then clear()
-elseif not row.single and not A._bgmPaused and not A._suspended and A._bgmSource==row.intro and not row.intro:isPlaying() then
+elseif not A._bgmPaused and not A._suspended and A._bgmSource==row.intro and not row.intro:isPlaying() then
 row.loop:setVolume(row.intro:getVolume());A._bgmSource=row.loop;row.loop:play()
 end
 end

@@ -24,7 +24,6 @@ end
 function M.openSummary(N)
 if not M.canManageSummary(N) then return false end
 
-
 V.Gen3UI.prep(N._party[N._cursor],false,function()V.Gen3UI.close()end)
 return true
 end
@@ -33,21 +32,26 @@ local d=V.Gen3Runtime.data();if not d or not mon then return {} end
 d.moveMemory=d.moveMemory or {}
 local key=tostring(mon.personality or 0)..':'..tostring(mon.otId or mon.trainerId or 0)
 
-
 local r=d.moveMemory[key];if not r then r={moves={}};d.moveMemory[key]=r end
 for i=1,4 do local id=pokemon().moveIdAt(mon,i);if id and id>0 then r.moves[tostring(id)]=true end end
 return r
 end
-function M.pool(mon)
-local P=pokemon();local r=M.record(mon);local ids,seen={},{}
-local function add(id)
-id=tonumber(id);if id and id>0 and P.battleMove(id) and not seen[id] then seen[id]=true;ids[#ids+1]=id end
+-- Everything this Pokémon has known or could have learned by now, as {id,badge}:
+-- its own and its pre-evolutions' level-up moves by level, then the rest of its past.
+function M.rows(mon)
+local P=pokemon();local r=M.record(mon);local rows,seen={},{}
+for i=1,4 do local id=P.moveIdAt(mon,i);if id then seen[id]=true end end
+local function add(id,level)
+id=tonumber(id);if id and id>0 and P.battleMove(id) and not seen[id] then
+seen[id]=true;rows[#rows+1]={id=id,level=level,name=P.moveName(id),badge=level and 'Lv.'..level or 'PAST'}
+end
 end
 local visited={}
 local function lineage(species)
 if not species or visited[species] then return end;visited[species]=true
 for _,row in ipairs(P.learnset(species) or {}) do
-if (row.level or row[1] or 1)<=(mon.level or 1) then add(row.move or row.moveId or row[2]) end
+local level=tonumber(row.level or row[1]) or 1
+if level<=(mon.level or 1) then add(row.move or row.moveId or row[2],level) end
 end
 for dex=1,386 do local ancestor=P.speciesFromNational(dex)
 for _,e in ipairs(P.evolutions(ancestor) or {}) do
@@ -57,8 +61,11 @@ end
 end
 if not P.isEgg(mon) then lineage(P.speciesOf(mon)) end
 for id in pairs(r.moves or {}) do add(id) end
-table.sort(ids,function(a,b)return P.moveName(a)<P.moveName(b) end)
-return ids
+table.sort(rows,function(a,b)
+if (a.level or 999)~=(b.level or 999) then return (a.level or 999)<(b.level or 999) end
+return a.name<b.name
+end)
+return rows
 end
 function M.install()
 if M.installed then return end
@@ -74,13 +81,18 @@ local N=req('src.ui.game3.party_menu');local input=N.handleInput
 N.handleInput=function(inp,...)
 local mon=N._party and N._party[N.cursor]
 local allowed=M.canRemember(mon) and not N._onSelect
-if allowed and N.mode=='action' and N.ACTIONS[N.actionCursor]=='REMEMBER MOVES' and inp:wasPressed('a') then
+local chosen=N.mode=='action' and N.ACTIONS[N.actionCursor]
+if allowed and (type(chosen)=='table' and chosen.action or chosen)=='REMEMBER MOVES' and inp:wasPressed('a') then
 V.Gen3UI.prep(mon,false,function()V.Gen3UI.close()end);return
 end
 local result=input(inp,...)
 if allowed and N.mode=='action' then
-local found=false;for _,label in ipairs(N.ACTIONS) do if label=='REMEMBER MOVES' then found=true end end
-if not found then table.insert(N.ACTIONS,math.max(1,#N.ACTIONS),'REMEMBER MOVES') end
+local found=false;for _,row in ipairs(N.ACTIONS) do if (type(row)=='table' and row.action or row)=='REMEMBER MOVES' then found=true end end
+if not found then
+-- The game's own window is narrower, and looks its words up by row.
+table.insert(N.ACTIONS,math.max(1,#N.ACTIONS),V.UIStyle.feature('colosseumPokemonMenu') and 'REMEMBER MOVES' or {label='REMEMBER',action='REMEMBER MOVES'})
+N._actionTexts=nil
+end
 end
 return result
 end

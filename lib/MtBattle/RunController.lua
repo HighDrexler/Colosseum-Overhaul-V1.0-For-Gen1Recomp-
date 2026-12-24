@@ -1,7 +1,3 @@
-
-
-
-
 local V=... or {}
 local SaveState=V.MtBattleSaveState
 local SeedManager=V.MtBattleSeedManager
@@ -11,6 +7,7 @@ local Difficulty=V.MtBattleDifficulty
 local AntiRepeat=V.MtBattleAntiRepeat
 local TeamGenGen1=V.MtBattleTeamGenGen1
 local TeamGenGen2=V.MtBattleTeamGenGen2
+local TeamGenGen3=V.MtBattleTeamGenGen3
 local AreaLeaderManager=V.MtBattleAreaLeaderManager
 local RecordsManager=V.MtBattleRecordsManager
 local PlayerBehaviorTracker=V.MtBattlePlayerBehaviorTracker
@@ -52,12 +49,6 @@ if type(gameOrSave)=="table" and gameOrSave.save then save=SaveState.state(gameO
 return normalizeTotalFights(type(save)=="table" and save.totalFights or nil)
 end
 
-
-
-
-
-
-
 function RC.difficultyFightIndex(fightIndex,totalFights)
 totalFights=normalizeTotalFights(totalFights)
 fightIndex=math.max(1,math.min(totalFights,math.floor(tonumber(fightIndex) or 1)))
@@ -72,10 +63,6 @@ fightIndex=math.max(1,math.min(totalFights,math.floor(tonumber(fightIndex) or 1)
 return math.floor((fightIndex-1)/RC.FIGHTS_PER_AREA)+1
 end
 
-
-
-
-
 function RC.intermissionFor(completedFightIndex,totalFights)
 totalFights=normalizeTotalFights(totalFights)
 completedFightIndex=math.max(1,math.floor(tonumber(completedFightIndex) or 1))
@@ -85,8 +72,6 @@ local areaBreak=(completedFightIndex%RC.FIGHTS_PER_AREA)==0
 local nextFight
 if not complete then nextFight=completedFightIndex+1 end
 local nextIsAreaLeader=nextFight and AreaLeaderManager and AreaLeaderManager.isAreaLeader(nextFight) or false
-
-
 
 local nextIsFinale=totalFights==RC.TOTAL_FIGHTS and nextFight==RC.TOTAL_FIGHTS
 return {
@@ -99,12 +84,6 @@ nextArea=nextFight and areaForFight(nextFight,totalFights) or nil,
 nextIsAreaLeader=nextIsAreaLeader==true,nextIsFinale=nextIsFinale==true,
 }
 end
-
-
-
-
-
-
 
 function RC.beginChallenge(game,generation,rosterSource,bagOverrides,moveOverrides,runOptions,rulesetId)
 local requestedTotal,requestedRuleset
@@ -127,7 +106,6 @@ save.generation=generation
 save.totalFights=normalizeTotalFights(requestedTotal)
 save.rulesetId=requestedRuleset
 
-
 save.generationPreference="all"
 save.rosterSource=rosterSource
 if LevelClone and LevelClone.snapshotRoster then
@@ -149,9 +127,6 @@ ChallengeBag.resetToDefault(game,SaveState,bagOverrides,save.totalFights)
 SeedManager.roll(game,SaveState)
 if V.MtBattleBattlePoints then V.MtBattleBattlePoints.ensureRun(game,save) end
 
-
-
-
 if SummitVariation and type(SummitVariation.ensure)=="function" then
 SummitVariation.ensure(save,save.totalFights)
 end
@@ -163,16 +138,6 @@ generationPreference=save.generationPreference,
 end
 return save
 end
-
-
-
-
-
-
-
-
-
-
 
 function RC.currentEncounter(game,data,eligibleSpeciesIds,adapter)
 local save=SaveState.state(game)
@@ -188,13 +153,13 @@ end
 local subSeed=SeedManager.subSeed(save.masterSeed,fightIndex)
 local stream=SeedManager.newStream(subSeed)
 
-
-
-
-
 local isAreaLeader=AreaLeaderManager and AreaLeaderManager.isAreaLeader(fightIndex)
 local difficultyFightIndex=RC.difficultyFightIndex(fightIndex,totalFights)
-local tier=Difficulty.tierFor(difficultyFightIndex)
+local tier=Difficulty.forFight(difficultyFightIndex)
+local themed=V.MtBattleSpecialFights and V.MtBattleSpecialFights.EEVEELUTION_FIGHT
+if themed and totalFights>=25 then
+tier.eeveelutions=difficultyFightIndex>=themed and (fightIndex==1 or RC.difficultyFightIndex(fightIndex-1,totalFights)<themed)
+end
 if isAreaLeader and AreaLeaderManager then tier=AreaLeaderManager.applyBudget(tier,fightIndex) end
 local challengeData=data
 local filteredEligible=eligibleSpeciesIds
@@ -209,7 +174,7 @@ end
 if #(filteredEligible or {})==0 then
 error("Mt. Battle has no source-backed eligible species",0)
 end
-local Gen=(save.generation==2) and TeamGenGen2 or TeamGenGen1
+local Gen=save.generation==3 and TeamGenGen3 or save.generation==2 and TeamGenGen2 or TeamGenGen1
 local result=Gen.generate(stream,challengeData,save,fightIndex,tier,filteredEligible,adapter,nil,isAreaLeader)
 local encounter={fightIndex=fightIndex,difficultyFightIndex=difficultyFightIndex,subSeed=subSeed,tierId=tier.id,
 totalFights=totalFights,isRunFinal=fightIndex==totalFights,
@@ -229,25 +194,12 @@ if SaveState.snapshotTeam then SaveState.snapshotTeam(game) end
 return encounter
 end
 
-
-
-
-
-
-
-
-
-
 function RC.recordWin(game,data,defeatedDefs,participants,behaviorSummary,bpEvidence)
 local save=SaveState.state(game)
 for _,def in ipairs(defeatedDefs or {}) do
 local share=XPBank.computeShare(save.generation,data,def,50,participants or 1)
 XPBank.accrue(game,SaveState,share)
 end
-
-
-
-
 
 if RecordsManager then
 local enc=save.currentEncounter
@@ -291,7 +243,6 @@ end
 end
 local itemsUsed=V.MtBattleChallengeBag and V.MtBattleChallengeBag.totalConsumed(game,SaveState) or nil
 
-
 local history=save.battleHistory or {}
 local last=history[#history]
 local appended=last and last.fightIndex==completedFightIndex
@@ -305,10 +256,6 @@ end
 
 return save.xpBank
 end
-
-
-
-
 
 function RC.recordLoss(game)
 local save=SaveState.state(game)
@@ -325,9 +272,6 @@ nextIsFinale=totalFights==RC.TOTAL_FIGHTS and fightIndex==RC.TOTAL_FIGHTS,
 }
 return save.pendingIntermission
 end
-
-
-
 
 RC.forfeit(game,{battlesPlayed=#(save.battleHistory or {})+1})
 save.pendingIntermission={
@@ -346,12 +290,6 @@ save.pendingIntermission=nil
 return previous
 end
 
-
-
-
-
-
-
 function RC.acknowledgeCompletion(game)
 local save=SaveState.state(game)
 if not RC.isComplete(game) then return false,"run is not complete" end
@@ -359,12 +297,6 @@ save.pendingIntermission=nil
 save.awaitingFinale=true
 return true
 end
-
-
-
-
-
-
 
 function RC.useContinue(game)
 local save=SaveState.state(game)
@@ -374,13 +306,6 @@ ChallengeBag.restore(game,SaveState)
 if SaveState.restoreTeam then SaveState.restoreTeam(game) end
 return true
 end
-
-function RC.hasContinueAvailable(game)
-local save=SaveState.state(game)
-return save.continuesUsed<save.continuesTotal
-end
-
-
 
 function RC.forfeit(game,opts)
 opts=opts or {}
@@ -402,10 +327,6 @@ function RC.isComplete(game)
 local save=SaveState.state(game)
 return save.currentFight>RC.totalFights(save)
 end
-
-
-
-
 
 function RC.finish(game)
 local save=SaveState.state(game)

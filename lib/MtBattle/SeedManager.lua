@@ -1,30 +1,12 @@
-
-
-
-
-
-
-
-
-
-
-
-
-
 local V=... or {}
 local SM={}
 
 local M=2147483647
 local A=16807
 
-
-
-
 local function lcgStep(seed)
 return (seed*A)%M
 end
-
-
 
 local function normalize(n)
 n=math.floor(math.abs(n or 0))%M
@@ -32,21 +14,12 @@ if n==0 then n=1 end
 return n
 end
 
-
-
-
-
-
 function SM.subSeed(masterSeed,fightIndex)
 local seed=normalize(masterSeed)
 local n=math.max(0,math.floor(fightIndex or 0))
 for _=1,n do seed=lcgStep(seed) end
 return seed
 end
-
-
-
-
 
 local Stream={}
 Stream.__index=Stream
@@ -69,18 +42,10 @@ if hi<=lo then return lo end
 return lo+math.floor(self:nextFloat()*(hi-lo+1))
 end
 
-
 function Stream:pick(list)
 if not list or #list==0 then return nil end
 return list[self:nextInt(1,#list)]
 end
-
-
-
-
-
-
-
 
 function SM.roll(game,SaveState)
 SaveState=SaveState or V.MtBattleSaveState
@@ -95,9 +60,6 @@ if ok and type(r)=="number" then entropy=r end
 local wall=0
 local ok2,t=pcall(os.time)
 if ok2 and type(t)=="number" then wall=t end
-
-
-
 
 local mixed=entropy*2654435761 + wall*40503 + s.runNonce*2246822519
 s.masterSeed=normalize(mixed)

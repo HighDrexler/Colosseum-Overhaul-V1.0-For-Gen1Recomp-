@@ -1,6 +1,3 @@
-
-
-
 local V=... or {}
 local req=V.engineRequire or require
 local W={}
@@ -31,8 +28,6 @@ if not s.weather then return nil end
 return {kind=s.weather, turns=s.weatherTurns, abilityLocked=s.weatherAbilityLocked==true}
 end
 
-
-
 function W.set(battle, generation, kind, opts)
 local s=stateFor(battle, generation)
 s.weather=kind
@@ -52,10 +47,6 @@ s.weatherTurns=nil
 s.weatherAbilityLocked=false
 end
 
-
-
-
-
 function W.isSuppressed(battle, hasCloudNine)
 if type(hasCloudNine)~="function" then return false end
 local values=V.Abilities and V.Abilities.actives(battle) or {battle.player,battle.enemy}
@@ -66,16 +57,12 @@ end
 return false
 end
 
-
-
 function W.speedMultiplierFor(battle, generation, mon, hasCloudNine, weatherKind, multiplier)
 local w=W.get(battle, generation)
 if not w or w.kind~=weatherKind then return 1 end
 if W.isSuppressed(battle, hasCloudNine) then return 1 end
 return multiplier or 2
 end
-
-
 
 function W.sandAccuracyMultiplier(battle, generation, hasCloudNine, multiplier)
 local w=W.get(battle, generation)
@@ -84,12 +71,22 @@ if W.isSuppressed(battle, hasCloudNine) then return 1 end
 return multiplier or 0.8
 end
 
-
-
-
-
-
-
+local LINES={
+turn={rain="Rain continues to fall.",sun="The sunlight is strong.",sandstorm="The sandstorm is raging."},
+["end"]={rain="The rain stopped.",sun="The sunlight faded.",sandstorm="The sandstorm subsided."},
+}
+W.told={}
+-- The cartridge's own words where it has them; the first game never had weather.
+function W.line(battle,generation,phase,kind)
+local text
+if generation==2 then
+local ok,line=pcall(function() return weatherRules(2).weatherText(battle.data,phase,kind) end)
+if ok and type(line)=="string" and line~="" then text=line end
+end
+text=text or LINES[phase][kind] or ("The "..tostring(kind)..(phase=="end" and " ended." or " continues."))
+if phase=="turn" then W.told[text]=kind end
+return text
+end
 function W.tick(battle, generation, ctx)
 local s=stateFor(battle, generation)
 if not s.weather then return end
@@ -99,10 +96,11 @@ if not s.weatherAbilityLocked then
 s.weatherTurns=(s.weatherTurns or 1)-1
 if s.weatherTurns<=0 then
 local old=s.weather;W.clear(battle,generation)
-if ctx.message then ctx.message("The "..old.." ended.") end
+if ctx.message then ctx.message(W.line(battle,generation,"end",old)) end
 return
 end
 end
+if ctx.message then ctx.message(W.line(battle,generation,"turn",s.weather)) end
 if s.weather=="sandstorm" and not W.isSuppressed(battle,ctx.hasCloudNine) then
 local Effects=weatherRules(generation)
 for _,entry in ipairs(ctx.actives()) do

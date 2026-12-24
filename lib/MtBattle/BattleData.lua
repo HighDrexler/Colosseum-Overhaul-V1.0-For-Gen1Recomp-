@@ -1,10 +1,3 @@
-
-
-
-
-
-
-
 local V=... or {}
 local Source=V.ColosseumPokemonMoveData
 local Names=V.ColosseumDexNames or {}
@@ -12,19 +5,7 @@ local MoveCatalog=V.ColosseumMoveCatalog
 local req=V.engineRequire or require
 local BD={MAX_DEX=386}
 
-
-
-
-
-
-
-
-
-
-
 local GEN1_SOURCE_MOVES={
-
-
 
 [168]={name="Thief",effectName="NO_ADDITIONAL_EFFECT",sourceProven=true,
 source={priority=0,pp=10,typeId=17,target=0,accuracy=100,effectChance=100,makesContact=1,
@@ -82,10 +63,6 @@ kingsRockFlinch=1,soundBased=0,power=60,effect=140}},
 source={priority=0,pp=15,typeId=6,target=0,accuracy=100,effectChance=10,makesContact=0,
 blockedByProtect=1,magicCoatReflects=0,snatchSteals=0,mirrorMoveCopies=1,
 kingsRockFlinch=1,soundBased=0,power=75,effect=76}},
-
-
-
-
 
 [334]={name="Iron Defense",effectName="DEFENSE_UP2_EFFECT",sourceProven=true,requiresUnavailableRaw=289,
 source={priority=0,pp=15,typeId=8,target=5,accuracy=0,effectChance=0,makesContact=0,
@@ -164,12 +141,6 @@ GROUND="physical",ROCK="physical",BUG="physical",GHOST="physical",STEEL="physica
 FIRE="special",WATER="special",GRASS="special",ELECTRIC="special",
 PSYCHIC_TYPE="special",ICE="special",DRAGON="special",DARK="special",
 }
-
-
-
-
-
-
 
 local TYPE_ROWS_TEXT=[[
 NORMAL ROCK 5
@@ -333,9 +304,6 @@ local def=id and out[id]
 local typeName=TYPE_NAMES[tonumber(row and row.typeId)]
 if type(def)=="table" and typeName then
 
-
-
-
 def.type=typeName
 def.category=TYPE_CATEGORY[typeName]
 def.power=tonumber(row.power) or def.power
@@ -349,10 +317,6 @@ def.colosseumSource="GC6E01"
 def.__cbeMtBattleSourceMove=true
 end
 end
-
-
-
-
 
 generation=tonumber(generation) or hostGeneration()
 if generation==1 then
@@ -383,8 +347,6 @@ __cbeMtBattleSourceMove=true,
 __cbeMtBattleGen3MoveMechanicsSourceProven=plan.sourceProven==true,
 __cbeMtBattleFullExecutionExact=false,
 
-
-
 __cbeMtBattleSharedDamageKernel="GEN1_HOST_SHARED_BLOCKER",
 }
 byRaw[raw]=id
@@ -397,17 +359,11 @@ end
 
 local function sourceSecondaryBeforeAccuracy(ctx)
 
-
-
-
 ctx.__cbeMtBattleSourceHadSub=ctx.target and ctx.target.substituteHP~=nil
 ctx.__cbeMtBattleSecondaryPass=nil
 end
 
 local function sourceSecondaryAfterDamage(ctx)
-
-
-
 
 local chance=tonumber(ctx.move and ctx.move.colosseumEffectChance) or 0
 if abilityIs(ctx.battle,ctx.user,"SERENE_GRACE") then chance=chance*2 end
@@ -424,8 +380,6 @@ end
 local function confusionSecondary(ctx)
 if ctx.__cbeMtBattleSourceHadSub or not ctx.__cbeMtBattleSecondaryPass then return {} end
 if ctx.target.confusedTurns then return {} end
-
-
 
 ctx.target.confusedTurns=ctx.rng(2,5)
 local Strings=req("src.core.Strings")
@@ -450,9 +404,6 @@ local function userStatSecondaryAfterDamage(stats)
 return function(ctx,totalDealt)
 if (tonumber(totalDealt) or 0)<=0 then return end
 
-
-
-
 sourceSecondaryAfterDamage(ctx)
 if not ctx.__cbeMtBattleSecondaryPass then return end
 for _,stat in ipairs(stats) do
@@ -468,15 +419,11 @@ local move=copyTable(ctx.move)
 local status=ctx.user and ctx.user.mon and ctx.user.mon.status
 local key=status and tostring(status):upper() or ""
 
-
 if key=="BRN" or key=="PAR" or key=="PSN" then move.power=(tonumber(move.power) or 0)*2 end
 return ctx.battle:computeDamage(ctx.user,ctx.target,move,{rng=ctx.battle.rng})
 end
 
 local function brickBreakDamage(ctx)
-
-
-
 
 local cleared=false
 local active=ctx.battle and ctx.battle.__cbeAbilityActives
@@ -521,8 +468,6 @@ end
 if moves.CMOVE_339 then custom.CBE_G3_BULK_UP={kind="primary",run=selfCompositePrimary({"attack","defense"})} end
 if moves.CMOVE_347 then
 
-
-
 custom.CBE_G3_CALM_MIND={kind="primary",run=selfCompositePrimary({"special"})}
 end
 if moves.CMOVE_349 then custom.CBE_G3_DRAGON_DANCE={kind="primary",run=selfCompositePrimary({"attack","speed"})} end
@@ -534,8 +479,6 @@ if moves.CMOVE_280 then custom.CBE_G3_BRICK_BREAK={kind="full",chooseDamage=bric
 if moves.CMOVE_309 then custom.CBE_G3_ATTACK_UP_HIT={kind="full",
 afterDamage=userStatSecondaryAfterDamage({"attack"})} end
 if moves.CMOVE_246 or moves.CMOVE_318 then custom.CBE_G3_ALL_UP_HIT={kind="full",
-
-
 
 afterDamage=userStatSecondaryAfterDamage({"attack","defense","speed","special"})} end
 if moves.CMOVE_317 or moves.CMOVE_341 then custom.SPEED_DOWN_HIT_G3={kind="full",
@@ -590,14 +533,6 @@ if types then
 local bs=src.baseStats or {}
 local level1,level,tmhm,resolved,unresolved=moveLists(viewGame,dex,id)
 
-
-
-
-
-
-
-
-
 local native=out[id]
 local def=type(native)=="table" and copyTable(native) or {}
 def.id=def.id or id
@@ -606,7 +541,6 @@ def.dex=dex;def.nationalDex=dex
 def.types=types
 def.baseStats={hp=bs.hp,attack=bs.attack,defense=bs.defense,speed=bs.speed,
 specialAttack=bs.specialAttack,specialDefense=bs.specialDefense,
-
 
 special=bs.specialAttack}
 def.catchRate=src.catchRate;def.baseExp=src.baseExp;def.genderRatio=src.genderRatio
@@ -633,11 +567,11 @@ local moves=projectedMoves(base,generation)
 local moveEffects=projectedMoveEffects(base,moves)
 local trainers={}
 for id,record in pairs(base.trainers or {}) do trainers[id]=type(record)=="table" and copyTable(record) or record end
-local own={
-moves=moves,trainers=trainers,
-type_chart={generation=3,source="host pokegold type_matchups oracle / GC6E01-compatible",
-types=TYPE_RECORDS,matchups=TYPE_ROWS},
-}
+-- Only the matchups change: the rest of the host's chart holds rules its battle engine reads.
+local chart=copyTable(type(base.type_chart)=="table" and base.type_chart or {})
+chart.generation=3;chart.source="host pokegold type_matchups oracle / GC6E01-compatible"
+chart.types=TYPE_RECORDS;chart.matchups=TYPE_ROWS
+local own={moves=moves,trainers=trainers,type_chart=chart}
 if moveEffects then own.move_effects=moveEffects end
 local data=setmetatable(own,{__index=base})
 local shell={data=data,save=game.save}
@@ -649,6 +583,7 @@ end
 
 function BD.view(game)
 if type(game)~="table" then return nil,"game unavailable" end
+if hostGeneration()==3 then return {data=V.Gen3MtBattle.data(),eligible=V.Gen3MtBattle.eligible()} end
 local hit=cache[game]
 if hit and hit.base==game.data and hit.source==Source then return hit end
 local built,why=build(game)
@@ -667,9 +602,6 @@ if not view then return nil,why end
 local out={};for i,id in ipairs(view.eligible) do out[i]=id end;return out
 end
 
-
-
-
 function BD.game(game,party)
 local data,why=BD.data(game);if not data then return nil,why end
 local live=game.save or {}
@@ -685,10 +617,6 @@ function BD.fallbackMove(data,def)
 if def and def.__cbeMtBattleSource and data and data.moves and data.moves.STRUGGLE then return "STRUGGLE" end
 return nil
 end
-
-
-
-
 
 function BD.gen1Stats(def,level,dvs,statExp)
 local Stats=req("src.pokemon.Stats")
@@ -728,12 +656,6 @@ function BD.attachGen1Battle(battle,hostGame)
 if not (battle and battle.data and battle.data.type_chart) then return battle end
 if battle.__cbeMtBattleDataAdapter then return battle end
 battle.__cbeMtBattleDataAdapter=true
-
-
-
-
-
-
 
 local originalAccuracy=battle.accuracyRoll
 if type(originalAccuracy)=="function" then
@@ -802,8 +724,5 @@ local fn=battle and battle.__cbeMtBattleRestoreHostTypeChart
 if type(fn)=="function" then fn();battle.__cbeMtBattleRestoreHostTypeChart=nil end
 end
 
-BD._test={TYPE_NAMES=TYPE_NAMES,TYPE_CATEGORY=TYPE_CATEGORY,TYPE_ROWS=TYPE_ROWS,
-canonicalTypes=canonicalTypes,projectedMoves=projectedMoves,build=build,
-GEN1_SOURCE_MOVES=GEN1_SOURCE_MOVES,GEN1_ACCURACY_STAGE=GEN1_ACCURACY_STAGE,
-sourceMoveMatches=sourceMoveMatches,projectedMoveEffects=projectedMoveEffects}
+BD.types={TYPE_NAMES=TYPE_NAMES,TYPE_CATEGORY=TYPE_CATEGORY,TYPE_ROWS=TYPE_ROWS}
 return BD

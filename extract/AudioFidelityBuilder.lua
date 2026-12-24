@@ -1,6 +1,3 @@
-
-
-
 local V=...
 local F,P,FSYS,A,S,B=assert(V.AudioFidelity),assert(V.PortableMusyX),assert(V.FSYS),assert(V.AudioProbe),assert(V.BattleAudioSpec),assert(V.BattleAudioBuilder)
 local Persist=V.PayloadPreserver
@@ -11,7 +8,6 @@ local function validPath(path)
 return type(path)=="string" and (path:match("^assets/audio/[%w_./%-]+$") or path:match("^build/[%w_./%-]+$"))
 and not path:find("..",1,true) and path:sub(1,#TX)~=TX
 end
-
 
 local function durableRead(mod,path)
 local bytes=F.read(mod,path)
@@ -56,7 +52,6 @@ for _,r in ipairs(rows) do if not matches(F.read(mod,r.path),r.newSize,r.newHash
 end
 if not committed then
 
-
 local backups={}
 for i,r in ipairs(rows) do
 if r.old then
@@ -81,9 +76,6 @@ for i,w in ipairs(writes) do
 assert(validPath(w.path) and not paths[w.path] and type(w.bytes)=="string","invalid audio transaction write")
 paths[w.path]=true
 local old=durableRead(mod,w.path)
-
-
-
 
 if old and old~=w.bytes and w.path:find("assets/audio/",1,true)==1 and Persist then
 local _,preserveWhy=Persist.preserve(mod,"audio_fidelity",w.path,w.bytes,old)

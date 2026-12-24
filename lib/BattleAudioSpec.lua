@@ -1,4 +1,3 @@
-
 local S={version=1,source="GC6E01",expGameSound=1232,expGroup=6,expSfx=975,expMacro=390,expCycleMs=48}
 S.cues={
 {id="exp",path="assets/audio/battle_cues/exp_gain.wav",rate=32000},

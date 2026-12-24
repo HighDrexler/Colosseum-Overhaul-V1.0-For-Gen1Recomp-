@@ -1,21 +1,9 @@
-
-
-
-
-
-
-
 local V=... or {}
 local SourceCatalog=V.ColosseumMoveCatalog
 local BattleData=V.MtBattleBattleData
 local LevelClone=V.MtBattleLevelClone
 local GenerationCompat=V.GenerationCompat
 local MP={MAX_LEVEL=100,MAX_MOVES=4}
-
-
-
-
-
 
 local function moveData(game)
 if BattleData and type(BattleData.data)=="function" then
@@ -39,12 +27,6 @@ if not def then return nil end
 local ppUps=math.max(0,math.min(3,math.floor(tonumber(mv.ppUps) or 0)))
 local maxPP=(tonumber(def.pp) or 0)+ppUps*math.floor((tonumber(def.pp) or 0)/5)
 return {id=id,pp=maxPP,ppUps=ppUps,maxPp=maxPP,maxPP=maxPP}
-end
-
-local function legalMachineSet(def)
-local out={}
-for _,id in ipairs((def and def.tmhm) or {}) do out[id]=true end
-return out
 end
 
 local function machineInfoByMove(data)
@@ -76,7 +58,6 @@ if not row then
 local typeDef=data.types and data.types[m.type]
 local displayType=(type(typeDef)=="table" and typeDef.name) or m.type
 
-
 row={id=id,name=tostring(m.name or id),source=source,level=level,itemId=itemId,kind=kind,
 displayType=displayType,basePP=tonumber(m.pp)}
 byId[id]=row;rows[#rows+1]=row
@@ -85,13 +66,7 @@ row.source="KNOWN"
 end
 end
 
-
-
 for _,mv in ipairs(mon.moves or {}) do add(type(mv)=="table" and mv.id or mv,"KNOWN") end
-
-
-
-
 
 local sourceRows,diag
 if SourceCatalog and type(SourceCatalog.pool)=="function" then
@@ -102,8 +77,6 @@ for _,row in ipairs(sourceRows or {}) do
 add(row.id,row.source,row.level,row.itemId,row.kind or row.source)
 end
 else
-
-
 
 diag=diag or {sourceBacked=false,failedClosed=false,unresolved=0,unresolvedEntries={}}
 diag.fallback="native"
@@ -162,7 +135,7 @@ end
 local function currentGeneration()
 if GenerationCompat and type(GenerationCompat.current)=="function" then
 local ok,generation=pcall(GenerationCompat.current)
-if ok and (generation==1 or generation==2) then return generation end
+if ok and (generation==1 or generation==2 or generation==3) then return generation end
 end
 return 1
 end
@@ -179,10 +152,6 @@ end
 return nil
 end
 
-
-
-
-
 function MP.rosterTeam(game,rosterSource)
 if type(rosterSource)~="table" or #rosterSource~=6 then return nil,"team is not exactly six" end
 local out={}
@@ -196,9 +165,6 @@ out[i]=mon
 end
 return out
 end
-
-
-
 
 function MP.bindRoster(game,prepared,rosterSource)
 prepared=prepared or {}
@@ -241,12 +207,9 @@ local data=moveData(game)
 local team=MP.rosterTeam(game,rosterSource)
 for i,entry in ipairs(rosterSource or {}) do
 
-
-
 local mon=(team and team[i]) or resolveRosterSource(game,entry)
 if mon and entry and entry.species~=nil and mon.species~=entry.species then mon=nil end
 local row=prepared and prepared[i]
-
 
 if not row and entry and entry.source=="party" then row=prepared and prepared[entry.index] end
 if mon and row and row.species==mon.species and type(row.moves)=="table" and #row.moves>0 then
@@ -259,10 +222,6 @@ end
 end
 return next(out) and out or nil
 end
-
-
-
-
 
 function MP.customRoster(game,prepared,rosterSource)
 local team,why=MP.rosterTeam(game,rosterSource)
@@ -280,11 +239,12 @@ if copy then moves[#moves+1]=copy end
 if #moves>=MP.MAX_MOVES then break end
 end
 if #moves<1 then return nil,("team slot "..i.." has no executable moves") end
-out[i]={source="custom",species=mon.species,moves=moves}
+local entry=rosterSource[i]
+out[i]={source="custom",species=mon.species,moves=moves,
+mon=(entry.source=="party" or entry.source=="pc") and mon or entry.mon,
+dvs=entry.source=="rental" and LevelClone and LevelClone.rentalDVs(entry.species,entry.index or i) or entry.dvs}
 end
 return out
 end
 
-MP._test={copyMove=copyMove,legalMachineSet=legalMachineSet,machineInfoByMove=machineInfoByMove,moveData=moveData,
-resolveRosterSource=resolveRosterSource}
 return MP

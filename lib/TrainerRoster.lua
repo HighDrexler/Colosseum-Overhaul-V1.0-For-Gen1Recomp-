@@ -3,8 +3,6 @@ local mod=V.mod
 local GeneratedAssets=V.GeneratedAssets
 local R={index=nil,indexTried=false,indexError=nil}
 
-
-
 local MODELS={
 red={id="red",label="RED",cache="cache/trainers/red/model_cache.lua",scaleMul=1.62,playerScaleMul=1.00,enemyWorldHeight=6.90,pivotY=7.4,playerPivotY=7.4,rig="red",directSource=true,source="gc6e01-generated"},
 leaf={id="leaf",label="GREEN / LEAF",cache="cache/trainers/leaf/model_cache.lua",scaleMul=1.66,playerScaleMul=1.02,enemyWorldHeight=6.90,pivotY=7.3,playerPivotY=7.3,rig="leaf",directSource=true,source="gc6e01-generated"},
@@ -26,20 +24,7 @@ MODELS[id]={id=id,label=id:gsub("_"," "):upper(),cache="cache/trainers/"..id.."/
 pivotY=7.4,rig=id,source="gc6e01-generated"}
 end
 
-
-
-
-
-
-
-
-
-
-
-
-
 R.HUMAN_BATTLE_HEIGHT=6.90
-
 
 local SOURCE_HEIGHT={
 red=16.101305,leaf=15.735957,wes=17.406225,brendan=16.86189,may=16.25281,
@@ -49,7 +34,6 @@ function R.battleHeight(cfg)
 local h=cfg and tonumber(cfg.battleHeight or cfg.enemyWorldHeight or cfg.playerWorldHeight)
 return (h and h>0) and h or R.HUMAN_BATTLE_HEIGHT
 end
-
 
 function R.modelScale(cfg,bounds)
 if type(cfg)~="table" then return nil end
@@ -82,7 +66,6 @@ local BOSS_NAMES={
 "LEADER","ELITE_FOUR","AQUA_LEADER","MAGMA_LEADER",
 "SALON_MAIDEN","DOME_ACE","PALACE_MAVEN","ARENA_TYCOON","FACTORY_HEAD","PIKE_QUEEN","PYRAMID_KING",
 }
-
 
 local FEMALE_BOSS_NAMES={
 "MISTY","ERIKA","SABRINA","LORELEI","WHITNEY","JASMINE","CLAIR","KAREN",
@@ -118,9 +101,6 @@ local out={}
 for _,v in ipairs(values(ctx)) do
 if v~=nil then
 local key=tostring(v):upper():gsub("[%s%-]+","_")
-
-
-
 
 key=key:gsub("^TRAINER_CLASS_","")
 out[#out+1]=key
@@ -211,19 +191,12 @@ out[#out+1]={id=id,label=(MODELS[id] and MODELS[id].label) or id:upper(),availab
 end
 return out
 end
-function R.modelById(id)
-id=R.normalizeChoice(id,"player")
-if id=="off" or id=="auto" then return nil end
-return catalogEntry(id)
-end
 
 function R.isRival(ctx)
 local b=battleOf(ctx)
 if not b or b.kind~="trainer" then return false end
 if b.__cbeGeneration==3 and b.__cbeNativeRival~=nil then return b.__cbeNativeRival end
 local oc=tostring(b.oppClass or ""):upper()
-
-
 
 if oc=="OPP_RIVAL1" or oc=="OPP_RIVAL2" or oc=="OPP_RIVAL3" or oc:find("OPP_RIVAL",1,true)==1 then return true end
 return containsAny(tokens(ctx),{"RIVAL","BLUE","GARY"})
@@ -234,7 +207,6 @@ if b.isGymLeader then return true end
 if R.isRival(ctx) then return true end
 return containsAny(tokens(ctx),BOSS_NAMES)
 end
-
 
 local function trainerFemale(ctx)
 local b=battleOf(ctx);local tr=b and (b.trainer or b.enemyTrainer or b.opponent)
@@ -251,14 +223,11 @@ local explicit=trainerFemale(ctx)
 if explicit~=nil then return explicit end
 if containsAny(t,FEMALE_CLASS_TOKENS) then return true end
 
-
 for _,key in ipairs(t) do if key:sub(-2)=="_F" then return true end end
 return false
 end
 local function genericKey(ctx)
 local t=tokens(ctx)
-
-
 
 if containsAny(t,{"TEAM_AQUA","TEAM_MAGMA","AQUA_ADMIN","MAGMA_ADMIN","AQUA_GRUNT","MAGMA_GRUNT"}) then
 return femaleTrainer(ctx,t) and "team_f" or "team_m"
@@ -345,10 +314,6 @@ local generic=indexEntry("archetypes",key) or indexEntry("archetypes","default_m
 if generic then return generic,"generic:"..key end
 return nil,"generic-cache-missing:"..key
 end
-
-
-
-
 
 function R.prewarmPlan(game)
 local ctx={game=game}

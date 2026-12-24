@@ -1,15 +1,3 @@
-
-
-
-
-
-
-
-
-
-
-
-
 local V=...
 local B={installed=false,owner=nil,owners={},reason=nil}
 local ModLookup=V.ModLookup
@@ -41,11 +29,6 @@ local installedAny=false
 local reasons={}
 B.owners=B.owners or {}
 
-
-
-
-
-
 local handles,seen={},{}
 local function add(handle,id)
 id=tostring(id or (handle and handle.id) or "")
@@ -70,7 +53,6 @@ local original=ow.begin
 ow.__cbeArenaOriginalBegin=original
 ow.begin=function(state,battle)
 if arenaOwnsStage(state,battle) then
-
 
 if type(ow.finish)=="function" then pcall(ow.finish) end
 return false

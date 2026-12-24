@@ -1,15 +1,3 @@
-
-
-
-
-
-
-
-
-
-
-
-
 local V=... or {}
 local Identity=assert(V.ColosseumDexIdentity,"ColosseumDexIdentity dependency required")
 local Names=assert(V.ColosseumDexNames,"ColosseumDexNames dependency required")
@@ -21,8 +9,6 @@ local guarded=setmetatable({},{__mode="k"})
 local installed=false
 local runtimeGeneration=nil
 local stats={guards=0,migrated=0,extendedWrites=0,blockedWrites=0,lastError=nil}
-
-
 
 local registry={byDex={},byId={}}
 local dexById={}
@@ -135,9 +121,6 @@ guarded[flags]=info
 if not forceScrub then return true end
 end
 
-
-
-
 for key,value in pairs(flags) do
 local _,species=extendedIdentity(key,generation)
 if species then
@@ -174,7 +157,6 @@ if value==true then
 local ok,why=routeExtended(info.save,info.generation,species,info.kind)
 if not ok then logFailure(why) end
 else
-
 
 logFailure("unsupported extended dex flag value for "..tostring(species))
 end
@@ -221,9 +203,6 @@ function B.install()
 if installed then if mod and mod.game then B.ensureGame(mod.game) end;return true,"already-installed" end
 if not (mod and mod.hooks and type(mod.hooks.wrap)=="function") then return false,"mod hooks unavailable" end
 
-
-
-
 if mod.events and type(mod.events.on)=="function" then
 for _,name in ipairs({"save.created","save.loading","save.loaded"}) do
 mod.events:on(name,function(payload)
@@ -252,6 +231,4 @@ if mod.game then local ok,why=B.ensureGame(mod.game);if not ok then logFailure(w
 return true,"installed"
 end
 
-B._test={registry=registry,keyDex=keyDex,extendedIdentity=extendedIdentity,
-routeExtended=routeExtended,sidecarFlag=sidecarFlag}
 return B

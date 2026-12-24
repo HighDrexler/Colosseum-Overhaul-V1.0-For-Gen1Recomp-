@@ -6,9 +6,6 @@ function M.identity()
 return {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1}
 end
 
-
-
-
 function M.mul(a,b)
 local a1,a2,a3,a4=a[1],a[2],a[3],a[4]
 local a5,a6,a7,a8=a[5],a[6],a[7],a[8]
@@ -55,9 +52,6 @@ local d=near-far
 return {f/aspect,0,0,0, 0,f,0,0,
 0,0,(far+near)/d,(2*far*near)/d, 0,0,-1,0}
 end
-
-
-
 
 function M.lookAt(eye,target,up)
 local ex,ey,ez=eye[1],eye[2],eye[3]

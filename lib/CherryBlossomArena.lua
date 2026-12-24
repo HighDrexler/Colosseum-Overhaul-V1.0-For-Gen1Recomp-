@@ -1,5 +1,3 @@
-
-
 local V=...
 local C={revision=1}
 local ROOT='assets/cbe/cherry_blossom/'
@@ -188,5 +186,4 @@ if shader then shader:release();shader=nil end
 if petalShader then petalShader:release();petalShader=nil end
 meta=nil
 end
-C._test={vertex=VERTEX,pixel=PIXEL,petalVertex=PETAL_VERTEX,petalPixel=PETAL_PIXEL,textureBytes=textureBytes}
 return C

@@ -2,12 +2,6 @@ local V=...
 local mod=V.mod
 local G={schema=2}
 
-
-
-
-
-
-
 local INFO_REGISTRY_PATH="build/hard_cache_registry_v1.lua"
 local INFO_REGISTRY_REVISION=1
 local infoCache={}
@@ -46,8 +40,6 @@ infoRegistry[path]=row
 end
 end
 
-
-
 registryPersistedBody=raw
 end
 loadRegistry()
@@ -60,8 +52,6 @@ if tonumber(info.size) then row.size=tonumber(info.size) end
 if not infoRegistry[path] then registryCount=registryCount+1 end
 infoCache[path]=row;infoRegistry[path]=row
 else
-
-
 
 if infoRegistry[path] then registryCount=registryCount-1 end
 infoCache[path]=nil;infoRegistry[path]=nil
@@ -79,15 +69,8 @@ if registered then infoCache[path]=registered;infoStats.registry=infoStats.regis
 local v=select(1,call(mod.cache,"info",path));infoStats.host=infoStats.host+1
 if type(v)=="table" then remember(path,v);return infoCache[path] end
 
-
 return nil
 end
-
-
-
-
-
-
 
 function G.registered(path)
 path=tostring(path or "")
@@ -122,7 +105,6 @@ function G.read(path)
 local data,err=call(mod.cache,"read",path)
 if type(data)=="string" then
 
-
 remember(tostring(path),{type="file",size=#data})
 return data
 end
@@ -145,8 +127,6 @@ local a,b=call(mod.cache,"delete",path)
 infoStats.deletes=infoStats.deletes+1
 if a~=nil and a~=false then remember(tostring(path),nil);return a,b end
 
-
-
 local info,infoErr=call(mod.cache,"info",path)
 if info==nil and infoErr==nil then
 remember(tostring(path),nil)
@@ -166,9 +146,6 @@ if not ok then return nil,value end
 return value
 end
 
-
-
-
 function G.fileData(path,name)
 local bytes,err=G.read(path)
 if not bytes then return nil,err end
@@ -180,26 +157,14 @@ if not ok then return nil,tostring(fd) end
 return fd
 end
 
-function G.packageRead(path)
-if not (mod and type(mod.read)=="function") then return nil,"mod.read unavailable" end
-local ok,data=pcall(mod.read,mod,path)
-if not ok then return nil,tostring(data) end
-return data
-end
-
-function G.packageLua(path,arg)
-local src,err=G.packageRead(path)
-if not src then return nil,err end
-local chunk,loadErr=load(src,"@"..tostring(mod.path or mod.id).."/"..tostring(path))
-if not chunk then return nil,loadErr end
-local ok,value=pcall(chunk,arg)
-if not ok then return nil,value end
-return value
-end
-
 function G.invalidateInfo(path)
 if path==nil then infoCache={} else infoCache[tostring(path)]=nil end
 return true
+end
+
+function G.forget(path) remember(tostring(path),nil) end
+function G.adopt(sizes)
+for path,size in pairs(sizes) do remember(path,{type="file",size=size}) end
 end
 
 function G.saveInfoRegistry(extra)

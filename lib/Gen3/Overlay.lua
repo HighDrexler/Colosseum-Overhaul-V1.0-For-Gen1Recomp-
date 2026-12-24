@@ -1,6 +1,3 @@
-
-
-
 local V=...
 local req=V.engineRequire or require
 local O={active=false}
@@ -24,6 +21,16 @@ g.push('all');g.setCanvas(O.canvas);neutral(g)
 g.setBlendMode('alpha','premultiplied')
 g.draw(R.canvas,(r.uox-r.vux)*r.dpiX,(r.uoy-r.vuy)*r.dpiY,0,r.Ux*r.dpiX,r.Uy*r.dpiY)
 g.setCanvas(R.canvas);g.clear(0,0,0,0);g.pop()
+end
+-- A screen the player may hand back to the game: `key` is its switch among the options.
+function O.wanted(key) return O.available() and V.UIStyle.feature(key) end
+-- Runs the game's own drawing. For a screen that was handed back that means its own frames and ink as well.
+function O.native(key,draw,...)
+if V.UIStyle.feature(key) then return draw(...) end
+local was=O.plain;O.plain=true
+local result={pcall(draw,...)};O.plain=was
+if not result[1] then error(result[2],0) end
+return unpack(result,2)
 end
 function O.paint(draw)
 if not O.available() then return false end

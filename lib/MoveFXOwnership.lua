@@ -4,13 +4,6 @@ local MoveFX=V.MoveFXExtractor
 local MoveFXVM=V.MoveFXVM
 local WazaSequence=V.WazaSequenceRuntime
 
-
-
-
-
-
-
-
 local O={
 installed=false,activeBattle=nil,active=nil,capture=nil,last=nil,
 gen1View=nil,gen2View=nil,gen2AnimView=nil,
@@ -55,14 +48,9 @@ end
 local function specReady(spec)
 if type(spec)~="table" then return false end
 
-
-
-
-
 if WazaSequence and type(WazaSequence.canOwn)=="function" then
 local ok,owns=pcall(WazaSequence.canOwn,WazaSequence,spec)
 if ok and owns then
-
 
 for _,phase in ipairs(spec.wazaPhases or {}) do
 for _,entry in ipairs(phase.entries or {}) do
@@ -71,8 +59,6 @@ end
 end
 return false
 end
-
-
 
 if type(spec.wazaPhases)=="table" and #spec.wazaPhases>0 then return false end
 end
@@ -105,10 +91,6 @@ if ok and specReady(spec) then return spec end
 lastErr=tostring(err or spec or lastErr)
 end
 
-
-
-
-
 if type(MoveFX.queuePrefetch)=="function" then
 pcall(MoveFX.queuePrefetch,id,move,O.activeBattle)
 lastErr="source WZX queued; cache not ready on presentation boundary"
@@ -135,8 +117,6 @@ end
 end
 function O:relinquish(ctx,moveId,reason)
 
-
-
 local gen3=V and V.Gen3Presentation
 local queued=gen3 and type(gen3.queueSourceFailure)=="function" and
 gen3.queueSourceFailure(ctx,moveId,reason)==true
@@ -157,13 +137,14 @@ local b=battleOf(ctx,payload)
 if b and self.activeBattle and not matches(self.activeBattle,b) then return false end
 if b and not self.activeBattle then self.activeBattle=b end
 
-
-
-
-
 local gen3Owned=b and b.__cbeGeneration==3 and V and V.Gen3Presentation
 and V.Gen3Presentation.session and V.Gen3Presentation.session.screen==b
-if b and (b.__cbeGeneration==2 or gen3Owned) and name=="battle.move_used" then
+if b and (b.__cbeGeneration==2 or gen3Owned or b.__cbeQueuedMoves==true) and name=="battle.move_used" then
+-- The announcement is still to be typed out: use that time to get the sounds ready.
+local id,move=moveParts(payload)
+local spec=readySpec(id,move,ctx,payload)
+local audio=V and V.WazaAudioRuntime
+if spec and audio and type(audio.prewarmSpec)=="function" then pcall(audio.prewarmSpec,spec) end
 return false
 end
 
@@ -188,11 +169,7 @@ and (not b or not self.active.battle or matches(self.active.battle,b)) then
 return true
 end
 self.active={battle=b or self.activeBattle,moveId=id,move=move,stem=spec.stem,
-spec=spec,source=name,started=true}
-
-
-
-
+spec=spec,source=name,started=true,charging=payload.charging==true}
 
 local audio=V and V.WazaAudioRuntime
 if audio and type(audio.prewarmSpec)=="function" then pcall(audio.prewarmSpec,spec) end
@@ -200,7 +177,6 @@ self.suppressions=self.suppressions+1
 self.error=nil
 return true
 end
-
 
 clear("unmapped-or-unready")
 self.failOpen=self.failOpen+1
@@ -238,7 +214,6 @@ end
 
 function O:suppressesNativeVisuals(battle)
 
-
 return self:suppressesCapture(battle) or self:suppresses(battle)
 end
 
@@ -246,6 +221,8 @@ local BALL_ANIMS={
 TOSS_ANIM=true,GREATTOSS_ANIM=true,ULTRATOSS_ANIM=true,BLOCKBALL_ANIM=true,POOF_ANIM=true,
 }
 local OWNED_MOVE_TAIL_ANIMS={SHAKE_ANIM=true,HIDEPIC_ANIM=true,SHOWPIC_ANIM=true}
+-- What the handheld shows while a two-turn move gathers strength goes by its own name.
+local CHARGE_ANIMS={XSTATITEM_ANIM=true,XSTATITEM_DUPLICATE_ANIM=true,SLIDE_DOWN_ANIM=true,TELEPORT=true}
 local function token(v)
 if v==nil then return nil end
 return tostring(v):upper():gsub("[^A-Z0-9]","")
@@ -266,20 +243,15 @@ if animName==nil then return true end
 local raw=tostring(animName)
 if BALL_ANIMS[raw] or OWNED_MOVE_TAIL_ANIMS[raw] then return true end
 
-
-
 return false
 end
 if not self:suppresses(battle) then return false end
 if animName and BALL_ANIMS[tostring(animName)] then return false end
 if animName==nil then return true end
 local raw=tostring(animName)
-if OWNED_MOVE_TAIL_ANIMS[raw] then return true end
+if OWNED_MOVE_TAIL_ANIMS[raw] or (O.active.charging and CHARGE_ANIMS[raw]) then return true end
 local k=token(animName);local candidates=activeMoveTokens()
 if candidates[k] then return true end
-
-
-
 
 if k=="THRASH" then return true end
 return false
@@ -293,8 +265,6 @@ if type(BattleState.drawAnimLayer)=="function" and BattleState.drawAnimLayer~=O.
 local inner=BattleState.drawAnimLayer
 O.gen1AnimWrapper=function(self,colorized,...)
 
-
-
 if self.animPlaying and O:suppressesAnim(self,self.animName) then return end
 return inner(self,colorized,...)
 end
@@ -304,13 +274,6 @@ if type(BattleState.applyAnimEffect)=="function" and BattleState.applyAnimEffect
 local innerEffect=BattleState.applyAnimEffect
 O.gen1EffectWrapper=function(self,ev,...)
 if self.animPlaying and (O:suppressesAnim(self,self.animName) or cbeOwnsWorld(prepare(self))) then
-
-
-
-
-
-
-
 
 local effect=type(ev)=="table" and tostring(ev.effect or "") or ""
 if effect:match("^SFX_") then return innerEffect(self,ev,...) end
@@ -340,7 +303,6 @@ O.presentWrapper=function(self,runner,drawBg,battle)
 local owned=O:suppressesNativeVisuals(battle)
 if owned or cbeOwnsWorld(prepare(battle)) then
 
-
 if type(drawBg)=="function" then drawBg() end
 if not owned and type(self.drawObjects)=="function" then return self:drawObjects(runner,battle) end
 return
@@ -359,29 +321,30 @@ end
 AnimView.drawObjects=O.objectsWrapper
 end
 
-
-
-
 if type(BattleState.stepAnim)=="function" and BattleState.stepAnim~=O.stepWrapper then
 local inner=BattleState.stepAnim
 O.stepWrapper=function(self,...)
 local owned=O:suppresses(self)
 local result=inner(self,...)
+-- The original animation has already landed, so the hidden handheld one has nothing left to say.
+if owned and self.anim and O:ownsNativeAudio(self) and V.StandaloneHost and V.StandaloneHost.moveLanded(self) then
+for _=1,900 do
+if not self.anim or (type(self.anim.done)=="function" and self.anim:done()) then break end
+inner(self,...)
+end
+end
 if owned and self.anim==nil and self.pendingAfterAnim==nil then clear("gen2-native-chain-finished") end
 return result
 end
 BattleState.stepAnim=O.stepWrapper
 end
 
-
-
 if type(BattleState.advanceQueue)=="function" and BattleState.advanceQueue~=O.queueWrapper then
 local inner=BattleState.advanceQueue
 O.queueWrapper=function(self,...)
+if V.StandaloneHost and V.StandaloneHost.queueHeld(self) then return true end
 local row=self.queue and self.queue[1]
 local wasMove=type(row)=="table" and row.kind=="move" and not row.missed
-
-
 
 if wasMove and not O:suppresses(self) then
 O:event({battle=self},"battle.presentation_move",{battle=self,moveId=row.move,move=row.moveDef})
@@ -400,8 +363,6 @@ return true
 end
 
 function O.install()
-
-
 
 local ok1,err1=installGen1()
 local ok2,err2=installGen2()

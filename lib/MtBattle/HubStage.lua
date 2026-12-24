@@ -1,17 +1,3 @@
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 local V=... or {}
 local HS={}
 local SaveState=V.MtBattleSaveState
@@ -20,11 +6,6 @@ local GenerationCompat=V.GenerationCompat
 
 local function standaloneHost() return V.StandaloneHost end
 
-
-
-
-
-
 local function hostApi()
 local host=standaloneHost()
 if type(host)~="table" then return nil end
@@ -32,36 +13,6 @@ if type(host.begin)=="function" or type(host.finish)=="function" then return hos
 if type(host.H)=="table" then return host.H end
 return nil
 end
-
-
-
-
-
-
-function HS.forcePresentation(game)
-local prefs=game and game.save and game.save.colosseumBattle
-if type(prefs)~="table" then
-game.save=game.save or {}
-prefs={}
-game.save.colosseumBattle=prefs
-end
-local original={arena=prefs.arena,doubleBattlesEnabled=prefs.doubleBattlesEnabled,
-arenasEnabled=prefs.arenasEnabled}
-prefs.arena="mt_battle_summit"
-prefs.doubleBattlesEnabled=true
-prefs.arenasEnabled=true
-return function()
-prefs.arena=original.arena
-prefs.doubleBattlesEnabled=original.doubleBattlesEnabled
-prefs.arenasEnabled=original.arenasEnabled
-end
-end
-
-
-
-
-
-
 
 function HS.placeholderBattle(game,trainerModel,label)
 local variation,number
@@ -86,18 +37,11 @@ cbeMtBattleSummitVariation=variation,cbeMtBattleNumber=number,
 }
 end
 
-
-
 function HS.beginBeat(game,trainerModel,label)
 local host=hostApi()
 if not (host and type(host.begin)=="function") then return false,"StandaloneHost.begin unavailable" end
 return host.begin(HS.placeholderBattle(game,trainerModel,label))
 end
-
-
-
-
-
 
 function HS.endSession(reason)
 local host=hostApi()

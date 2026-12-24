@@ -1,7 +1,3 @@
-
-
-
-
 local V=... or {}
 local S=V.MtBattleSaveState
 local BP={}
@@ -10,7 +6,6 @@ BP.WIN_BP=0
 BP.CLEAN_WIN_BP=1
 BP.MAX_BALANCE=999999999
 BP.MAX_ITEM_STOCK=99
-
 
 BP.CATALOG={
 {id="FULL_HEAL",name="FULL HEAL",cost=2},
@@ -62,7 +57,6 @@ if type(run.bpRunId)~="string" or run.bpRunId=="" then
 w.runSequence=integer(w.runSequence,0)+1
 run.bpRunId="BP-RUN-"..tostring(w.runSequence)
 
-
 run.bpAwardedThrough=math.max(integer(run.fightsWon),integer(run.currentFight,1)-1)
 run.bpEarned=0;run.bpSpent=0;run.lastBPAward=nil
 end
@@ -80,7 +74,6 @@ battle.cbeMtBattleNumber=(encounter and encounter.fightIndex) or run.currentFigh
 return true
 end
 
-
 function BP.cleanWin(battle,team)
 if type(battle)~="table" then return false,"KO history unavailable" end
 local native=type(battle._model)=="table" and battle._model or battle
@@ -89,7 +82,6 @@ return false,"KO history unavailable"
 end
 for _,owner in ipairs({battle,native}) do
 local ledger=owner.__cbeMtBattlePlayerKnockouts
-
 
 if (owner.__cbeMtBattleKOTracking==true or ledger~=nil) and type(ledger)~="table" then
 return false,"KO history unavailable"
@@ -106,8 +98,6 @@ end
 return true,"no Pokemon fainted"
 end
 
-
-
 function BP.recordWin(game,run,fight,evidence)
 local id,why=BP.ensureRun(game,run);if not id then return false,why end
 fight=integer(fight)
@@ -117,8 +107,6 @@ if type(run.currentEncounter)~="table" or run.currentEncounter.fightIndex~=fight
 local w=BP.state(game)
 local clean=type(evidence)=="table" and evidence.clean==true
 local amount=clean and math.min(integer(BP.CLEAN_WIN_BP),BP.MAX_BALANCE-w.balance) or 0
-
-
 
 local row={kind="win",runId=id,fight=fight,totalFights=run.totalFights,
 base=0,bonus=0,noFaintReward=amount,amount=amount,clean=clean,
@@ -160,7 +148,6 @@ local have=integer(run.bag[itemId])
 if have>=BP.MAX_ITEM_STOCK then return false,"CHALLENGE BAG STOCK FULL" end
 if type(game.writeSave)~="function" then return false,"SAVE UNAVAILABLE - NOTHING SPENT" end
 
-
 local owner=game.save;local beforeWallet=owner.mtBattleBP
 local beforeBag,beforeInitial,beforeSpent=run.bag,run.bagInitial,run.bpSpent
 local nextWallet=copy(w);local bag=copy(run.bag);local initial=copy(run.bagInitial or {})
@@ -179,5 +166,4 @@ return false,"SAVE FAILED - NOTHING SPENT"
 end
 return true,"BOUGHT "..item.name.." - "..tostring(price).." BP",receipt
 end
-BP._test={integer=integer,copy=copy}
 return BP

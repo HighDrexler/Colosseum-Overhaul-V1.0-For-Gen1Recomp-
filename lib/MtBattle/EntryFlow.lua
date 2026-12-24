@@ -1,13 +1,3 @@
-
-
-
-
-
-
-
-
-
-
 local V=... or {}
 local req=V.engineRequire or require
 local HubStage=V.MtBattleHubStage
@@ -22,12 +12,6 @@ local GenerationCompat=V.GenerationCompat
 local ColosseumMusic=V.ColosseumMusic
 local EF={}
 local sessions=setmetatable({},{__mode="k"})
-
-
-
-
-
-
 
 local observedGame,observedStack,observedSave=nil,nil,nil
 local contextEpoch=0
@@ -73,8 +57,9 @@ end
 
 local function sessionFor(game)
 local s=sessions[game]
+if s and s.save~=(game and game.save) then s=nil end
 if not s then
-s={trainerModel="wes",launching=false,selectedFormat=100,generationPreference="all",selectedRoster=nil}
+s={save=game and game.save,trainerModel="wes",launching=false,selectedFormat=100,generationPreference="all",selectedRoster=nil}
 sessions[game]=s
 end
 return s
@@ -83,9 +68,6 @@ end
 local function saveNow(game)
 if game and type(game.writeSave)=="function" then
 
-
-
-
 local ok,written=pcall(game.writeSave,game)
 return ok and written~=false
 end
@@ -93,6 +75,7 @@ return false
 end
 
 local function playLobby(game)
+if game and game.cbeLobbyMusic then return game.cbeLobbyMusic() end
 if ColosseumMusic and type(ColosseumMusic.playMtBattleLobby)=="function" then
 pcall(ColosseumMusic.playMtBattleLobby,game)
 end
@@ -113,14 +96,11 @@ if reason~="battle-launch" and sess.onReturn then
 local callback=sess.onReturn;sess.onReturn=nil
 callback();return
 end
+if game and game.cbeFieldMusic then return game.cbeFieldMusic(reason) end
 if ColosseumMusic and type(ColosseumMusic.restoreOverworldMusic)=="function" then
 pcall(ColosseumMusic.restoreOverworldMusic,game)
 end
 end
-
-
-
-
 
 local function allEligibleSpecies(data)
 local out={}
@@ -134,6 +114,7 @@ end
 local function fallbackInfo(game,text,onDone)
 local stack=screenStack(game)
 if not stack then return entryDiagnostic("Mt. Battle dialogue owner is no longer active.") end
+if game.cbeShowInfo then return game.cbeShowInfo(text,onDone) end
 local TextBox=req("src.render.TextBox")
 stack:push(TextBox.new(game,text,onDone))
 return true
@@ -152,8 +133,6 @@ end
 local function challengeItemSave(game,battle)
 local live=game and game.save or {}
 local state=SaveState.state(game)
-
-
 
 local proxy={
 inventory=state.bag,
@@ -202,8 +181,6 @@ battle=battle,save=game.save,onDone=finish,
 music={trainer=battle.trainer},
 })
 
-
-
 if type(screen)=="table" then
 screen.__cbeGeneration=2
 screen.cbeMtBattleChallenge=true
@@ -239,6 +216,15 @@ local restoreFinale
 if isFinale and finale and type(finale.forceBossIntro)=="function" then
 restoreFinale=finale.forceBossIntro(game)
 end
+if save.generation==3 then
+local started,why=V.Gen3MtBattle.launch(game,save,encounter,restoreFinale)
+sessionFor(game).launching=false
+if started then return started end
+if restoreFinale then pcall(restoreFinale) end
+beginHubBeat(game,"BATTLE ERROR")
+fallbackInfo(game,"MT. BATTLE could not start this fight.\n\n"..tostring(why or "unknown launch error"))
+return nil,why
+end
 if save.generation==2 then
 local trainerMeta={name=(encounter.identity and encounter.identity.name) or "MT. BATTLE"}
 if isFinale and finale and type(finale.gen2TrainerMeta)=="function" then
@@ -266,11 +252,6 @@ pcall(restoreFinale)
 end
 return pushed,why
 end
-
-
-
-
-
 
 function EF.launchFight(game,opts)
 opts=opts or {}
@@ -311,15 +292,9 @@ if not shown then return failLaunch(a) end
 return true,encounter
 end
 
-
-
 local function beginAndLaunch(game,rosterSource,closeSetup,moveOverrides,totalFights)
 local generation=(GenerationCompat and GenerationCompat.current()) or 1
 if TrainerPoolG1 and TrainerPoolG1.setRosterProvider and generation==1 then
-
-
-
-
 
 TrainerPoolG1.setRosterProvider(function(fightIndex)
 local save=SaveState.state(game)
@@ -329,8 +304,6 @@ return nil
 end)
 end
 totalFights=tonumber(totalFights) or tonumber(sessionFor(game).selectedFormat) or 100
-
-
 
 sessionFor(game).generationPreference="all"
 local runOptions={totalFights=totalFights,generationPreference="all"}
@@ -342,12 +315,7 @@ fallbackInfo(game,"MT. BATTLE could not lock this team.\n\n"..tostring(why or "u
 return nil,why
 end
 
-
-
-
 if type(closeSetup)=="function" then closeSetup() end
-
-
 
 saveNow(game)
 local launched,a,b=pcall(EF.launchFight,game)
@@ -373,10 +341,6 @@ for i=1,6 do rosterSource[i]={source="party",index=i,species=party[i].species} e
 return rosterSource,party
 end
 
-
-
-
-
 local function setupRoster(game)
 local s=sessionFor(game)
 if type(s.selectedRoster)=="table" then
@@ -401,10 +365,6 @@ end
 return true
 end
 
-
-
-
-
 local function validateAndStartPreparedTeam(game,closeSelf,totalFights)
 local rosterSource,_,why=setupRoster(game)
 if not rosterSource then
@@ -419,6 +379,10 @@ end
 local prep=sessionFor(game).movePrep
 local overrides=(MovePrep and type(MovePrep.challengeOverrides)=="function")
 and MovePrep.challengeOverrides(game,prep,rosterSource) or nil
+
+-- The team of the latest run is always there to load again.
+local rows=MovePrep and MovePrep.customRoster and MovePrep.customRoster(game,prep,rosterSource)
+if rows then SaveState.saveCustomTeam(game,rows,"LAST TEAM") end
 return beginAndLaunch(game,rosterSource,closeSelf,overrides,totalFights)
 end
 
@@ -436,10 +400,6 @@ if not bound then return false,boundWhy end
 local s=sessionFor(game)
 return HubScreens.pushMovePrep(game,s.movePrep,function(prepared) s.movePrep=prepared or s.movePrep end)
 end
-
-
-
-
 
 local function occupiedSlots(rows)
 local indices={}
@@ -476,7 +436,6 @@ end
 local function openRentalSelect(game,closeSelf,totalFights)
 local rentals=RentalPool and type(RentalPool.candidates)=="function" and RentalPool.candidates(game) or {}
 
-
 local candidates=ownedCandidates(game)
 for _,row in ipairs(rentals or {}) do candidates[#candidates+1]=row end
 local eligible=0
@@ -489,7 +448,6 @@ HubScreens.pushTeamSelect(game,candidates,function(rosterSource)
 local s=sessionFor(game)
 s.selectedRoster=rosterSource
 bindMovePrep(game,rosterSource)
-
 
 end,function() end,totalFights)
 return true
@@ -518,6 +476,18 @@ SaveState.deleteCustomTeam(game,entry.id)
 return false,"save write failed"
 end
 return true,entry.name
+end,
+onReplace=function(id)
+local rosterSource,_,why=setupRoster(game)
+if not rosterSource then return false,why or "select exactly six Pokemon first" end
+local bound,boundWhy=bindMovePrep(game,rosterSource)
+if not bound then return false,boundWhy end
+local rows,rowWhy=MovePrep.customRoster(game,s.movePrep,rosterSource)
+if not rows then return false,rowWhy end
+local undo,name=SaveState.replaceCustomTeam(game,id,rows)
+if not undo then return false,name end
+if not saveNow(game) then undo();return false,"save write failed" end
+return true,name
 end,
 onLoad=function(id)
 local rows,entry=SaveState.loadCustomTeam(game,id)
@@ -556,18 +526,6 @@ onCancel=function() endHub(game,"player-cancelled") end,
 })
 end
 
-
-
-
-
-
-
-
-
-
-
-
-
 function EF.showOffer(game,trainerModel)
 local resolved,why=EF.resolveGame(game)
 if not resolved then return entryDiagnostic(why) end
@@ -586,9 +544,6 @@ sess.offerToken=token
 EF.lastEntryError=nil
 local TextBox=req("src.render.TextBox")
 local ChoiceBox=req("src.ui.ChoiceBox")
-
-
-
 
 local function current()
 return sess.offerToken==token and screenStack(game)==stack and game.save==save
@@ -646,7 +601,6 @@ end
 return
 end
 
-
 return enterHub()
 end)
 end
@@ -668,12 +622,6 @@ end)
 end)
 end
 
-
-
-
-
-
-
 function EF.start(game,trainerModel,onReturn)
 local resolved,why=EF.resolveGame(game)
 if not resolved then return entryDiagnostic(why) end
@@ -686,23 +634,17 @@ sess.offerToken=nil
 local existing=SaveState and type(SaveState.state)=="function" and SaveState.state(game) or nil
 sess.trainerModel=trainerModel or "wes"
 sess.launching=false
-sess.movePrep={}
-sess.selectedRoster=nil
+-- The six picked last time stay picked, unless one of them has gone since.
+sess.movePrep=sess.movePrep or {}
+if sess.selectedRoster and not (MovePrep and MovePrep.rosterTeam and MovePrep.rosterTeam(game,sess.selectedRoster)) then
+sess.selectedRoster=nil;sess.movePrep={}
+end
 sess.selectedFormat=(existing and existing.active and existing.totalFights) or 100
 sess.generationPreference="all"
 local ok,why=HubStage.beginBeat(game,trainerModel,"MT. BATTLE")
 if not ok then return false,why end
 
-
-
-
-
 playLobby(game)
-
-
-
-
-
 
 if existing and existing.active==true then
 local post=V.MtBattlePostBattleFlow
@@ -724,8 +666,6 @@ return false,detail or "Mt. Battle fight could not resume"
 end
 local function suspendActiveRun()
 
-
-
 local paused,why=SaveState.pauseSession(game,saveNow)
 if not paused then return false,why end
 sess.launching=false
@@ -734,8 +674,6 @@ endHub(game,"resume-later")
 return true
 end
 local function endActiveRun()
-
-
 
 if post and type(post.endRun)=="function" then return post.endRun(game) end
 return false,"Mt. Battle end-run controller unavailable"
@@ -755,6 +693,7 @@ if type(HubScreens.pushClimbSetup)=="function" then
 HubScreens.pushClimbSetup(game,{
 totalFights=sess.selectedFormat,
 onSave=function() return saveNow(game) end,
+onRewards=game.cbeRewards and function() return game.cbeRewards() end or nil,
 onFormatChanged=function(total) sess.selectedFormat=total end,
 onTeamSetup=function(total)
 sess.selectedFormat=total
@@ -766,12 +705,9 @@ onCancel=function() endHub(game,"player-cancelled") end,
 return true
 end
 
-
 HubScreens.pushInfoScreen(game,function() openTeamReview(game,100) end,{kind="rules"})
 return true
 end
-
-
 
 function EF.openFromMenu(game,onReturn)
 local owner,why=EF.resolveGame(game)
@@ -787,5 +723,4 @@ if V.BattleCache and V.BattleCache.openMtBattle then return V.BattleCache.openMt
 return enter()
 end
 
-EF._test={ownedCandidates=ownedCandidates,openRentalSelect=openRentalSelect}
 return EF

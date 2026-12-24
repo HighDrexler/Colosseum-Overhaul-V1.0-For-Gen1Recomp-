@@ -1,5 +1,3 @@
-
-
 local V=...
 local P={version=4,batchSize=30,batchOptions={30,60,120}}
 local Dex=V.ColosseumDex
@@ -17,27 +15,6 @@ end
 return rows
 end
 
-
-
-
-function P.reuseInfo(probe,checkpoint,threshold)
-if type(probe)~='function' then return nil,'cache probe unavailable' end
-checkpoint=checkpoint or function()end
-threshold=math.max(1,math.floor(tonumber(threshold) or P.batchSize))
-local units=P.units();local done,appearances=0,0
-for i,row in ipairs(units)do
-checkpoint(('Checking reusable cache %d / %d'):format(i,#units))
-if probe(row.dex,row.variant,checkpoint)==true then
-done=done+1;appearances=appearances+#(row.variants or {row.variant})
-if done>=threshold then
-return {eligible=true,cachedModels=done,cachedAppearances=appearances,
-minimum=true,scanned=i,totalModels=#units,totalAppearances=CATALOG_MAX,threshold=threshold}
-end
-end
-end
-return {eligible=false,cachedModels=done,cachedAppearances=appearances,
-minimum=false,scanned=#units,totalModels=#units,totalAppearances=CATALOG_MAX,threshold=threshold}
-end
 function P.rank(game,save,checkpoint)
 local data=tableOrEmpty(game and game.data);save=tableOrEmpty(save)
 checkpoint=checkpoint or function()end
@@ -77,7 +54,6 @@ local function mon(m,score,reason,required)
 local raw=unwrap(m);if not raw or egg(raw)then return end
 local d,v=V.ModelIdentity.resolve(game,m)
 if not d then if required then return nil,v end;return end
-
 
 add(d,'normal',score,reason)
 local level=num(raw.level)
@@ -172,7 +148,6 @@ for mapId,row in pairs(enc)do walk(row,mapId,false)end
 end
 for _,roamer in ipairs(tableOrEmpty(save.roamers))do if roamer.map then walk(roamer,roamer.map,false)end end
 walk(data.gen2Trainers or data.trainers,nil,true)
-
 
 for d,ownedLevel in pairs(owned)do
 for _,e in ipairs(tableOrEmpty(defs[d] and defs[d].evolutions))do

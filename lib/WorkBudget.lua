@@ -1,5 +1,3 @@
-
-
 local W={version=1}
 local contexts=setmetatable({}, {__mode="k"})
 local stats={resumes=0,yields=0,completed=0,failed=0,maxMs=0,totalMs=0,lastMs=0}
@@ -19,6 +17,16 @@ stats.yields=stats.yields+1
 coroutine.yield("working",c.label)
 end
 end
+-- Hands the frame back while something outside this task is running; false when the caller cannot yield.
+function W.wait(label)
+local c=context();if not c then return false end
+if label then c.label=tostring(label) end
+stats.yields=stats.yields+1;c.waiting=true
+coroutine.yield("working",c.label)
+return true
+end
+function W.canWait() return context()~=nil end
+function W.waiting(co) local c=contexts[co];return c~=nil and c.waiting==true end
 function W.onCancel(fn)
 local c=context()
 if not c then return function() end end
@@ -40,6 +48,7 @@ end
 function W.resume(co,milliseconds)
 local c=contexts[co]
 if not c then return false,"task cancelled" end
+c.waiting=false
 local start=clock();c.deadline=start+math.max(0.25,tonumber(milliseconds) or 3)/1000
 local ok,a,b=coroutine.resume(co)
 local ms=math.max(0,(clock()-start)*1000)

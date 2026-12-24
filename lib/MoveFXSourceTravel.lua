@@ -1,10 +1,3 @@
-
-
-
-
-
-
-
 local T={version=1,particle={},model={}}
 
 T.particle[16]={

@@ -1,10 +1,3 @@
-
-
-
-
-
-
-
 local V=... or {}
 local unpack=unpack or table.unpack
 local function pack(...)return {n=select('#',...),...}end
@@ -15,7 +8,6 @@ local M={}
 local installed=false
 local Effects
 
-
 local function enabled(battle)
 return Abilities.enabledBattle(battle)
 end
@@ -25,8 +17,6 @@ if not mon then return nil end
 local def=battle and battle.data and battle.data.pokemon and battle.data.pokemon[mon.species]
 return Abilities.dexOf(mon, def)
 end
-
-
 
 local function abilityOf(battle, mon)
 if not mon then return nil end
@@ -49,7 +39,6 @@ local PHYSICAL_TYPES={NORMAL=true,FIGHTING=true,FLYING=true,POISON=true,GROUND=t
 ROCK=true,BUG=true,GHOST=true,STEEL=true}
 local function isPhysical(move)
 if not move then return false end
-
 
 return PHYSICAL_TYPES[move.type]==true
 end
@@ -82,12 +71,6 @@ CONTACT_DAMAGE[id]=meta.fraction or (1/16)
 end
 end
 
-
-
-
-
-
-
 local function statusEquals(a, b)
 if not (a and b) then return a==b end
 local names={BRN="BURN",PSN="POISON",TOX="TOXIC",PAR="PARALYZE",SLP="SLEEP",FRZ="FREEZE",CONFUSION="CONFUSE"}
@@ -95,13 +78,6 @@ a=tostring(a):upper();b=tostring(b):upper()
 a=names[a] or a;b=names[b] or b
 return a==b or (a=="POISON" and b=="TOXIC")
 end
-
-
-
-
-
-
-
 
 local function installDealDamage(Battle)
 local orig=Battle.dealDamage
@@ -130,9 +106,6 @@ end
 
 if atkAbility and damage>0 then
 
-
-
-
 local activeMeta=Abilities.meta(atkAbility)
 if activeMeta and activeMeta.category=="type_immune_boost" and activeMeta.moveType==moveType
 and Abilities.runtime(self,attacker).flashFire then
@@ -143,28 +116,25 @@ return orig(self, attacker, defender, damage, opts)
 end
 end
 
-
-
-
-
-
 local function installAccuracy(Battle,Damage)
 local orig=Battle.accuracyRoll
-Battle.accuracyRoll=function(self,def,attacker,defender,accuracy)
-if not enabled(self) then return orig(self,def,attacker,defender,accuracy) end
+Battle.accuracyRoll=function(self,def,attacker,defender,...)
+if not enabled(self) then return orig(self,def,attacker,defender,...) end
 local a=abilityOf(self,attacker);local d=abilityOf(self,defender)
 local active=a=="COMPOUNDEYES" or (a=="HUSTLE" and isPhysical(def)) or d=="SAND_VEIL"
 local origRoll=Damage and Damage.rollHit
-if not (active and origRoll and Damage.stageMultiplier) then return orig(self,def,attacker,defender,accuracy) end
-Damage.rollHit=function(base,accuracyStage,evasionStage,random)
-if not base or base<=0 then return true end
-
-
-local num,den=Damage.stageMultiplier(accuracyStage or 0)
-local value=math.floor(base*num/den)
-num,den=Damage.stageMultiplier(-(evasionStage or 0))
+if not (active and origRoll and Damage.stageMultiplier) then return orig(self,def,attacker,defender,...) end
+-- Newer engines roll against `raw`, a byte with multipliers of its own; older ones against the percentage.
+Damage.rollHit=function(base,accuracyStage,evasionStage,random,raw,multipliers,penalty)
+if not raw and (not base or base<=0) then return true end
+local value=raw or base
+for _,stage in ipairs({accuracyStage or 0,-(evasionStage or 0)}) do
+local ratio=raw and multipliers and multipliers[math.max(-6,math.min(6,stage))]
+local num,den=1,1
+if ratio then num,den=ratio[1],ratio[2] elseif stage~=0 then num,den=Damage.stageMultiplier(stage) end
 value=math.floor(value*num/den)
-value=math.max(1,math.min(100,value))
+end
+value=math.max(1,math.min(raw and 255 or 100,value))
 if a=="COMPOUNDEYES" then value=math.floor(value*130/100) end
 if d=="SAND_VEIL" then
 if Weather.sandAccuracyMultiplier(self,2,function(mon)return hasAbility(self,mon,"CLOUD_NINE")end)<1 then
@@ -172,18 +142,15 @@ value=math.floor(value*80/100)
 end
 end
 if a=="HUSTLE" and isPhysical(def) then value=math.floor(value*80/100) end
+if raw then return origRoll(base,0,0,random,value,multipliers,penalty) end
 return origRoll(value,0,0,random)
 end
-local result=pack(pcall(orig,self,def,attacker,defender,accuracy))
+local result=pack(pcall(orig,self,def,attacker,defender,...))
 Damage.rollHit=origRoll
 if not result[1] then error(result[2],0) end
 return unpack(result,2,result.n)
 end
 end
-
-
-
-
 
 local function installStatus(Battle)
 local orig=Battle.applyStatus
@@ -199,8 +166,6 @@ local ok=orig(self, mon, status, source)
 local after=mon.status
 if ok and after and after~=before and not self.__cbeSynchronizing
 and (statusEquals(status,"BRN") or statusEquals(status,"PSN") or statusEquals(status,"PAR")) then
-
-
 
 local sourceMon=(type(source)=="table" and source.species) and source or nil
 if sourceMon and sourceMon~=mon and hasAbility(self, mon, "SYNCHRONIZE") then
@@ -221,14 +186,6 @@ end
 end
 end
 
-
-
-
-
-
-
-
-
 local function installStatStage(Battle)
 local orig=Battle.changeStageAgainstMist
 if not orig then return end
@@ -244,13 +201,7 @@ return orig(self, attacker, target, stat, stages)
 end
 end
 
-
-
-
-
 local function installOhko(Battle)
-
-
 
 local original=Battle.moveEffectRecordFor
 if not original then return end
@@ -267,10 +218,6 @@ end
 return out
 end
 end
-
-
-
-
 
 local function installPressure(Battle)
 local orig=Battle.useMove
@@ -290,7 +237,6 @@ local onHit=Effects and Effects.STAT_CHANGES_ON_HIT and Effects.STAT_CHANGES_ON_
 if hasAbility(self,defender,"SHIELD_DUST") and def.effect~="EFFECT_ALL_UP_HIT" and not (onHit and onHit[3]=="self") then adjusted.effectChance=0 end
 if hasAbility(self,defender,"INNER_FOCUS") and def.effect=="EFFECT_FLINCH_HIT" then adjusted.effectChance=0 end
 
-
 if hasAbility(self,attacker,"ROCK_HEAD") and def.effect=="EFFECT_RECOIL_HIT" and moveId~="STRUGGLE" then adjusted.effect="EFFECT_NORMAL_HIT" end
 self.moveDef=function(b,id) if id==moveId then return adjusted end return resolve(b,id) end
 end
@@ -300,12 +246,6 @@ local oldWeather=self.weather
 local suppressed=Weather.isSuppressed(self,function(mon)return hasAbility(self,mon,"CLOUD_NINE")end)
 local weatherMove=def and (def.effect=="EFFECT_RAIN_DANCE" or def.effect=="EFFECT_SUNNY_DAY" or def.effect=="EFFECT_SANDSTORM")
 if suppressed and not weatherMove then self.weather=nil end
-
-
-
-
-
-
 
 local soundBlocked=defender and defender~=attacker and hasAbility(self,defender,"SOUNDPROOF")
 and Abilities.isSoundMove and Abilities.isSoundMove(def)
@@ -333,17 +273,6 @@ return unpack(result,2,result.n)
 end
 end
 
-
-
-
-
-
-
-
-
-
-
-
 local function installHeal(Battle)
 local orig=Battle.heal
 if not orig then return end
@@ -367,7 +296,6 @@ if not enabled(self) then return orig(self,attacker,defender,def,opts) end
 local atkAbility=abilityOf(self,attacker)
 local defAbility=abilityOf(self,defender);local meta=Abilities.meta(defAbility)
 
-
 if meta and meta.moveType==def.type and (meta.category=="type_immune" or meta.category=="type_immune_boost" or meta.category=="type_absorb_heal") then
 if meta.category=="type_immune_boost" then Abilities.runtime(self,defender).flashFire=true end
 if meta.category=="type_absorb_heal" then self:heal(defender,math.max(1,math.floor(Abilities.maxHP(defender)*(meta.healFraction or .25)))) end
@@ -377,9 +305,6 @@ end
 local origCrit=Damage and Damage.rollCritical
 if meta and meta.category=="crit_immune" and origCrit then Damage.rollCritical=function()return false end end
 
-
-
-
 local origCalc=Damage and Damage.calc
 if origCalc then
 Damage.calc=function(calc)
@@ -387,7 +312,6 @@ local c=shallow(calc);c.attacker=shallow(calc and calc.attacker);c.defender=shal
 local physical=isPhysical(def)
 if physical then
 local attack=tonumber(c.attacker.attack)
-
 
 if atkAbility=="GUTS" and attacker and attacker.status
 and type(self.battleStat)=="function" then
@@ -458,15 +382,6 @@ return unpack(result,2,result.n)
 end
 end
 
-
-
-
-
-
-
-
-
-
 function M.tickWeather(battle,actives)
 Weather.tick(battle,2,{
 hasCloudNine=function(mon)return hasAbility(battle,mon,"CLOUD_NINE")end,
@@ -479,7 +394,7 @@ types=function()return Abilities.types(battle,mon)end,
 isImmune=function()return battle:volatile(mon).vanished or hasAbility(battle,mon,"SAND_VEIL")end,
 dealDamage=function(damage)
 local before=mon.hp;mon.hp=math.max(0,mon.hp-damage)
-Abilities.message(battle,(battle:monName(mon) or "Pokemon").." is buffeted by the sandstorm!")
+Abilities.message(battle,(battle:battlerName(mon) or "Pokemon").." is buffeted by the sandstorm!")
 battle:emit({kind="damage",side=battle:sideOf(mon),amount=before-mon.hp,hp=mon.hp,anim="ANIM_IN_SANDSTORM"})
 end}
 end
@@ -492,7 +407,6 @@ local function installTickWeather(Battle)
 local orig=Battle.tickWeather
 if orig then Battle.tickWeather=function(self)
 if not enabled(self) then
-
 
 if self.weatherAbilityLocked and self.weatherTurns==nil then self.weatherTurns=5;self.weatherAbilityLocked=nil end
 return orig(self)
@@ -522,9 +436,6 @@ return a=="SHADOW_TAG" or (a=="ARENA_TRAP" and not flying and not hasAbility(sel
 end end
 end
 
-
-
-
 local function installEarlyBird(Battle)
 local orig=Battle.canAct
 if not orig then return end
@@ -532,16 +443,11 @@ Battle.canAct=function(self,mon)
 if enabled(self) and mon and mon.status=="sleep" and abilityOf(self,mon)=="EARLY_BIRD" then
 local vol=self.volatile and self:volatile(mon) or nil
 
-
 if not (vol and vol.recharge) then mon.statusTurns=(mon.statusTurns or 1)-1 end
 end
 return orig(self,mon)
 end
 end
-
-
-
-
 
 function M.installGlobal(ctx)
 if installed then return true end
@@ -562,11 +468,6 @@ installEarlyBird(Battle)
 installed=true
 return true
 end
-
-
-
-
-
 
 function M.onEnter(battle, mon, opponents)
 if not enabled(battle) or not mon or (mon.hp or 0)<=0 then return end
@@ -606,14 +507,6 @@ Abilities.cure(battle,mon)
 end
 Abilities.reset(battle,mon)
 end
-
-
-
-
-
-
-
-
 
 function M.onEndOfTurn(battle, actives)
 if not enabled(battle) then return end

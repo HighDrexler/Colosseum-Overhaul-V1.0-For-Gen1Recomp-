@@ -1,6 +1,3 @@
-
-
-
 local V=... or {}
 local Source=V.ColosseumPokemonMoveData
 local Names=assert(V.ColosseumDexNames,'ColosseumDexNames required')
@@ -11,7 +8,6 @@ local result={ready=false,registered=0,blocker='species registration has not run
 local TYPE={ [0]='NORMAL',[1]='FIGHTING',[2]='FLYING',[3]='POISON',[4]='GROUND',
 [5]='ROCK',[6]='BUG',[7]='GHOST',[8]='STEEL',[10]='FIRE',[11]='WATER',
 [12]='GRASS',[13]='ELECTRIC',[14]='PSYCHIC_TYPE',[15]='ICE',[16]='DRAGON',[17]='DARK' }
-
 
 local CURVE_NAMES={[0]='MEDIUM_FAST',[1]='ERRATIC',[2]='FLUCTUATING',
 [3]='MEDIUM_SLOW',[4]='FAST',[5]='SLOW'}
@@ -47,8 +43,6 @@ if get(reg,id)==nil then reg:register(id,row);return true end
 return false
 end
 
-
-
 local NEW_TYPE_ROWS=[[
 NORMAL STEEL 5
 FIRE STEEL 20
@@ -81,7 +75,6 @@ STEEL STEEL 5
 ]]
 local function installGrowthRuntime()
 
-
 local ok,Growth=pcall(req,'src.pokemon.Growth')
 if not ok or type(Growth.expForLevel)~='function' then return false end
 if Growth.__colosseumDexCurves then return true end
@@ -93,6 +86,48 @@ return original(id,level,rates)
 end
 Growth.__colosseumDexCurves=true
 return true
+end
+local STONES={[93]={'SUN_STONE'},[94]={'MOON_STONE'},[95]={'FIRE_STONE'},[96]={'THUNDER_STONE','THUNDERSTONE'},[97]={'WATER_STONE'},[98]={'LEAF_STONE'}}
+-- How an added species evolves, in the host's own terms. Methods the host has
+-- no counterpart for (contests, items it lacks) are left out.
+local function evolutionsOf(src,generation,items)
+local out={}
+for _,e in ipairs(src.evolutions or {}) do
+local method,param,into=e[1],e[2],Names[e[3]]
+local row
+if method==4 or method==13 then row={'LEVEL',level=param}
+elseif method==11 or method==12 then row={method==11 and 'CBE_LEVEL_FIRST' or 'CBE_LEVEL_SECOND',level=param}
+elseif method==5 then row={'TRADE'}
+elseif method==7 then
+for _,id in ipairs(STONES[param] or {}) do if items and get(items,id) then row={'ITEM',item=id,level=generation==1 and 1 or nil} end end
+elseif generation==2 and method<=3 then row={'HAPPINESS',time=method==2 and 'MORNDAY' or method==3 and 'NITE' or 'ANYTIME'} end
+if row and into then
+row.method=(generation==2 and row[1]:sub(1,4)~='CBE_' and 'EVOLVE_' or '')..row[1];row[1]=nil
+if generation==1 then row.species=into else row.into=into end
+out[#out+1]=row
+end
+end
+return out
+end
+-- One species with two level evolutions: which one it takes is fixed at birth.
+local function registerBranches(c,generation)
+if not (c.evolution_methods and type(c.evolution_methods.register)=='function') then return end
+local function first(mon)
+local d=mon and mon.dvs or {}
+return ((tonumber(d.attack) or 0)+(tonumber(d.defense) or 0)+(tonumber(d.speed) or 0)+(tonumber(d.special) or 0))%2==0
+end
+for id,want in pairs({CBE_LEVEL_FIRST=true,CBE_LEVEL_SECOND=false}) do
+registerMissing(c.evolution_methods,id,{
+check=generation==1 and function(_,mon,evo,trigger)
+return trigger.kind=='levelup' and mon.level>=(evo.level or 0) and first(mon)==want
+end or function(entry,mon)
+if (mon and mon.level or 1)<(entry.level or 0) then return false,'level' end
+if mon.item=='EVERSTONE' then return false,'everstone' end
+if first(mon)~=want then return false,'branch' end
+return true
+end,
+describe=function(evo) return 'Level '..tostring(evo.level or 0) end})
+end
 end
 function S.register(mod,generation)
 if result.ready then return S.status() end
@@ -160,8 +195,6 @@ local move=machine and rawMoves[tonumber(machine.rawMoveId)]
 if move then tmhm[#tmhm+1]=move end
 end
 
-
-
 local face=PortraitIndex.faceForDex(dex)
 if not face then return fail('missing source portrait mapping: '..id) end
 local front=asset(('assets/portraits/%03d_1.png'):format(face))
@@ -171,7 +204,7 @@ local row={id=id,name=id:gsub('_',' '),dex=dex,types=types,
 sourceBacked=true,source='GC6E01 PokemonStats',
 baseStats={hp=bs.hp,attack=bs.attack,defense=bs.defense,speed=bs.speed},
 catchRate=src.catchRate,baseExp=src.baseExp,
-growthRate='CBE_DEX_GROWTH_'..src.growthRateId,tmhm=tmhm,evolutions={},
+growthRate='CBE_DEX_GROWTH_'..src.growthRateId,tmhm=tmhm,evolutions=evolutionsOf(src,generation,c.items),
 spriteFront=front,spriteBack=front,trueColor=true}
 if generation==1 then
 row.baseStats.special=bs.specialAttack
@@ -196,6 +229,7 @@ local captured=code
 registerMissing(c.growth_rates,'CBE_DEX_GROWTH_'..code,{expForLevel=function(n) return expFor(captured,n) end})
 end
 if generation==1 and not installGrowthRuntime() then return fail('Gen-I growth resolver unavailable') end
+registerBranches(c,generation)
 for _,entry in ipairs(records) do c.pokemon:register(entry.id,entry.row) end
 if mod.hooks and type(mod.hooks.wrap)=='function' then
 mod.hooks:wrap('pokemon.sprite',function(next,path,ctx)
@@ -225,5 +259,4 @@ end
 function S.status()
 local out={};for k,v in pairs(result) do out[k]=v end;return out
 end
-S._test={expFor=expFor,types=TYPE,newTypeRows=NEW_TYPE_ROWS}
 return S

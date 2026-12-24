@@ -1,7 +1,3 @@
-
-
-
-
 local V=...
 local req=V.engineRequire or require
 local S={installed=false,TAG='__cbeLeagueScientist',LOCAL_ID=190}
@@ -54,7 +50,7 @@ Message.show('I study virtual battles at Mt. Battle.\nWant to enter the challeng
 Choice.yesNo(function(yes)
 Message.close()
 Objects.unfreeze(S.LOCAL_ID)
-if yes then V.Gen3Challenge.open() end
+if yes then V.Gen3Challenge.open(V.Gen3UI.close) end
 end)
 end)
 return true

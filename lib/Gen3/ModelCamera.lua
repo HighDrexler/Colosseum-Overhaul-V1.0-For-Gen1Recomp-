@@ -1,4 +1,3 @@
-
 local V=...
 local req=V.engineRequire or require
 local C={}
@@ -13,7 +12,7 @@ function C.point(v,x,y)
 local r=v.viewport;return r and x>=r.x and x<=r.x+r.w and y>=r.y and y<=r.y+r.h
 end
 function C.state(v)
-if not v.camera then v.camera={yaw=0,pitch=.15,zoom=1,panX=0,panY=0} end
+if not v.camera then v.camera={yaw=0,pitch=.04,zoom=1,panX=0,panY=0} end
 return v.camera
 end
 function C.bind(v,x,y,w,h,hd)
@@ -57,11 +56,5 @@ end
 end
 v.drag={x=mx,y=my,mode=mode,dist=dist}
 else v.drag=nil end
-end
-function C.pose(v,distance)
-local s=C.state(v);local d=distance*s.zoom
-local base=v.modelFocus or {0,9,0}
-local focus={base[1]+s.panX,base[2]+s.panY,base[3]}
-return {focus[1],focus[2]+math.sin(s.pitch)*d,focus[3]+math.cos(s.pitch)*d},focus,s.yaw
 end
 return C

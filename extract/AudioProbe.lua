@@ -6,8 +6,6 @@ local Fidelity=V.AudioFidelity
 local function renderQuality(mod)return Fidelity and Fidelity.resolve(mod) or "fast" end
 local A={}
 
-
-
 local THEMES={
 {source="battle5_song",setup=51,loopFrame=7181,intro="assets/audio/themes/normal_battle_intro.wav",loop="assets/audio/themes/normal_battle_loop.wav"},
 {source="battle8_song",setup=4,loopFrame=493908,intro="assets/audio/themes/first_battle_intro.wav",loop="assets/audio/themes/first_battle_loop.wav"},
@@ -22,13 +20,6 @@ local THEMES={
 {source="tool_battle3_song",setup=22,loopFrame=444292,intro="assets/audio/themes/link_3_intro.wav",loop="assets/audio/themes/link_3_loop.wav"},
 }
 
-
-
-
-
-
-
-
 local ENVIRONMENT_THEMES={
 {id="pokemon_center",source="pokecen_song",setup=60,
 intro="assets/audio/environment/pokemon_center_intro.wav",
@@ -38,9 +29,7 @@ intro="assets/audio/environment/mt_battle_main_menu_intro.wav",
 loop="assets/audio/environment/mt_battle_main_menu_loop.wav"},
 }
 
-
 local ONE_SHOTS={
-
 
 {source="me_snatch_song",setup=9,output="assets/audio/capture/me_snatch.wav"},
 }
@@ -72,9 +61,6 @@ end
 local PRESERVED_AUDIO_ROOT="cache/preserved/audio/v1/"
 local function preservedAudioFingerprint(bytes)
 
-
-
-
 local a,b,c=1,0,0
 for start=1,#bytes,4096 do
 for i=start,math.min(#bytes,start+4095) do
@@ -95,8 +81,6 @@ if not ok or type(old)~="string" or old==incoming then return nil,false end
 local archive=preservedAudioPath(path,old)
 local rok,retained=pcall(mod.cache.read,mod.cache,archive)
 if rok and retained==old then return archive,false end
-
-
 
 if rok and type(retained)=="string" and retained~=old then
 local base=archive;local n=2
@@ -123,7 +107,6 @@ assert(ok,("audio output %s: cache write failed: %s"):format(path,tostring(err o
 if generated then generated[#generated+1]=path end
 end
 
-
 local PORTABLE_MARKER="cbe-audio-portable=core2\nsource=GC6E01\ntransition=dsp92\ndecoder=fresh-history\n"
 local PORTABLE_FULL_MARKER="cbe-audio-portable=9\nsource=GC6E01\nassets=24\nrate=48000\nrenderer=lua-musyx-canonical-v9-cross-platform-48k\nloop=source-sng-header-plus-region-sentinel\n"
 local PORTABLE_RATE=48000
@@ -137,22 +120,13 @@ if not ok or type(marker)~="string" or marker:sub(1,#prefix)~=prefix then return
 local size=tonumber(marker:sub(#prefix+1))
 if not size or size<=44 or not (mod.cache and type(mod.cache.info)=="function") then return false end
 
-
-
-
-
-
-
-
 local worked,info=pcall(mod.cache.info,mod.cache,BOSS_CUE)
 if not worked or type(info)~="table" or (info.type and info.type~="file") then return false end
 local actual=tonumber(info.size)
 return actual==nil or actual==size
 end
-function A.runBossIntro(mod,disc,progress,generated)
-if A.bossIntroReady(mod) then return true end
-generated=generated or {};progress=progress or function()end
-progress("BOSS INTRO / Colosseum fanfare00",0,1)
+-- The music bank of the disc and a function that reads one song of it.
+local function musicBank(disc)
 local common=FSYS.open(disc,assert(disc:file("common.fsys")))
 local bgm=FSYS.open(disc,assert(disc:file("bgm_archive.fsys")))
 local cm,bm=memberMap(common),memberMap(bgm)
@@ -160,7 +134,35 @@ local ctx=PortableMusyX.prepare({music={
 proj=requiredMember(common,cm,"snd_music_proj","common.fsys"),
 pool=requiredMember(common,cm,"snd_music_pool","common.fsys"),
 sdir=requiredMember(common,cm,"snd_music_sdir","common.fsys"),samp=directFile(disc,"snd_music.samp")}})
-local wav,_,stats=PortableMusyX.renderSong(ctx,requiredMember(bgm,bm,"fanfare00_song","bgm_archive.fsys"),12,nil,48000,nil,{quality=renderQuality(mod)})
+return ctx,function(name) return requiredMember(bgm,bm,name,"bgm_archive.fsys") end
+end
+-- The song of the title screen; it has no loop of its own and is played over again as a whole.
+local TITLE={song="assets/audio/title/title_song.wav",marker="build/title_song_v1.complete",id="GC6E01:title_song:setup68:48000"}
+function A.titleReady(mod)
+local ok,marker=pcall(mod.cache.read,mod.cache,TITLE.marker)
+if not ok or marker~=TITLE.id then return false end
+local worked,info=pcall(mod.cache.info,mod.cache,TITLE.song)
+return worked and type(info)=="table"
+end
+function A.runTitle(mod,disc,progress,generated)
+if A.titleReady(mod) then return true end
+generated=generated or {};progress=progress or function()end
+progress("TITLE SONG",0,1)
+local ctx,song=musicBank(disc)
+local wav,_,stats=PortableMusyX.renderSong(ctx,song("title_song"),68,nil,48000,
+function(frame,total) progress("TITLE SONG",math.min(frame/total,.99),1) end,{quality=renderQuality(mod)})
+assert(stats.peak>0.00001,"title song rendered silent")
+writeAsset(mod,TITLE.song,wav,generated)
+assert(mod.cache:write(TITLE.marker,TITLE.id));generated[#generated+1]=TITLE.marker
+progress("TITLE SONG",1,1)
+return true
+end
+function A.runBossIntro(mod,disc,progress,generated)
+if A.bossIntroReady(mod) then return true end
+generated=generated or {};progress=progress or function()end
+progress("BOSS INTRO / Colosseum fanfare00",0,1)
+local ctx,song=musicBank(disc)
+local wav,_,stats=PortableMusyX.renderSong(ctx,song("fanfare00_song"),12,nil,48000,nil,{quality=renderQuality(mod)})
 assert(stats.peak>0.00001,"boss intro render produced silence")
 writeAsset(mod,BOSS_CUE,wav,generated)
 assert(mod.cache:read(BOSS_CUE)==wav,"boss intro cache read-back failed")
@@ -170,9 +172,6 @@ progress("BOSS INTRO / cached source fanfare",1,1)
 return true
 end
 local PORTABLE_FULL_PATH=".cbe-audio-portable-v9.complete"
-
-
-
 
 local PORTABLE_FULL_FALLBACK_PATH="build/audio_portable_v9.complete"
 local PORTABLE_PENDING_PATH=".cbe-audio-portable-v9.pending"
@@ -192,10 +191,6 @@ local LEGACY_V7_PATH=".cbe-audio-portable-v7.complete"
 local LEGACY_V7_FALLBACK_PATH="build/audio_portable_v7.complete"
 local LEGACY_V7_PENDING_PATH=".cbe-audio-portable-v7.pending"
 local LEGACY_V7_MIGRATION_PATH="build/audio_portable_v7.migrating"
-
-
-
-
 
 local function u16be(s,o)local a,b=s:byte(o,o+1);assert(b,"truncated u16be");return a*256+b end
 local function u32be(s,o)local a,b,c,d=s:byte(o,o+3);assert(d,"truncated u32be");return a*16777216+b*65536+c*256+d end
@@ -225,7 +220,6 @@ local expected=math.ceil(e.count/14)*8
 assert(#samp>=expected,source..": sample data is truncated")
 local coefs={}
 for i=0,7 do coefs[i]={s16be(sdir,e.adpcm+9+i*4),s16be(sdir,e.adpcm+11+i*4)} end
-
 
 local prev2,prev1=0,0
 local parts,bytes,done={},{},0
@@ -263,10 +257,6 @@ local function cacheInfo(mod,path,verifyMissingSize)
 if not (mod and mod.cache and type(mod.cache.info)=="function") then return nil end
 local ok,v=pcall(mod.cache.info,mod.cache,path)
 if not (ok and type(v)=="table") then return nil end
-
-
-
-
 
 if verifyMissingSize and tonumber(v.size)==nil then
 local bytes=cacheRead(mod,path)
@@ -325,8 +315,6 @@ local info=cacheInfo(mod,path,strict==true)
 if not info then return false end
 local actual=tonumber(info.size)
 
-
-
 return actual~=nil and actual==expected or (actual==nil and strict~=true)
 end
 local function portableAssetsReady(mod,strict)
@@ -350,10 +338,6 @@ function A.environmentReady(mod)
 return cacheRead(mod,ENVIRONMENT_MARKER_PATH)==ENVIRONMENT_MARKER
 and environmentAssetsReady(mod,false)
 end
-
-
-
-
 
 function A.runEnvironment(mod,disc,progress,generated)
 progress=progress or function()end
@@ -463,8 +447,6 @@ if fallback~=PORTABLE_FULL_MARKER then pcall(cacheWrite,mod,PORTABLE_FULL_FALLBA
 return true
 end
 
-
-
 local migrating=cacheRead(mod,PORTABLE_MIGRATION_PATH)==PORTABLE_FULL_MARKER
 local pending=cacheRead(mod,PORTABLE_PENDING_PATH)==PORTABLE_FULL_MARKER
 if (migrating or pending) and portableAssetsReady(mod,true) then
@@ -511,15 +493,6 @@ progress("AUDIO PORTABLE 24/24 / cached Colosseum soundtrack canonical v9",24,24
 return {ready=true,complete=24,total=24,renderer="portable Lua MusyX canonical v9 / cross-platform / 48 kHz",cached=true,rate=PORTABLE_RATE}
 end
 
-
-
-
-
-
-
-
-
-
 local pendingV9=cacheRead(mod,PORTABLE_PENDING_PATH)==PORTABLE_FULL_MARKER
 local migratingV9=cacheRead(mod,PORTABLE_MIGRATION_PATH)==PORTABLE_FULL_MARKER
 if not pendingV9 and not migratingV9 then
@@ -535,8 +508,6 @@ local legacyV7=cacheRead(mod,LEGACY_V7_PATH)~=nil or cacheRead(mod,LEGACY_V7_FAL
 or cacheRead(mod,LEGACY_V7_PENDING_PATH)~=nil or cacheRead(mod,LEGACY_V7_MIGRATION_PATH)~=nil
 or generatedManifestMentions(mod,LEGACY_V7_PATH) or generatedManifestMentions(mod,LEGACY_V7_FALLBACK_PATH)
 if legacyV2 or legacyV3 or legacyV4 or legacyV5 or legacyV6 or legacyV7 then
-
-
 
 progress("AUDIO PORTABLE / non-destructive v9 source-fidelity migration",0,24)
 end
@@ -562,7 +533,6 @@ local ready={};local complete=0
 for _,path in ipairs(PORTABLE_ASSETS) do ready[path]=portableAssetReady(mod,path,ledger,false);if ready[path] then complete=complete+1 end end
 progress(("AUDIO PORTABLE %d/24 / locating MusyX battle sources"):format(complete),complete,24)
 local payload=portablePayload(mod,disc)
-
 
 for _,song in ipairs(payload.songs) do
 for _,path in ipairs({song.introPath,song.loopPath}) do
@@ -607,12 +577,13 @@ progress(("AUDIO PORTABLE %d/24 / %s / %d%%"):format(complete,tostring(message.s
 elseif message.kind=="asset" then
 local path=tostring(message.path)
 if not ready[path] then
-writeAsset(mod,path,message.bytes,generated)
+local size=message.size or #message.bytes
+if message.bytes then writeAsset(mod,path,message.bytes,generated)elseif generated then generated[#generated+1]=path end
 local committed=cacheInfo(mod,path,true)
-assert(committed and tonumber(committed.size)==#message.bytes,"audio output "..path..": committed size does not match rendered WAV")
-ledger=recordPortableAsset(mod,ledger,path,#message.bytes)
+assert(committed and tonumber(committed.size)==size,"audio output "..path..": committed size does not match rendered WAV")
+ledger=recordPortableAsset(mod,ledger,path,size)
 assert(portableAssetReady(mod,path,ledger,true),"audio output "..path..": committed size does not match v9 asset ledger")
-if Fidelity then Fidelity.record(mod,path,message.bytes,payload.quality,generated) end
+if Fidelity then Fidelity.recordSum(mod,path,size,message.sum or Fidelity.checksum(message.bytes),payload.quality,generated) end
 ready[path]=true;complete=complete+1
 end
 reportAsset(message)
@@ -636,14 +607,10 @@ if generated then generated[#generated+1]=PORTABLE_LEDGER_PATH end
 writePortableFullMarkers(mod,generated)
 cacheDelete(mod,PORTABLE_PENDING_PATH);cacheDelete(mod,PORTABLE_MIGRATION_PATH)
 
-
-
 assert(A.portableFullReady(mod),"portable audio completion marker written but generated soundtrack cache failed validation")
 progress("AUDIO PORTABLE 24/24 / 48 kHz canonical cross-platform cache verified",24,24)
 return {ready=true,complete=24,total=24,renderer=result.renderer or "portable Lua MusyX canonical v9 / cross-platform / 48 kHz",rate=PORTABLE_RATE}
 end
-
-
 
 function A.platformSupported()
 local osName="unknown"
@@ -653,7 +620,6 @@ end
 return true,osName
 end
 A.run=A.runPortableFull
-
 
 function A.fidelityLedger(mod,sizes)
 local ledger=readPortableLedger(mod)
@@ -673,6 +639,4 @@ A.portableFullMarker=PORTABLE_FULL_MARKER
 A.portableAssets=PORTABLE_ASSETS
 A.portableLedgerPath=PORTABLE_LEDGER_PATH
 A.preservedAudioRoot=PRESERVED_AUDIO_ROOT
-A._test={preserveExistingAsset=preserveExistingAsset,writeAsset=writeAsset,
-preservedAudioFingerprint=preservedAudioFingerprint,preservedAudioPath=preservedAudioPath}
 return A

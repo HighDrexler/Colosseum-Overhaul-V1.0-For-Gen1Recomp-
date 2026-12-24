@@ -1,15 +1,3 @@
-
-
-
-
-
-
-
-
-
-
-
-
 local SS={}
 
 SS.DEFAULT_ENABLED=false
@@ -25,10 +13,6 @@ if not (game and game.save) then return end
 game.save.colosseumBattle=game.save.colosseumBattle or {}
 game.save.colosseumBattle.mtBattleScoutingEnabled=value and true or false
 end
-
-
-
-
 
 SS.PERSONALITY_HINTS={
 aggressive="This trainer presses the attack without much caution.",
@@ -49,27 +33,5 @@ speed_control="Their team pays close attention to who moves first.",
 }
 
 SS.AREA_LEADER_HINT="This is an Area Leader -- expect a stronger, more complete team."
-
-
-
-
-
-
-function SS.hintsFor(game,encounter)
-if not SS.enabled(game) then return nil end
-if not encounter then return nil end
-local lines={}
-if encounter.personality and SS.PERSONALITY_HINTS[encounter.personality] then
-lines[#lines+1]=SS.PERSONALITY_HINTS[encounter.personality]
-end
-if encounter.archetype and SS.ARCHETYPE_HINTS[encounter.archetype] then
-lines[#lines+1]=SS.ARCHETYPE_HINTS[encounter.archetype]
-end
-if encounter.isAreaLeader then
-lines[#lines+1]=SS.AREA_LEADER_HINT
-end
-if #lines==0 then return nil end
-return lines
-end
 
 return SS

@@ -1,11 +1,3 @@
-
-
-
-
-
-
-
-
 local V=... or {}
 local FSYS=assert(V.FSYS,"FSYS dependency required")
 local SpeciesIndex=assert(V.ColosseumSpeciesIndex,"ColosseumSpeciesIndex dependency required")
@@ -22,6 +14,8 @@ local TM_COMPAT_OFFSET=0x34
 local MACHINE_COUNT=58
 local LEVEL_OFFSET=0xBA
 local LEVEL_SLOTS=20
+local EVOLUTION_OFFSET=0x9C
+local EVOLUTION_SLOTS=5
 local DOL_TM_TABLE_OFFSET=0x365018
 local DOL_TM_STRIDE=8
 local POKEMON_TYPE_IDS={
@@ -40,10 +34,6 @@ end
 local function s8(v)
 return v>=0x80 and v-0x100 or v
 end
-
-
-
-
 
 local function internalForDex(dex)return SpeciesIndex.internalForDex(dex)end
 
@@ -94,9 +84,6 @@ local function parse(blob,machines)
 assert(type(blob)=="string","common_rel blob required")
 assert(type(machines)=="table" and #machines==MACHINE_COUNT,"58 machine rows required")
 
-
-
-
 local moves={}
 for rawMoveId=1,MOVE_COUNT do
 local base=MOVES_BASE+(rawMoveId-1)*MOVES_STRIDE
@@ -114,7 +101,8 @@ soundBased=blob:byte(base+0x10+1),hmFlag=blob:byte(base+0x12+1),
 recoil=blob:byte(base+0x13+1),power=blob:byte(base+0x17+1),
 effect=blob:byte(base+0x1B+1),animationId=assert(be16(blob,base+0x32))}
 end
-local species={}
+local species,dexOf={},{}
+for dex=1,386 do dexOf[internalForDex(dex)]=dex end
 for dex=1,386 do
 local internal=assert(internalForDex(dex))
 local base=STATS_BASE+(internal-1)*STATS_STRIDE
@@ -132,6 +120,13 @@ assert(pad==0,("PokemonStats dex %d level move %d has nonzero pad"):format(dex,s
 assert(level and level>=1 and level<=100,("PokemonStats dex %d level move %d has invalid level %s"):format(dex,slot+1,tostring(level)))
 assert(rawMoveId<=400,("PokemonStats dex %d level move %d id out of range: %d"):format(dex,slot+1,rawMoveId))
 levelMoves[#levelMoves+1]={level=level,rawMoveId=rawMoveId}
+end
+-- {method,parameter,dex}; methods are numbered as on the handhelds.
+local evolutions={}
+for slot=0,EVOLUTION_SLOTS-1 do
+local at=base+EVOLUTION_OFFSET+slot*6
+local method,into=blob:byte(at+1),dexOf[be16(blob,at+4)]
+if method>0 and method<=15 and into then evolutions[#evolutions+1]={method,be16(blob,at+2),into} end
 end
 local machineSlots={}
 for slot=1,MACHINE_COUNT do
@@ -154,10 +149,10 @@ growthRateId=blob:byte(base+0x00+1),catchRate=blob:byte(base+0x01+1),
 genderRatio=blob:byte(base+0x02+1),baseExp=blob:byte(base+0x07+1),
 baseHappiness=blob:byte(base+0x09+1),typeIds={type1,type2},
 abilityIds={blob:byte(base+0x32+1),blob:byte(base+0x33+1)},baseStats=baseStats,
-levelMoves=levelMoves,machineSlots=machineSlots}
+levelMoves=levelMoves,machineSlots=machineSlots,evolutions=evolutions}
 end
 return {version=CACHE_VERSION,discId="GC6E01",source="GC6E01 common_rel PokemonStats/CommonMoveData + retail start.dol TM/HM table",
-dexCount=386,moveCount=MOVE_COUNT,machineCount=MACHINE_COUNT,moves=moves,machines=machines,species=species}
+dexCount=386,moveCount=MOVE_COUNT,machineCount=MACHINE_COUNT,evolutions=true,moves=moves,machines=machines,species=species}
 end
 
 local function valid(data)
@@ -189,7 +184,7 @@ end
 
 local function serialize(data)
 local out={"-- Generated from the user-supplied Pokemon Colosseum GC6E01 source.\n",
-"return {version=4,discId=\"GC6E01\",source=\"GC6E01 common_rel PokemonStats/CommonMoveData + retail start.dol TM/HM table\",dexCount=386,moveCount=354,machineCount=58,moves={\n"}
+"return {version=4,discId=\"GC6E01\",source=\"GC6E01 common_rel PokemonStats/CommonMoveData + retail start.dol TM/HM table\",dexCount=386,moveCount=354,machineCount=58,evolutions=true,moves={\n"}
 for rawMoveId=1,MOVE_COUNT do
 local m=data.moves[rawMoveId]
 out[#out+1]=( "[%d]={%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d},\n" ):format(
@@ -213,14 +208,13 @@ st.hp,st.attack,st.defense,st.specialAttack,st.specialDefense,st.speed)
 for _,r in ipairs(s.levelMoves) do out[#out+1]=( "{%d,%d}," ):format(r.level,r.rawMoveId) end
 out[#out+1]="},machineSlots={"
 for _,slot in ipairs(s.machineSlots) do out[#out+1]=tostring(slot).."," end
+out[#out+1]="},evolutions={"
+for _,e in ipairs(s.evolutions or {}) do out[#out+1]=("{%d,%d,%d},"):format(e[1],e[2],e[3]) end
 out[#out+1]="}},\n"
 end
 out[#out+1]="}}\n"
 return table.concat(out)
 end
-
-
-
 
 local function normalize(data)
 if not valid(data) then return nil end
@@ -269,7 +263,14 @@ end
 
 function M.load(mod,openDisc)
 local cached=readCache(mod)
-if cached then cached.cached=true;return cached end
+if cached and cached.evolutions then cached.cached=true;return cached end
+-- A cache from before evolutions were read still serves when the disc is gone.
+if cached then
+local ok,data=pcall(function() return M.extract((assert(openDisc()))) end)
+if not ok then cached.cached=true;return cached end
+writeCache(mod,data);data.cached=false
+return data
+end
 assert(type(openDisc)=="function","GC6E01 source opener unavailable")
 local disc,why=openDisc();assert(disc,why or "GC6E01 source unavailable")
 local data=M.extract(disc)
@@ -279,9 +280,4 @@ return data
 end
 
 M.cachePath=CACHE_PATH
-M._test={parse=parse,valid=valid,normalize=normalize,serialize=serialize,internalForDex=internalForDex,
-constants={movesBase=MOVES_BASE,movesStride=MOVES_STRIDE,moveCount=MOVE_COUNT,
-statsBase=STATS_BASE,statsStride=STATS_STRIDE,tmCompatOffset=TM_COMPAT_OFFSET,
-machineCount=MACHINE_COUNT,levelOffset=LEVEL_OFFSET,levelSlots=LEVEL_SLOTS,
-dolTmTableOffset=DOL_TM_TABLE_OFFSET,dolTmStride=DOL_TM_STRIDE}}
 return M

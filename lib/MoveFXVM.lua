@@ -1,11 +1,5 @@
 local M={version=17,source="GC6E01 FieldParticleFile + PSGeneratorState/PSParticle retail runtime"}
 
-
-
-
-
-
-
 local FRAME_DT=1/60
 local MAX_TOTAL_PARTICLES=768
 local MAX_TOTAL_GENERATORS=192
@@ -71,10 +65,6 @@ local b;b,pos=u8(data,pos);if b>=128 then local b2;b2,pos=u8(data,pos);return (b
 end
 local function rng(seed)
 
-
-
-
-
 local state=math.floor(tonumber(seed) or 0)%4294967296
 if state<0 then state=state+4294967296 end
 return function()
@@ -83,21 +73,11 @@ return math.floor(state/65536)/65536
 end
 end
 
-
-
-
-
 local sharedRandom=rng(1)
-local function resetSharedRandom(seed) sharedRandom=rng(seed or 1) end
 
 local function countBits(mask,n)
 local c=0;for i=0,n-1 do if hasBit(mask,2^i) then c=c+1 end end;return c
 end
-
-
-
-
-
 
 local function programBytesSupported(data,visit)
 if data=="" then return false end
@@ -148,9 +128,6 @@ return programBytesSupported(hexToBytes(commandHex),visit)
 end
 M.programSupported=programSupported
 
-
-
-
 local compiledPrograms=setmetatable({},{__mode='k'})
 local function compiledProgram(g)
 local compiled=compiledPrograms[g]
@@ -186,7 +163,6 @@ if wanted~=nil and id==wanted then if bankMatchesEntry(g,entry) then return g el
 end
 end
 
-
 if wanted~=nil then return nil end
 if type(entry)=="table" and (entry.bank~=nil or entry.sourceBank~=nil) then
 for _,g in ipairs(spec.generatorPrograms or {}) do
@@ -210,13 +186,6 @@ if tex.bank==nil or root.bank==nil or tonumber(tex.bank)==tonumber(root.bank) th
 end
 return false
 end
-function M.programSpawnsChildren(commandHex)
-local found=false
-local valid=programSupported(commandHex,function(op)
-if op==0xA4 or op==0xA5 or op==0xAA or op==0xB9 or op==0xEF or op==0xF0 or op==0xF1 or op==0xF2 then found=true end
-end)
-return valid and found
-end
 
 local function templateKey(bank,id) return tostring(tonumber(bank) or 1)..":"..tostring(tonumber(id) or 0) end
 local function addFault(fx,kind,detail)
@@ -237,8 +206,6 @@ return {tonumber(g.velocityX) or tonumber(g.params and g.params[3]) or 0,tonumbe
 end
 local function generatorDirectionTransform(v,velocity,mode)
 
-
-
 if mode==1 then return {v[1] or 0,v[2] or 0,v[3] or 0} end
 local m=vecLength(velocity);if m<=1e-9 then return {v[1] or 0,v[2] or 0,v[3] or 0} end
 local e=normalizeTo(velocity,1)
@@ -250,7 +217,7 @@ local pitch
 if math.abs(flat)<1e-9 then pitch=e[1]>=0 and math.pi/2 or -math.pi/2 else pitch=atan2(e[1],flat) end
 local sp,cp=math.sin(pitch),math.cos(pitch)
 return {
-cp*(v[1] or 0)+sp*(v[2] or 0),
+cp*(v[1] or 0)+sp*(v[3] or 0),
 (-sy*sp)*(v[1] or 0)+cy*(v[2] or 0)+(sy*cp)*(v[3] or 0),
 (-cy*sp)*(v[1] or 0)-sy*(v[2] or 0)+(cy*cp)*(v[3] or 0),
 }
@@ -261,8 +228,6 @@ if not template or #fx.generators>=MAX_TOTAL_GENERATORS then return nil end
 fx.spawnSerial=fx.spawnSerial+1;local g=template.gen;local rate=tonumber(g.random) or tonumber(g.emissionRate) or tonumber(g.params and g.params[8]) or 0
 local random=fx.random or sharedRandom
 
-
-
 local flags=tonumber(g.flags) or 0
 local acc
 if hasBit(flags,0x100) then
@@ -271,7 +236,6 @@ elseif rate<0 then acc=0
 else acc=random() end
 local runtimeFlags=tonumber(g.flags) or 0
 if phaseFlags~=nil then
-
 
 local old=math.floor(runtimeFlags/0x02000000)%8
 runtimeFlags=runtimeFlags-old*0x02000000+(math.floor(tonumber(phaseFlags) or 0)%8)*0x02000000
@@ -319,8 +283,6 @@ prim={255,255,255,255},primTarget={255,255,255,255},primTime=0,primCountdown=0,p
 env={0,0,0,0},envTarget={0,0,0,0},envTime=0,envCountdown=0,envDisplay={0,0,0,0},
 flags=flags,textureIndex=0,textureOff=not hasBit(flags,0x400),objRefIndex=0,
 
-
-
 flipS=hasBit(flags,0x40000),flipT=hasBit(flags,0x80000),
 primEnv=hasBit(flags,0x80),texEdge=hasBit(flags,0x8),nearest=hasBit(flags,0x200),
 blendMode=math.floor(flags/0x400000)%4,
@@ -328,14 +290,10 @@ alphaCompare={mode=0x33,p1=(math.floor(flags/0x400000)%4)>=2 and 0 or 1,p2=255,
 target1=(math.floor(flags/0x400000)%4)>=2 and 0 or 1,target2=255,count=0,remaining=0},
 trail=hasBit(flags,0x100000),trailAlpha=1,dirVec=hasBit(flags,0x200000),noZComp=hasBit(flags,0x10000000),
 
-
-
 jointId=nil,updateJoint=false,jointExplicit=false,cameraSlot=0,
 cameraTrackSlot=hasBit(flags,0x8000) and (math.floor(flags/0x1000)%8) or nil,
 cmdPos=1,wait=1,savedPC=1,loopCount=0,loopPos=1,data=template.data,random=fx.random or sharedRandom,
 generator=generator,parent=parent}
-
-
 
 local owner=parent or (generator and generator.parentParticle)
 local matrix=owner and owner.attachmentMatrix or (generator and generator.autoRoot and fx.emissionTransform)
@@ -343,6 +301,33 @@ if matrix then p.attachmentMatrix={};for k=1,12 do p.attachmentMatrix[k]=matrix[
 fx.particles[#fx.particles+1]=p;if generator then generator.childCount=generator.childCount+1 end;return p
 end
 
+-- Emitter type 2 is a whirl. Its particles keep an angle, a share of the radius and a height
+-- where the others keep a speed, and turn around the emitter's axis from those.
+local function whirlOf(gen)
+local w=gen.whirl
+if w then return w end
+local g=gen.gen;local v=generatorBasisVelocity(g);local rise=vecLength(v);local yaw,pitch=0,0
+if rise>1e-9 then
+yaw=math.abs(v[3])<1e-9 and (v[2]>=0 and math.pi/2 or -math.pi/2) or atan2(v[2],v[3])
+local flat=v[3]*math.cos(yaw)+v[2]*math.sin(yaw)
+pitch=math.abs(flat)<1e-9 and (v[1]>=0 and math.pi/2 or -math.pi/2) or atan2(v[1],flat)
+end
+w={cy=math.cos(yaw),sy=math.sin(yaw),cp=math.cos(pitch),sp=math.sin(pitch),rise=rise,
+turn=tonumber(g.gravity) or tonumber(g.params and g.params[1]) or 0,
+radius=math.abs(tonumber(g.radius) or tonumber(g.params and g.params[6]) or 0),
+slope=math.tan(math.abs(tonumber(g.angle) or tonumber(g.params and g.params[7]) or 0))}
+gen.whirl=w
+return w
+end
+local function whirlPoint(fx,gen,angle,share,height)
+local w=whirlOf(gen);local r=(height*w.slope+w.radius)*share
+local a,b=r*math.cos(angle),r*math.sin(angle)
+local c=gen.position;local x,y,z=c[1],c[2],c[3];local o=fx.emissionOrigin
+if o and gen.autoRoot and not gen.parentParticle and not hasBit(tonumber(gen.gen.flags) or 0,0x8000) then x,y,z=x+o[1],y+o[2],z+o[3] end
+return {x+a*w.cp+height*w.sp,
+y-w.sp*w.sy*a+w.cy*b+w.cp*w.sy*height,
+z-w.sp*w.cy*a-w.sy*b+w.cp*w.cy*height}
+end
 local function emitGeneratorParticle(fx,gen)
 local g=gen.gen;local random=gen.random;local mode=(tonumber(g.angleFlags) or 0)%16
 local radius=tonumber(g.radius) or tonumber(g.params and g.params[6]) or 0
@@ -353,15 +338,8 @@ local sz=tonumber(g.shapeZ) or tonumber(g.params and g.params[12]) or 0
 local baseVel=generatorBasisVelocity(g);local speed=vecLength(baseVel);local pos={0,0,0};local vel={baseVel[1],baseVel[2],baseVel[3]}
 if mode==1 then
 
-
-
 local r=random();pos=generatorDirectionTransform({r*sx,r*sy,r*sz},baseVel,mode)
 elseif mode==5 then
-
-
-
-
-
 
 local x,y,z=random(),random(),random()
 local shapeFlags=(sx<0 and 1 or 0)+(sy<0 and 2 or 0)+(sz<0 and 4 or 0)
@@ -390,8 +368,6 @@ local axis={0,0,sz};local axisLen=vecLength(axis)
 vel=axisLen>1e-9 and generatorDirectionTransform(normalizeTo(axis,speed),baseVel,mode) or generatorDirectionTransform(baseVel,baseVel,mode)
 elseif mode==8 then
 
-
-
 local cap=math.abs(baseVel[1])
 local latitude
 if cap==0 or math.abs(cap-math.pi)<.001 then
@@ -406,12 +382,15 @@ local radialSpeed=(baseVel[1] or 0)<0 and -speed or speed
 if radius>=0 and radialSpeed<0 and math.abs(radius)>1e-9 then radialSpeed=radialSpeed*(radial/radius) end
 vel={unit[1]*radialSpeed,unit[2]*radialSpeed,unit[3]*radialSpeed}
 elseif mode==2 then
-local theta=random()*math.pi*2;local rr=radius<0 and math.abs(radius) or math.abs(radius)*random();pos={rr*math.cos(theta),rr*math.sin(theta),0}
+local share=radius<0 and 1 or random();local theta
+if angle<0 and gen.angleBatch then
+gen.angleBatch.current=gen.angleBatch.current+gen.angleBatch.step;theta=gen.angleBatch.current
+else theta=math.pi*2*random() end
+local p=newParticleFromTemplate(fx,gen.template,whirlPoint(fx,gen,theta,share,0),{theta,share,0},nil,gen,false,gen.runtimeFlags)
+if p then p.whirl=true;p.motion={0,0,0} end
+return p
 else
 local minAngle,maxAngle=sx,sy;if minAngle==0 and maxAngle==0 then minAngle,maxAngle=0,math.pi*2 end
-
-
-
 
 local theta
 if angle<0 and gen.angleBatch then
@@ -443,8 +422,6 @@ end
 end
 pos=add3(gen.position,pos)
 
-
-
 if gen.autoRoot and not gen.parentParticle and fx.emissionOrigin and not hasBit(tonumber(g.flags) or 0,0x8000) then
 pos=add3(pos,fx.emissionOrigin)
 end
@@ -456,11 +433,8 @@ local function spawnParticle(fx,parent,scriptId,inheritVelocity,tableLookup,inte
 if tableLookup then scriptId=lookupScriptId(fx,parent.bank,scriptId) end;if scriptId==nil then return nil end
 local t=findTemplate(fx,parent.bank,scriptId);if not t then addFault(fx,"script-miss",tostring(parent.bank)..":"..tostring(scriptId));return nil end
 
-
-
 local p=newParticleFromTemplate(fx,t,parent.position,nil,parent,parent and parent.generator or nil,inheritVelocity)
 if p and parent then p.jointId=parent.jointId;p.updateJoint=parent.updateJoint;p.jointExplicit=parent.jointExplicit end
-
 
 if p and interpretNow and stepParticle then stepParticle(p,fx) end
 return p
@@ -474,9 +448,6 @@ local function cameraTarget(fx,id)
 id=tonumber(id);local slots=fx and fx.cameraSlots
 return id and type(slots)=="table" and slots[id] or nil
 end
-
-
-
 
 local function randomConeDirection(p,angle,base)
 local vx,vy,vz=(base and base[1]) or p.velocity[1],(base and base[2]) or p.velocity[2],(base and base[3]) or p.velocity[3]
@@ -553,13 +524,10 @@ end
 end
 local function sourceByteRandomDelta(p,signedAmount,factor)
 
-
-
 local q=factor~=nil and factor or p.random()
 return (tonumber(signedAmount) or 0)*2*q
 end
 local function byteAdd(cur,delta)
-
 
 return math.floor(clamp((tonumber(cur) or 0)+(tonumber(delta) or 0),0,255))
 end
@@ -584,13 +552,9 @@ elseif op==0xA6 then local base,range;base,pos=u16(d,pos);range,pos=u16(d,pos);p
 elseif op==0xA7 then
 local threshold;threshold,pos=u8(d,pos)
 
-
-
 if threshold>=math.floor(100*p.random()) then p.alive=false;p.cmdPos=pos;return "kill" end
 elseif op==0xA8 then
 local x,y,z;x,pos=f32(d,pos);y,pos=f32(d,pos);z,pos=f32(d,pos)
-
-
 
 p.position[1]=p.position[1]+x*(1-2*p.random())
 p.position[2]=p.position[2]+y*(1-2*p.random())
@@ -601,10 +565,8 @@ elseif op==0xAB then local f;f,pos=f32(d,pos);for i=1,3 do p.velocity[i]=p.veloc
 elseif op==0xAC then local tm,base,range;tm,pos=readTime(d,pos);base,pos=f32(d,pos);range,pos=f32(d,pos);p.sizeTime=tm;p.sizeTarget=base+range*p.random();if tm==0 then p.size=p.sizeTarget end
 elseif op==0xAD then
 
-
 p.flags=setBit(p.flags,0x80,true);p.primEnv=true
 elseif op==0xAE then
-
 
 p.flags=setBit(setBit(p.flags,0x20,false),0x40,false)
 elseif op==0xAF then
@@ -639,7 +601,6 @@ end
 elseif op==0xB9 then local id;id,pos=u16(d,pos);p.cmdPos=pos;spawnParticle(fx,p,id,true,false,true);return
 elseif op==0xBA or op==0xBB then
 
-
 local prefix=op==0xBA and "prim" or "env";commitColor(p,prefix)
 local target=p[prefix.."Target"]
 for i=1,4 do local v;v,pos=s8(d,pos);target[i]=byteAdd(target[i],sourceByteRandomDelta(p,v)) end
@@ -658,7 +619,6 @@ elseif op>=0xD0 and op<=0xDF then
 commitColor(p,"env");p.envTime,pos=readTime(d,pos);p.envTarget=copyColor(p.env);local m=op-0xD0
 for i=1,4 do if hasBit(m,2^(i-1)) then p.envTarget[i],pos=u8(d,pos) end end;resetColorCountdown(p,"env")
 elseif op==0xE0 then
-
 
 commitColor(p,"prim");commitColor(p,"env")
 for i=1,4 do
@@ -682,8 +642,6 @@ elseif op==0xE7 then p.flags=setBit(p.flags,0x200000,false);p.dirVec=false
 elseif op==0xE8 then
 local trail;trail,pos=f32(d,pos)
 
-
-
 if trail<0 then p.flags=setBit(p.flags,0x100000,false);p.trail=false
 else p.flags=setBit(p.flags,0x100000,true);p.trail=true;p.trailAlpha=trail end
 elseif op==0xE9 then
@@ -693,7 +651,6 @@ local function quantized()
 local r=p.random();if count==0 then return r end
 return math.floor((count+1)*r)/count
 end
-
 
 local rgbFactor=quantized()
 for i=1,3 do if hasBit(mask,2^(i-1)) then
@@ -774,32 +731,32 @@ end
 stepParticle=function(p,fx)
 if not p.alive then return end;p.frame=p.frame+1
 
-
-
 local ac=p.alphaCompare
 if ac and (tonumber(ac.count) or 0)>0 then
 ac.remaining=math.max(0,(tonumber(ac.remaining) or 0)-1)
 if ac.remaining==0 then ac.p1,ac.p2=ac.target1,ac.target2;ac.count=0 end
 end
 
-
-
 advanceColor(p,"prim");advanceColor(p,"env")
 
-
-
 advanceLerp(p)
-
 
 advanceHeading(p)
 if p.wait>0 then p.wait=p.wait-1 end;if p.wait==0 then executeParticle(p,fx) end;if not p.alive then return end
 
-
-
 p.repeatCount=(p.repeatCount or 1)-1
 if p.repeatCount<=0 then p.alive=false;return end
 
-
+if p.whirl then
+local w=whirlOf(p.generator);local v=p.velocity
+v[1]=v[1]+w.turn;v[3]=v[3]+w.rise
+p.position=whirlPoint(fx,p.generator,v[1],v[2],v[3])
+local q=whirlPoint(fx,p.generator,v[1]-w.turn,v[2],v[3]-w.rise)
+for i=1,3 do p.motion[i]=p.position[i]-q[i] end
+if p.cameraTrackSlot~=nil then fx.cameraSlots[p.cameraTrackSlot]={p.position[1],p.position[2],p.position[3]} end
+p.rotation=p.heading
+return
+end
 if hasBit(p.flags,1) then p.velocity[2]=p.velocity[2]-(p.scaleFactor or 0) end
 if hasBit(p.flags,2) then for i=1,3 do p.velocity[i]=p.velocity[i]*(p.frictionFactor or 1) end end
 for i=1,3 do p.position[i]=p.position[i]+p.velocity[i] end
@@ -809,7 +766,6 @@ end
 
 local function stepGenerator(g,fx)
 if not g.alive then return end;g.age=g.age+1
-
 
 if not g.emissionStopped and g.maxLife<=0 and fx.frame>fx.sourceEndFrame then
 g.emissionStopped=true;g.rate=0;g.accumulator=0
@@ -821,10 +777,10 @@ g.angleBatch=nil
 local source=g.gen or {};local mode=(tonumber(source.angleFlags) or 0)%16
 local angle=tonumber(source.angle) or tonumber(source.params and source.params[7]) or 0
 local count=math.floor(g.accumulator)
-if angle<0 and count>0 and (mode==0 or mode==3 or mode==4 or mode==6 or mode==7) then
+if angle<0 and count>0 and (mode==0 or mode==2 or mode==3 or mode==4 or mode==6 or mode==7) then
 local lo=tonumber(source.shapeX) or tonumber(source.params and source.params[10]) or 0
 local hi=tonumber(source.shapeY) or tonumber(source.params and source.params[11]) or 0
-if lo==0 and hi==0 then lo,hi=0,math.pi*2 end
+if mode==2 or (lo==0 and hi==0) then lo,hi=0,math.pi*2 end
 local step=(hi-lo)/count
 g.angleBatch={current=lo+step*g.random(),step=step}
 end
@@ -889,7 +845,5 @@ return not fx.done
 end
 function M.visibleParticles(fx) return type(fx)=="table" and fx.particles or {} end
 function M.status(fx) if type(fx)~="table" then return nil end;return {role=fx.role,age=fx.age,frame=fx.frame,templates=#fx.templates,generators=#fx.generators,emitters=#fx.generators,particles=#fx.particles,done=fx.done,finishReason=fx.finishReason,truncated=fx.truncated==true,sourceEndFrame=fx.sourceEndFrame,hardEndFrame=fx.hardEndFrame,opcodeFaults=fx.opcodeFaults} end
-M._test={hexToBytes=hexToBytes,selectRoot=selectRoot,lookupScriptId=lookupScriptId,alphaCompareCurrent=alphaCompareCurrent,
-rng=rng,resetSharedRandom=resetSharedRandom,generatorDirectionTransform=generatorDirectionTransform,
-randomConeDirection=randomConeDirection,bakeAttachment=bakeAttachment,cameraTarget=cameraTarget}
+M.alphaCompareCurrent=alphaCompareCurrent
 return M

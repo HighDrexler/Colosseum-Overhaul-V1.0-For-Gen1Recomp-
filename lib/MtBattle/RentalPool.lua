@@ -1,10 +1,3 @@
-
-
-
-
-
-
-
 local V=... or {}
 local Dex=V.ColosseumDex
 local DexRuntime=V.ColosseumDexRuntime
@@ -12,6 +5,8 @@ local DexNames=V.ColosseumDexNames or {}
 local MoveCatalog=V.ColosseumMoveCatalog
 local Source=V.ColosseumPokemonMoveData
 local BattleData=V.MtBattleBattleData
+local Tactics=V.MoveTactics
+local Archetypes=V.MtBattleArchetypes
 local RP={}
 local MAX_DEX=386
 
@@ -43,66 +38,53 @@ local ok,value=pcall(Dex.supported,dex)
 return ok and value==true
 end
 
+local function rowsFor(data,ids)
+local rows={}
+for _,id in ipairs(ids) do
+local mdef=data.moves[id]
+rows[#rows+1]={id=id,pp=tonumber(mdef and mdef.pp) or 0}
+end
+return rows
+end
 
+-- A rental comes ready to fight: the four moves that suit its own stats best, the same every time.
+local function pick(data,def,ids)
+if not Tactics then
+while #ids>4 do table.remove(ids,1) end
+return rowsFor(data,ids)
+end
+return rowsFor(data,Tactics.moveset(nil,data,def,ids,{role=Tactics.naturalRole(def),
+generation=V.GenerationCompat and V.GenerationCompat.current and V.GenerationCompat.current() or nil}))
+end
 
-
-
-
-
-
-
-local function moveRowsAt100(data,def)
+local function rentalMoves(data,def)
 local ids,seen={},{}
 local function add(id)
-if id and not seen[id] and data and data.moves and data.moves[id] then
+local mdef=id and not seen[id] and data and data.moves and data.moves[id]
+if mdef and (not Archetypes or Archetypes.isMoveAllowed(id,mdef)) then
 seen[id]=true
 ids[#ids+1]=id
 end
 end
 for _,id in ipairs((def and def.level1Moves) or {}) do add(id) end
-for _,entry in ipairs((def and def.learnset) or {}) do
+for _,key in ipairs({"learnset","levelMoves"}) do
+for _,entry in ipairs((def and def[key]) or {}) do
 local level=tonumber(entry.level)
 if level and level<=100 then add(entry.move) end
 end
-for _,entry in ipairs((def and def.levelMoves) or {}) do
-local level=tonumber(entry.level)
-if level and level<=100 then add(entry.move) end
 end
-while #ids>4 do table.remove(ids,1) end
-if #ids==0 then
-for _,id in ipairs((def and def.tmhm) or {}) do
-add(id)
-if #ids>=4 then break end
-end
-end
-local rows={}
-for _,id in ipairs(ids) do
-local mdef=data.moves[id]
-rows[#rows+1]={id=id,pp=(mdef and mdef.pp) or 0}
-end
-return rows
+for _,id in ipairs((def and def.tmhm) or {}) do add(id) end
+return pick(data,def,ids)
 end
 
-
-
-
-
-
-local function sourceMoveRowsAt100(data,rows)
-local level,machines={},{}
+local function sourceMoves(data,def,rows)
+local ids={}
 for _,row in ipairs(rows or {}) do
 local id=row and row.id
-local def=id and data and data.moves and data.moves[id]
-if def then
-local dst={id=id,pp=tonumber(def.pp) or 0}
-if row.source=="LEVEL" then level[#level+1]=dst else machines[#machines+1]=dst end
+local mdef=id and data and data.moves and data.moves[id]
+if mdef and (not Archetypes or Archetypes.isMoveAllowed(id,mdef)) then ids[#ids+1]=id end
 end
-end
-while #level>4 do table.remove(level,1) end
-if #level>0 then return level end
-local out={}
-for i=1,math.min(4,#machines) do out[#out+1]=machines[i] end
-return out
+return pick(data,def,ids)
 end
 
 local function copyMoves(rows)
@@ -126,20 +108,10 @@ local id=row and row.id or DexNames[dex]
 return type(id)=="string" and id or nil,row
 end
 
-
-
-
-
-
-
 local function sourceCandidates(game)
 local data=(BattleData and type(BattleData.data)=="function" and BattleData.data(game))
 or (game and game.data) or {}
 local registry=runtimeRegistry(game)
-
-
-
-
 
 if not (registry or type(DexNames[1])=="string") then return nil end
 local sourceAvailable=type(Source)=="table" and Source.discId=="GC6E01" and type(Source.species)=="table"
@@ -152,18 +124,14 @@ local sourceSpecies=sourceAvailable and Source.species[dex] or nil
 local def=data.pokemon and data.pokemon[species]
 local sourceRows,diag
 
-
-
-
-
 if not (def and def.__cbeMtBattleSource)
 and sourceSpecies and MoveCatalog and type(MoveCatalog.pool)=="function" then
 sourceRows,diag=MoveCatalog.pool(game,{species=species,dex=dex,nationalDex=dex,moves={}})
 end
 local moves
-if def and def.__cbeMtBattleSource then moves=moveRowsAt100(data,def)
-elseif diag and diag.sourceBacked then moves=sourceMoveRowsAt100(data,sourceRows)
-elseif def then moves=moveRowsAt100(data,def)
+if def and def.__cbeMtBattleSource then moves=rentalMoves(data,def)
+elseif diag and diag.sourceBacked then moves=sourceMoves(data,def,sourceRows)
+elseif def then moves=rentalMoves(data,def)
 else moves={} end
 if #moves==0 and BattleData and type(BattleData.fallbackMove)=="function" then
 local fallback=BattleData.fallbackMove(data,def)
@@ -196,10 +164,6 @@ end
 
 local function identityFallbackCandidates(game)
 
-
-
-
-
 if type(DexNames[1])~="string" then return nil end
 local data=game and game.data or {}
 local out={}
@@ -207,7 +171,7 @@ for dex=1,MAX_DEX do
 local species=DexNames[dex]
 if type(species)~="string" then return nil end
 local def=data.pokemon and data.pokemon[species]
-local moves=def and moveRowsAt100(data,def) or {}
+local moves=def and rentalMoves(data,def) or {}
 local modelReady=assetSupported(dex)
 local hostReady=supported(def)
 out[#out+1]={source="rental",species=species,name=species:gsub("_"," "),dex=dex,
@@ -221,11 +185,6 @@ end
 return out
 end
 
-
-
-
-
-
 function RP.candidates(game)
 local data=game and game.data
 local source=sourceCandidates(game)
@@ -237,7 +196,7 @@ end
 local out={}
 for species,def in pairs((data and data.pokemon) or {}) do
 if supported(def) then
-local moves=moveRowsAt100(data,def)
+local moves=rentalMoves(data,def)
 if #moves>0 then
 local dex=dexNumber(def)
 out[#out+1]={source="rental",species=species,dex=dex,generation=generationForDex(dex),level=50,moves=moves,
@@ -258,9 +217,5 @@ row.moves=copyMoves(row.moves)
 end
 return out
 end
-
-RP._test={moveRowsAt100=moveRowsAt100,moveRowsAt50=moveRowsAt100,sourceMoveRowsAt100=sourceMoveRowsAt100,
-sourceCandidates=sourceCandidates,identityFallbackCandidates=identityFallbackCandidates,
-supported=supported,generationForDex=generationForDex}
 
 return RP

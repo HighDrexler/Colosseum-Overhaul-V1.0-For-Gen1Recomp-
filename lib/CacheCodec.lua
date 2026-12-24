@@ -1,7 +1,6 @@
-
-
 local C={version=1}
-local MAGIC="CBE-CACHE-ZLIB-1\n"
+local LEGACY_MAGIC="CBE-CACHE-ZLIB-1\n"
+local MAGIC="CBE-CACHE-LZ4-1\n"
 local MAX_BYTES=64*1024*1024
 local function eligible(path)
 return type(path)=="string" and path:sub(1,6)=="cache/"
@@ -9,25 +8,30 @@ and (path:match("%.lua$")or path:match("%.cbb$")
 or(path:find("/native_v1/",1,true)and path:match("%.f32$")))
 end
 local function header(bytes)
-if type(bytes)~="string" or bytes:sub(1,#MAGIC)~=MAGIC then return nil end
-local stop=bytes:find("\n",#MAGIC+1,true)
-local size=stop and tonumber(bytes:sub(#MAGIC+1,stop-1))
+if type(bytes)~="string" then return nil end
+local magic,format=MAGIC,"lz4"
+if bytes:sub(1,#magic)~=magic then
+magic,format=LEGACY_MAGIC,"zlib"
+if bytes:sub(1,#magic)~=magic then return nil end
+end
+local stop=bytes:find("\n",#magic+1,true)
+local size=stop and tonumber(bytes:sub(#magic+1,stop-1))
 if not size or size<1 or size>MAX_BYTES or size~=math.floor(size)then return false,"invalid compressed-cache size"end
-return size,stop+1
+return size,stop+1,format
 end
 function C.encode(path,bytes)
 if not eligible(path)or type(bytes)~="string"or #bytes<4096 then return bytes end
 if not(love and love.data and type(love.data.compress)=="function")then return bytes end
-local ok,packed=pcall(love.data.compress,"string","zlib",bytes,1)
+local ok,packed=pcall(love.data.compress,"string","lz4",bytes,-1)
 if not ok or type(packed)~="string"or #packed+#MAGIC+12>=#bytes*.85 then return bytes end
 return MAGIC..#bytes.."\n"..packed
 end
 function C.decode(path,bytes)
-local size,at=header(bytes)
+local size,at,format=header(bytes)
 if size==nil then return bytes end
 if size==false then return nil,tostring(path)..": "..tostring(at)end
-if not(love and love.data and type(love.data.decompress)=="function")then return nil,tostring(path)..": zlib decoder unavailable"end
-local ok,raw=pcall(love.data.decompress,"string","zlib",bytes:sub(at))
+if not(love and love.data and type(love.data.decompress)=="function")then return nil,tostring(path)..": cache decoder unavailable"end
+local ok,raw=pcall(love.data.decompress,"string",format,bytes:sub(at))
 if not ok or type(raw)~="string"or #raw~=size then return nil,tostring(path)..": invalid lossless cache payload"end
 return raw
 end
@@ -76,5 +80,4 @@ sizes[path]=nil;return base:delete(path)
 end
 rawset(mod,"cache",cache);return cache
 end
-C._test={header=header,eligible=eligible}
 return C

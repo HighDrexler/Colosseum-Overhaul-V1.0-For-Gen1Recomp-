@@ -1,5 +1,3 @@
-
-
 local V=...
 local P,F,S=assert(V.PortableMusyX),assert(V.FSYS),assert(V.BattleAudioSpec)
 local B={version=1}
@@ -28,7 +26,6 @@ assert(type(rel)=="string" and #rel>=0x14BF3C,"GC6E01 GameSound table truncated"
 assert(be16(rel,0x14BF38+1)==0 and be16(rel,0x14BF3A+1)==1236,"GameSound count mismatch")
 assert(rel:byte(o)>=128 and rel:byte(o+1)==S.expGroup and be16(rel,o+4)==S.expSfx,"EXP GameSound mapping mismatch")
 assert(ctx.project.groupId==S.expGroup and P.hasSfx(ctx,S.expSfx),"EXP SFX group mismatch")
-
 
 local macro=assert(ctx.pool.macros[S.expMacro],"EXP SoundMacro missing")
 assert(macro:sub(25,56)==string.char(0,0,68,25,0,0,1,0,0,0,9,16,0,0,0,0,
@@ -80,7 +77,6 @@ bgm=bgm or F.open(disc,assert(disc:file("bgm_archive.fsys")))
 local unused;wav,unused,stats=P.renderSong(music,member(bgm,cue.sequence),cue.setup,nil,cue.rate,heartbeat,{quality=quality})
 end
 assert(S.validWav(wav,cue.rate) and stats and stats.peak>0.000001,"silent/invalid battle cue")
-
 
 write(cache,cue.path,wav)
 write(cache,S.markerPath(cue),S.marker(cue,wav))

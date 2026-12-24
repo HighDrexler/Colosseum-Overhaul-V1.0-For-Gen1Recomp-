@@ -1,7 +1,3 @@
-
-
-
-
 local L={installed=false,suppressed=0}
 
 local function belongsToLockedBattle(ctx)
@@ -27,5 +23,4 @@ L.installed=true
 return true
 end
 
-L._test={belongsToLockedBattle=belongsToLockedBattle}
 return L

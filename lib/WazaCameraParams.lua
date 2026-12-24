@@ -53,10 +53,6 @@ if mode>0 then return ROT_18,ROT_54 end
 return ROT_18,ROT_63
 end
 
-
-
-
-
 function P.rotationBand(flags,selector)
 if tonumber(selector)==nil then return nil,"retail ModelSequence class unavailable" end
 local lo,hi=rotationBand(flags,selector)
@@ -76,10 +72,6 @@ local x,y,z=tonumber(v[1]),tonumber(v[2]),tonumber(v[3])
 if not (x and y and z) then return nil end
 return x,y,z
 end
-
-
-
-
 
 function P.calculate(flags,selector,retailBound,rotationBase)
 local src=type(retailBound)=="table" and retailBound.source or nil
@@ -129,12 +121,6 @@ end
 
 function P.motionOptions(flags,modelId)
 
-
-
-
-
-
-
 if tonumber(modelId)==0x13A then return {4},true,"model-sequence-id-0x13A" end
 if has(flags,0x1) then return {5},true,"waza-flag-0x1" end
 local out={}
@@ -145,11 +131,6 @@ if has(flags,0x40) then out[#out+1]=2 end
 if #out==0 then out={3,0,1,2} end
 return out,#out==1,"waza-option-mask"
 end
-
-
-
-
-
 
 function P.motionOptionsForPokemonDex(flags,dex)
 dex=tonumber(dex)
@@ -171,14 +152,6 @@ local function range3(a,b,c)
 return {near=a,mid=b,far=c}
 end
 
-
-
-
-
-
-
-
-
 function P.sampleMotion(mode,params,draw,opts)
 if type(params)~="table" or params.exact~=true then return nil,"retail camera params unavailable" end
 mode=tonumber(mode)
@@ -199,9 +172,6 @@ return nil,"retail camera parameter band incomplete"
 end
 
 if mode==0 then
-
-
-
 
 local alternate=unitDraw(draw,"dolly-alternate")<=0.7
 local a=mix(dmin,dmax,unitDraw(draw,"dolly-distance-a"))
@@ -225,8 +195,6 @@ end
 
 if mode==1 then
 
-
-
 local lateral=MODE1_LATERAL_MIN+MODE1_LATERAL_SPAN*unitDraw(draw,"mode1-lateral")
 local height=MODE1_HEIGHT_MIN+MODE1_HEIGHT_SPAN*unitDraw(draw,"height")
 local distance=MODE1_DISTANCE_MIN+MODE1_DISTANCE_SPAN*unitDraw(draw,"distance")
@@ -236,8 +204,6 @@ out.distance0=distance;out.distance1=distance;out.height=height
 out.lateral0=MODE1_START_LATERAL;out.lateral1=MODE1_START_LATERAL+lateral
 out.rotation0=0;out.rotation1=0
 if reverse~=nil then
-
-
 
 local sign=reverse and 1 or -1
 out.worldRotation0=math.atan(sign*MODE1_START_LATERAL/distance)
@@ -261,21 +227,16 @@ out.distance0=distance;out.distance1=distance;out.height=height
 out.rotation0=a;out.rotation1=b
 if out.worldRotationFormulaExact then
 local function world(r)
-if reverse then return (rmin-rmax)*r+(rmin-rotationBase) end
+if reverse then return (rotationBase-rmin)-(rmax-rmin)*r end
 return (rmax-rmin)*r+(rotationBase+rmin)
 end
 local wa,wb=world(ra),world(rb);if wa>wb then wa,wb=wb,wa end
 out.worldRotation0=wa;out.worldRotation1=wb
 
-
-
 local far=math.sqrt(wb*wb+near*near)
 out.fovRange=range3(near,.5*(near+far),far)
 out.fovRangeFormulaExact=true
 else
-
-
-
 
 local far=math.sqrt(b*b+near*near)
 out.fovRange=range3(near,.5*(near+far),far)
@@ -293,7 +254,7 @@ out.distance0=distance;out.distance1=distance;out.height=height
 out.rotation0=angle;out.rotation1=angle
 if out.worldRotationFormulaExact then
 local world
-if reverse then world=(rotationBase-rmin)*rr-(rotationBase-rmin)
+if reverse then world=(rotationBase-rmin)-(rmax-rmin)*rr
 else world=(rmax-rmin)*rr+(rotationBase+rmin) end
 out.worldRotation0=world;out.worldRotation1=world
 

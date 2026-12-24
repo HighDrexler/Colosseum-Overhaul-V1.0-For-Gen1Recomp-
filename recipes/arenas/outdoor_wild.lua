@@ -1,7 +1,3 @@
-
-
-
-
 local groups={}
 local function V(x,y,z,u,v,r,g,b,a) return {x,y,z,u or 0,v or 0,r or 1,g or 1,b or 1,a or 1} end
 local function G(tex,w,h,diff,amb,spec,shine,xlu)
@@ -16,10 +12,6 @@ local function clamp(v,a,b) if v<a then return a elseif v>b then return b end re
 local function mix(a,b,t) return a+(b-a)*t end
 local function hash01(n)
 
-
-
-
-
 local v=math.sin(n*12.9898+78.233)*43758.5453123
 return v-math.floor(v)
 end
@@ -33,7 +25,6 @@ local LEAFA=ROOT.."leaf_cluster_a_128.rgba"
 local LEAFB=ROOT.."leaf_cluster_b_128.rgba"
 local LEAFC=ROOT.."leaf_cluster_c_128.rgba"
 local ROCK="cache/stages/d2_crater/textures/tex_0ce920_256x256_f14.rgba"
-
 
 local meadow=G(GROUND,128,128,{.68,.79,.61},{.35,.52,.29},{.004,.004,.003},1)
 local forestFloor=G(FOREST,128,128,{.64,.74,.57},{.30,.45,.25},{.003,.003,.003},1)
@@ -81,15 +72,12 @@ end
 for i,p in ipairs({{-102,50,27,15},{94,-50,25,14},{-18,115,21,12},{120,95,24,14},{-130,-80,24,15},{45,-130,20,12}}) do patch(moss,p[1],p[2],p[3],p[4],i,{.73,.93,.66}) end
 for i,p in ipairs({{-122,106,20,11},{125,-116,24,14},{-148,-20,18,10},{143,33,21,12}}) do patch(soil,p[1],p[2],p[3],p[4],20+i,{.78,.72,.56}) end
 
-
 local trunks=G(BARK,128,128,{.92,.82,.70},{.42,.34,.26},{.006,.005,.004},2)
 local branches=G(BARK,128,128,{.88,.78,.65},{.40,.32,.24},{.005,.004,.003},2)
 local roots=G(BARK,128,128,{.84,.76,.62},{.38,.30,.22},{.004,.003,.003},2)
 local leafA=G(LEAFA,128,128,{1,1,1},{.46,.58,.38},{.002,.002,.002},1)
 local leafB=G(LEAFB,128,128,{1,1,1},{.43,.54,.36},{.002,.002,.002},1)
 local leafC=G(LEAFC,128,128,{1,1,1},{.48,.60,.39},{.002,.002,.002},1)
-
-
 
 local grassGeo=G(nil,nil,nil,{.37,.70,.24},{.19,.40,.13},{.001,.001,.001},1)
 local ferns=G(nil,nil,nil,{.30,.61,.19},{.16,.34,.10},{.001,.001,.001},1)
@@ -110,8 +98,6 @@ local p0=V(cx+px*w,base,cz+pz*w,0,1,tint[1],tint[2],tint[3],1);local p1=V(cx-px*
 local p2=V(ex-px*w*.18,base-.12,ez-pz*w*.18,1,0,tint[1]*.9,tint[2]*.9,tint[3]*.9,1);local p3=V(ex+px*w*.18,base-.12,ez+pz*w*.18,0,0,tint[1]*.9,tint[2]*.9,tint[3]*.9,1)
 T(roots,p0,p1,apex);T(roots,p1,p2,apex);T(roots,p2,p3,apex);T(roots,p3,p0,apex)
 end
-
-
 
 local function leafQuad(g,cx,cy,cz,w,h,yaw,tilt,seed)
 local dx,dz=math.cos(yaw),math.sin(yaw);local rx,rz=-dz,dx;local ux,uy,uz=math.sin(tilt)*dx,math.cos(tilt),math.sin(tilt)*dz
@@ -169,8 +155,6 @@ foliageSpray(x4,y4+7*scale,z4,(ancient and 17 or 11.5)*scale,seed+91,true)
 foliageSpray(x4-5*scale,y4+13*scale,z4+3*scale,(ancient and 15 or 10.5)*scale,seed+109,true)
 end
 
-
-
 local treeList={}
 for i=1,42 do local a=2*math.pi*i/42+.10*math.sin(i*1.61);local r=186+((i*47)%132)+10*math.sin(i*2.17);treeList[#treeList+1]={math.cos(a)*r,math.sin(a)*r,.82+.075*(i%6),i,false} end
 for i=1,30 do local a=2*math.pi*i/30+.08*math.sin(i*.9)+.21;local r=315+((i*61)%175);treeList[#treeList+1]={math.cos(a)*r,math.sin(a)*r,.88+.10*(i%5),60+i,false} end
@@ -178,11 +162,9 @@ local ancients={{-198,150,1.25,151,true},{210,164,1.22,152,true},{-235,-184,1.31
 for _,t in ipairs(treeList) do treeAt(t[1],t[2],t[3],t[4],t[5]) end
 for _,t in ipairs(ancients) do treeAt(t[1],t[2],t[3],t[4],t[5]) end
 
-
 local clears={{-18,72,24},{18,-72,24},{60,124,27},{-60,-124,27}}
 local function clearActor(x,z) for _,p in ipairs(clears) do local dx,dz=x-p[1],z-p[2];if dx*dx+dz*dz<p[3]*p[3] then return true end end return false end
 local function grassCard(cx,cz,h,w,yaw,seed)
-
 
 end
 local function blade(cx,cz,h,w,a,bend,seed)
@@ -192,9 +174,6 @@ local l0=V(cx+px*w,base,cz+pz*w,0,1,.42*c,.78*c,.27*c,1);local r0=V(cx-px*w,base
 local l1=V(mx+px*w*.6,base+h*.55,mz+pz*w*.6,.1,.45,.46*c,.82*c,.28*c,1);local r1=V(mx-px*w*.6,base+h*.55,mz-pz*w*.6,.9,.45,.39*c,.75*c,.24*c,1)
 local tip=V(tx,base+h,tz,.5,0,.52*c,.88*c,.31*c,1);Q(grassGeo,l0,r0,r1,l1);T(grassGeo,l1,r1,tip)
 end
-
-
-
 
 for i=1,700 do
 local x=(hash01(i*3.117+7.3)-.5)*382
@@ -218,9 +197,6 @@ end
 end
 end
 
-
-
-
 for i=1,1850 do
 local x=(hash01(i*4.913+19.7)-.5)*1110
 local z=(hash01(i*8.447+71.2)-.5)*1110
@@ -236,7 +212,6 @@ end
 end
 end
 
-
 local function fernAt(cx,cz,scale,seed)
 local base=outerH(cx,cz)+.08
 for j=1,9 do local a=2*math.pi*j/9+seed*.19;local len=5.3*scale*(.82+.17*math.sin(seed+j));local wid=.72*scale;local dx,dz=math.cos(a),math.sin(a);local px,pz=-dz,dx
@@ -246,7 +221,6 @@ end
 end
 for i=1,170 do local a=i*2.17+.4;local rr=180+((i*53)%345);fernAt(math.cos(a)*rr,math.sin(a)*rr,.76+.075*(i%6),i) end
 for i=1,120 do local a=i*2.09;local rr=176+((i*47)%350);local x,z=math.cos(a)*rr,math.sin(a)*rr;local y=outerH(x,z)+4.0;foliageSpray(x,y,z,6.4+(i%4)*.8,400+i,false) end
-
 
 local rocks=G(ROCK,256,256,{.62,.54,.45},{.31,.27,.21},{.01,.01,.01},2)
 local rockMoss=G(GROUND,128,128,{.62,.82,.54},{.29,.46,.24},{.002,.002,.002},1)
@@ -261,7 +235,6 @@ local rockList={{-146,118,18,18,17,1},{151,-130,21,17,19,2},{-182,-119,25,23,21,
 for _,r in ipairs(rockList) do boulder(r[1],r[2],r[3],r[4],r[5],r[6]) end
 for i=1,42 do local a=i*2.41;local rr=170+((i*67)%385);boulder(math.cos(a)*rr,math.sin(a)*rr,3.5+(i%4)*1.3,3.2+(i%3)*1.1,4+(i%5),30+i) end
 
-
 local water=G(nil,nil,nil,{.22,.55,.69},{.12,.30,.40},{.08,.10,.12},16,true);water.alpha=.76;water.flow=1
 local banks=G(FOREST,128,128,{.74,.84,.64},{.31,.46,.26},{.002,.002,.002},1)
 local reeds=G(nil,nil,nil,{.34,.62,.20},{.18,.35,.11},{.001,.001,.001},1)
@@ -272,7 +245,6 @@ local bw=5.2;Q(banks,V(p0[1]+px*w0,p0[2]+.02,p0[3]+pz*w0,p0[1]*.035,p0[3]*.035,.
 Q(banks,V(p0[1]-px*(w0+bw),p0[2]+.9,p0[3]-pz*(w0+bw),0,0,.80,.91,.74,1),V(p0[1]-px*w0,p0[2]+.02,p0[3]-pz*w0,1,0,.88,.96,.82,1),V(p1[1]-px*w1,p1[2]+.02,p1[3]-pz*w1,1,1,.88,.96,.82,1),V(p1[1]-px*(w1+bw),p1[2]+.9,p1[3]-pz*(w1+bw),0,1,.80,.91,.74,1))
 if i%2==0 then for side=-1,1,2 do local cx=p0[1]+px*(w0+2.5)*side;local cz=p0[3]+pz*(w0+2.5)*side;local base=p0[2]+.7;for j=1,5 do local off=(j-3)*.7;local bx=cx+dx/len*off;local bz=cz+dz/len*off;local h=3.1+.42*j;T(reeds,V(bx-.15,base,bz,0,1,.30,.58,.18,1),V(bx+.15,base,bz,1,1,.30,.58,.18,1),V(bx+.18*side,base+h,bz,.5,0,.39,.68,.22,1)) end end end
 end
-
 
 local cliffs=G(ROCK,256,256,{.56,.50,.42},{.29,.25,.20},{.008,.008,.006},2)
 local farLeaf=G(LEAFB,128,128,{.82,.93,.79},{.38,.50,.33},{.001,.001,.001},1)

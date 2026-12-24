@@ -1,10 +1,3 @@
-
-
-
-
-
-
-
 local V=...
 local C={}
 local byModel=setmetatable({},{__mode="k"})
@@ -76,8 +69,6 @@ local mon=activeMon(facade,side)
 local battler=facade[side]
 if type(battler)~="table" then battler={};facade[side]=battler end
 
-
-
 battler.__cbeGen2Slot=true
 battler.mon=mon
 battler.sprite=resolvedImage(facade,mon,side)
@@ -92,9 +83,6 @@ if not (facade and facade.__cbePresentation) then return facade end
 if facade.__cbeGeneration==3 then return V.Gen3Runtime.sync(facade) end
 local model,view=facade._model,facade._view
 facade.game=(view and view.game) or (V.mod and V.mod.game)
-
-
-
 
 facade.cbeMtBattleChallenge=model and model.cbeMtBattleChallenge
 facade.cbeMtBattleLevelLock=model and model.cbeMtBattleLevelLock
@@ -152,19 +140,12 @@ end
 return false
 end
 
-
-
-
-
 function facade:actorHidden(battler)
 local side=sideOf(self,battler)
 if not side then return false end
 
-
-
 local view,mon=self._view,battler and battler.mon
 if view and type(view.isVanished)=="function" then
-
 
 local ok,hidden=pcall(view.isVanished,mon)
 if ok and hidden then return true end
@@ -214,9 +195,6 @@ return facade
 end
 return value
 end
-
-
-
 
 function C.isEmptyBattler(battler)
 return type(battler)=="table" and (battler.__cbeGen2Slot==true or battler.__cbeGen3Slot==true) and battler.mon==nil

@@ -1,25 +1,3 @@
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 local V=... or {}
 local Source=V.ColosseumPokemonMoveData
 local Names=V.ColosseumDexNames or {}
@@ -48,7 +26,6 @@ for i,v in ipairs(type(list)=="table" and list or {}) do out[i]=v end
 return out
 end
 
-
 local function appendUnique(list,values)
 local out=copyList(list);local seen={}
 for _,v in ipairs(out) do seen[v]=true end
@@ -68,7 +45,6 @@ out[#out+1]={id=id,rawMoveId=raw,name=tostring(def.name or id),def=def}
 end
 end
 end
-
 
 if #out==0 and Verified and type(Verified.records)=="table"
 and type(Verified.canRegister)=="function" then
@@ -198,7 +174,6 @@ local data=game and game.data
 local def=data and data.items and data.items[row.id]
 if type(def)~="table" then return false end
 
-
 def.teaches=row.move
 def.pocket="TM_HM"
 def.tmNumber=row.number
@@ -259,9 +234,4 @@ seller=generation==2 and "Goldenrod Dept. Store 5F + Celadon Dept. Store 3F"
 or "Celadon Dept. Store 2F TM clerk"}
 end
 
-T._test={customMoves=customMoves,machineSlotsFor=machineSlotsFor,compatibilityFor=compatibilityFor,
-sourceCompatibleMoves=sourceCompatibleMoves,
-appendUnique=appendUnique,registerItems=registerItems,patchSpecies=patchSpecies,
-installGen1Seller=installGen1Seller,normalizeGen2Item=normalizeGen2Item,
-extendGen2Marts=extendGen2Marts,gen2TmMarts=GEN2_TM_MARTS}
 return T

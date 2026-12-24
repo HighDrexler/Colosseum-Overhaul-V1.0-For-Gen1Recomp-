@@ -31,7 +31,13 @@ return out
 end
 function G.install()
 if G.installed then return end
-V.mod.hooks:wrap('encounter.species',function(next,enc,ctx) return G.replace(next(enc,ctx),ctx) end,115)
+V.mod.hooks:wrap('encounter.species',function(next,enc,ctx)
+local wild,level=enc and enc.species,enc and enc.level
+local out=next(enc,ctx)
+-- Another mod has put a Pokémon of its own here; it stays.
+if out~=enc or enc and (enc.species~=wild or enc.level~=level) then return out end
+return G.replace(out,ctx)
+end,115)
 V.mod.exports.colosseumDexSpawns=function()
 local p=V.Gen3Runtime.prefs()
 return {active=G.installed and p.expandedWild~=false,generation=3,replaced=G.replaced,

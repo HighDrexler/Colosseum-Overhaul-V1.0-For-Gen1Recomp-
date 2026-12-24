@@ -1,6 +1,3 @@
-
-
-
 local V=... or {}
 local Catalog=assert(V.ColosseumDexCatalog,"ColosseumDexCatalog dependency required")
 local State=assert(V.ColosseumDexState,"ColosseumDexState dependency required")
@@ -38,13 +35,9 @@ local data=game and game.data or opts.data
 local gen=generation(game,opts.generation or opts.hostGeneration)
 local pokemon=data and data.pokemon
 
-
-
 if type(pokemon)=="table" and opts.extendedDefinitions==nil then
 local entry=cache[pokemon]
 if entry and entry[gen] then return entry[gen] end
-
-
 
 local reg,err=Catalog.build{hostGeneration=gen,hostPokemon=pokemon,
 extendedDefinitions=registeredSourceDefinitions(pokemon,gen)}
@@ -76,9 +69,6 @@ function R.listItems(game,opts)
 local cat,err=R.catalog(game,opts);if not cat then return nil,err end
 return State.listItems(cat),cat
 end
-
-
-
 
 function R.mark(save,generationValue,registry,identity,kind)
 local route,err=State.markRoute(generationValue,registry,identity,kind)

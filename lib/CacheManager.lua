@@ -164,10 +164,6 @@ return {have=have,total=#paths}
 end
 local function audioLedgerReady()
 
-
-
-
-
 local raw=read("build/audio_portable_v9_assets.lua")
 if type(raw)~="string" or not raw:find("version=9",1,true) then return false end
 local sizes={}
@@ -177,8 +173,6 @@ local expected=sizes[path];local info=GeneratedAssets.info(path)
 if not expected or expected<44 or not info then return false end
 local actual=tonumber(info.size)
 if actual~=nil and actual~=expected then return false end
-
-
 
 if actual==nil and not GeneratedAssets.exists(path) then return false end
 end
@@ -212,9 +206,6 @@ local portableAudioMarker=read(".cbe-audio-portable-v1.complete")
 local portableAudioPrimaryMarker=read(".cbe-audio-portable-v9.complete")
 local portableAudioFallbackMarker=read("build/audio_portable_v9.complete")
 local portableAudioFullMarker=(portableAudioPrimaryMarker==PORTABLE_AUDIO_FULL_MARKER and portableAudioPrimaryMarker) or portableAudioFallbackMarker
-
-
-
 
 local portableAudioCoreReady=portableAudioMarker==PORTABLE_AUDIO_MARKER and exists("assets/audio/colosseum_battle_transition.wav")
 local environmentAudioMarker=read(ENVIRONMENT_AUDIO_MARKER_PATH)
@@ -286,8 +277,6 @@ local previousBattleCatalog=GeneratedAssets.exists(PREVIOUS_BATTLE_CACHE_CATALOG
 local previousModelCatalog=GeneratedAssets.exists(PREVIOUS_MODEL_CACHE_CATALOG_MARKER) and true or false
 local anyCatalog=currentCatalog or previousBattleCatalog or previousModelCatalog
 
-
-
 hs.needsRefresh=(not hs.ready and GeneratedAssets.exists(PREVIOUS_HARD_CACHE_MARKER)) or false
 hs.needsShinyRefresh=false
 hs.teamReady=GeneratedAssets.exists("build/hard_cache_team_v1.complete") and true or false
@@ -308,7 +297,6 @@ invalidateInspect()
 if not (game and V.ResidentPrewarm and type(V.ResidentPrewarm.queueHardCache)=="function") then
 C.lastAction="Hard Cache Save unavailable until the game runtime is ready.";return false,C.lastAction
 end
-
 
 local ok,n,why=pcall(V.ResidentPrewarm.queueHardCache,game,scope)
 if not ok then C.lastAction="Hard Cache Save failed to queue: "..tostring(n);return false,C.lastAction end
@@ -362,8 +350,6 @@ assert(GeneratedCacheReset and type(GeneratedCacheReset.reset)=="function","gene
 local ok,why=GeneratedCacheReset.reset(mod,GeneratedAssets)
 if not ok then C.lastAction=tostring(why);return false,C.lastAction end
 
-
-
 if GeneratedAssets.clearInfoRegistry then GeneratedAssets.clearInfoRegistry(false) end
 if V.PokemonActors and type(V.PokemonActors.invalidateGeneratedManifestMemo)=="function" then pcall(V.PokemonActors.invalidateGeneratedManifestMemo) end
 if V.RuntimeMeshCache and type(V.RuntimeMeshCache.invalidateLua)=="function" then V.RuntimeMeshCache.invalidateLua() end
@@ -375,7 +361,6 @@ function C.wipeAllCaches()
 invalidateInspect()
 assert(GeneratedCacheReset and type(GeneratedCacheReset.wipeAll)=="function","whole-cache wipe helper unavailable")
 local ok,why,stats=GeneratedCacheReset.wipeAll(mod,GeneratedAssets)
-
 
 if GeneratedAssets.clearInfoRegistry then GeneratedAssets.clearInfoRegistry(false) end
 if V.PokemonActors and type(V.PokemonActors.invalidateGeneratedManifestMemo)=="function" then pcall(V.PokemonActors.invalidateGeneratedManifestMemo) end

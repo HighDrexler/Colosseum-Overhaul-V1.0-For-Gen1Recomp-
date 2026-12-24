@@ -25,14 +25,6 @@ or BattleSettings.pokemonModelsEnabled(game)
 return arenasEnabled and modelsEnabled
 end
 
-
-
-
-
-
-
-
-
 local function gateModelProvider(provider)
 if type(provider)~="table" or provider==CurrentSpriteModels then return false end
 if rawget(provider,"__cbeDelegatedModelBegin")~=nil then return true end
@@ -146,19 +138,6 @@ function S.refreshModelGates()
 local stadium,api=S.compatible()
 if not (stadium and api) then return 0 end
 return patchDelegatedModels(stadium,api)
-end
-
-function S.hasProviderHost()
-local stadium,api=S.compatible()
-local generation=V.GenerationCompat and V.GenerationCompat.current
-and V.GenerationCompat.current() or 1
-
-
-
-
-
-if generation==2 and not (api and api.gen2Host==true) then return false end
-return S.registered and stadium~=nil and api~=nil
 end
 
 function S.ownsArena(battle)

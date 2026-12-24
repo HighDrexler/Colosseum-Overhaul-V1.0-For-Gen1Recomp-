@@ -128,11 +128,6 @@ if missing~=0 or ready~=requested or #(idx.readyIds or {})~=requested then retur
 return idx
 end
 
-
-
-
-
-
 function S.fastReady(mod)
 local idx=readyIndex(mod);return idx~=nil,idx
 end
@@ -167,8 +162,6 @@ or members["common_rel.dat"] and "common_rel.dat" or "common_rel"
 local gameSounds=parseGameSounds(requiredMember(common,members,definitionMember,"common.fsys"))
 local previousReady,previousIndex=S.ready(mod)
 
-
-
 if not previousReady then
 local raw=cacheRead(mod,INDEX_PATH)
 local chunk=type(raw)=="string" and load(raw,"@generated/"..INDEX_PATH) or nil
@@ -199,23 +192,23 @@ index.ready=#index.readyIds;index.missing=#index.missingIds;index.requested=#ids
 cacheWrite(mod,INDEX_PATH,"return "..serialize(index).."\n",generated)
 committedSinceJournal=0
 end
-local function commit(id,ok,wav,stats)
+local function commit(id,ok,wav,stats,size)
 local path=outputPath(id)
-if ok and wavValid(wav) and type(stats)=="table" and (tonumber(stats.peak) or 0)>0.000001 then
-local tmp=("cache/waza/sfx/.tmp_%04d.wav"):format(id)
-cacheWrite(mod,tmp,wav,nil)
-local verify=cacheRead(mod,tmp);assert(wavValid(verify),"transaction verify failed for GameSound "..id)
-preserveExisting(mod,path,verify)
-cacheWrite(mod,path,verify,generated);cacheDelete(mod,tmp)
+if ok and (size or wavValid(wav)) and type(stats)=="table" and (tonumber(stats.peak) or 0)>0.000001 then
+if size then
+if generated then generated[#generated+1]=path end
+else
+preserveExisting(mod,path,wav);cacheWrite(mod,path,wav,generated);size=#wav
+end
+local info=cacheInfo(mod,path);assert(info and tonumber(info.size)==size,"write came up short for GameSound "..id)
 index.readyIds[#index.readyIds+1]=id
 index.stats[id]={frames=stats.frames,peak=stats.peak,voices=stats.voices,clipped=stats.clipped,
 sourceId=stats.entry and stats.entry.sourceId or nil}
 committedSinceJournal=committedSinceJournal+1
-if committedSinceJournal>=8 then journal()end
+if committedSinceJournal>=64 then journal()end
 else
 index.missingIds[#index.missingIds+1]=id
 index.stats[id]={missing=true,reason=tostring(ok and "renderer produced silence/invalid WAV" or wav)}
-cacheDelete(mod,("cache/waza/sfx/.tmp_%04d.wav"):format(id))
 end
 progress(("MOVE AUDIO %d/%d / GameSound %04d"):format(#index.readyIds+#index.missingIds,total,id),#index.readyIds+#index.missingIds,math.max(1,total))
 end
@@ -228,7 +221,6 @@ if reusable[id] and sourceId and cachedWavValid(mod,path) then
 index.readyIds[#index.readyIds+1]=id;index.stats[id]={cached=true}
 elseif not sourceId or not Portable.hasSfx(ctx,sourceId) then
 
-
 index.missingIds[#index.missingIds+1]=id;index.stats[id]={missing=true,reason="GameSound definition does not resolve to snd_se_battle SFXGroup"}
 else
 if RenderQueue then
@@ -237,7 +229,7 @@ bySource[sourceId][#bySource[sourceId]+1]=id
 else
 local ok,wav,stats=pcall(Portable.renderSfx,ctx,sourceId,S.rate,function(frame,frames)
 if frame and frames and frames>0 and frame%(S.rate)==0 then progress(("MOVE AUDIO %d/%d / GameSound %04d"):format(n,total,id),n-1+math.min(.95,frame/frames),math.max(1,total)) end
-end,{quality="fast"})
+end,{quality="high"})
 commit(id,ok,wav,stats)
 end
 end
@@ -245,13 +237,18 @@ if n%6==0 and type(collectgarbage)=="function" then pcall(collectgarbage,"step",
 end
 if RenderQueue and #pending>0 then
 local tasks={}
-for i=1,#pending,8 do
-local batch={};for j=i,math.min(#pending,i+7)do batch[#batch+1]=pending[j]end
-tasks[#tasks+1]={mode="sfx",sfx=payload.sfx,ids=batch,rate=S.rate,quality="fast",source="GameSound source bank"}
+for i=1,#pending,64 do
+local batch,outputs={},{}
+for j=i,math.min(#pending,i+63)do
+local paths,fresh={},true
+for _,id in ipairs(bySource[pending[j]])do local path=outputPath(id);paths[#paths+1]=path;if cacheInfo(mod,path)then fresh=false end end
+batch[#batch+1]=pending[j];if fresh then outputs[pending[j]]=paths end
+end
+tasks[#tasks+1]={mode="sfx",sfx=payload.sfx,ids=batch,outputs=outputs,rate=S.rate,quality="high",source="GameSound source bank"}
 end
 RenderQueue.map(mod,tasks,function(result)
 for _,row in ipairs(result.rows or {})do
-for _,id in ipairs(bySource[row.id] or {})do commit(id,row.ok,row.ok and row.wav or row.error,row.stats)end
+for _,id in ipairs(bySource[row.id] or {})do commit(id,row.ok,row.ok and row.wav or row.error,row.stats,row.size)end
 end
 end,function(_,frame,frames)
 progress(("MOVE AUDIO %d/%d / rendering source batches"):format(#index.readyIds+#index.missingIds,total),#index.readyIds+#index.missingIds,math.max(1,total))
@@ -271,6 +268,42 @@ end
 return {ready=complete,complete=index.ready,total=index.requested,missing=index.missing,index=index}
 end
 
+-- A few more sounds for a bank that is already there, leaving the rest of it alone.
+function S.add(mod,disc,ids)
+local index=readyIndex(mod);if not index then return nil,"move sounds are not in the cache yet" end
+local have={};for _,id in ipairs(index.readyIds or {}) do have[id]=true end
+local wanted={}
+for _,id in ipairs(ids) do if not (have[id] and cachedWavValid(mod,outputPath(id))) then wanted[#wanted+1]=id end end
+if #wanted==0 then return true end
+local common=FSYS.open(disc,assert(disc:file("common.fsys"),"common.fsys missing from the disc"));local members=memberMap(common)
+local definitionMember=members["common_rel.fdat"] and "common_rel.fdat" or members["common_rel.dat"] and "common_rel.dat" or "common_rel"
+local gameSounds=parseGameSounds(requiredMember(common,members,definitionMember,"common.fsys"))
+local ctx=Portable.prepareSfx({sfx={
+proj=requiredMember(common,members,"snd_se_battle_proj","common.fsys"),
+pool=requiredMember(common,members,"snd_se_battle_pool","common.fsys"),
+sdir=requiredMember(common,members,"snd_se_battle_sdir","common.fsys"),
+samp=directFile(disc,"snd_se_battle.samp"),
+}})
+index.stats=index.stats or {}
+for _,id in ipairs(wanted) do
+local row=gameSounds[id]
+if not (row and row.sfx and row.groupId==ctx.project.groupId and Portable.hasSfx(ctx,row.sourceId)) then
+return nil,"GameSound "..id.." is not a battle sound"
+end
+local wav,stats=Portable.renderSfx(ctx,row.sourceId,S.rate,nil,{quality="high"})
+if not wavValid(wav) or (tonumber(stats.peak) or 0)<=0.000001 then return nil,"GameSound "..id.." rendered silent" end
+cacheWrite(mod,outputPath(id),wav)
+if not have[id] then
+have[id]=true
+index.readyIds[#index.readyIds+1]=id;index.requestedIds[#index.requestedIds+1]=id
+end
+index.stats[id]={frames=stats.frames,peak=stats.peak,voices=stats.voices,clipped=stats.clipped,sourceId=row.sourceId}
+end
+table.sort(index.readyIds);table.sort(index.requestedIds)
+index.ready=#index.readyIds;index.requested=#index.requestedIds;index.missing=0
+cacheWrite(mod,INDEX_PATH,"return "..serialize(index).."\n")
+return true
+end
 function S.withReleaseSounds(ids)
 local out={139,1163};for _,id in ipairs(ids or {})do out[#out+1]=id end;return out
 end
@@ -294,6 +327,4 @@ S.marker=MARKER
 S.markerPath=MARKER_PATH
 S.indexPath=INDEX_PATH
 S.preservedRoot=PRESERVED_ROOT
-S._test={parseGameSounds=parseGameSounds,preserveExisting=preserveExisting,
-preservedPath=preservedPath,fingerprint=fingerprint}
 return S

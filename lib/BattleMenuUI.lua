@@ -8,29 +8,36 @@ local states=game and game.stack and game.stack.states
 return type(states)=="table" and states[#states] or nil
 end
 local function font(sz)
-sz=math.max(9,math.floor(sz+.5));if fontCache[sz] then return fontCache[sz] end
+sz=math.max(9,math.floor(sz+.5))
+if V.UIStyle then return V.UIStyle.font(sz) end
+if fontCache[sz] then return fontCache[sz] end
 local ok,f=pcall(love.graphics.newFont,sz)
 f=(ok and f) or love.graphics.getFont();if f and f.setFilter then pcall(f.setFilter,f,"nearest","nearest") end
 fontCache[sz]=f;return f
 end
 local function text(s,x,y,sz,col,align,w)
-local g=love.graphics;g.setFont(font(sz));g.setColor(col[1],col[2],col[3],col[4] or 1)
+local g=love.graphics;local f=font(sz);if V.UIStyle then y=y+V.UIStyle.lift(f,sz) end
+g.setFont(f);g.setColor(col[1],col[2],col[3],col[4] or 1)
 if align and w then g.printf(tostring(s or ""),x,y,w,align) else g.print(tostring(s or ""),x,y) end
+local bold,ink=0,1
+if V.UIStyle then bold,ink=V.UIStyle.textWeight(sz) end
+if bold>0 then g.setColor(col[1],col[2],col[3],(col[4] or 1)*ink);if align and w then g.printf(tostring(s or ""),x+bold,y,w,align) else g.print(tostring(s or ""),x+bold,y) end end
 end
 local function plate(x,y,w,h,u)
 local g=love.graphics;local c=14*u
 
-
 g.setColor(0,0,0,.34)
 g.polygon("fill",x+c+7*u,y+8*u,x+w-c+7*u,y+8*u,x+w+7*u,y+c+8*u,x+w-c+7*u,y+h+8*u,x+c+7*u,y+h+8*u,x+7*u,y+h-c+8*u,x+7*u,y+c+8*u)
-g.setColor(.072,.084,.080,.955)
+V.UIStyle.setColor("surface",.072,.084,.080,.955)
 g.polygon("fill",x+c,y,x+w-c,y,x+w,y+c,x+w-c,y+h,x+c,y+h,x,y+h-c,x,y+c)
-g.setColor(.46,.48,.43,.94);g.setLineWidth(math.max(1,1.35*u))
+V.UIStyle.setColor("trim",.46,.48,.43,.94)
+if V.UIPresentation.border(g,"cut",x,y,w,h,c,u) then return end
+g.setLineWidth(math.max(1,1.35*u))
 g.line(x+c+4*u,y+3*u,x+w-c-4*u,y+3*u);g.line(x+4*u,y+c+2*u,x+4*u,y+h-c-2*u)
 g.setColor(.18,.20,.18,.72);g.line(x+8*u,y+h-5*u,x+w-c-5*u,y+h-5*u)
 end
 local function selector(x,y,h,u)
-local g=love.graphics;g.setColor(.96,.53,.23,1)
+local g=love.graphics;V.UIStyle.setColor("accent",.96,.53,.23,1)
 g.polygon("fill",x+9*u,y+h*.50,x,y+h*.26,x,y+h*.74)
 end
 local function drawState(game,state,viewport)
@@ -40,22 +47,21 @@ if viewport then sw,sh=viewport.width or sw,viewport.height or sh end
 local u=clamp(math.min(sw/1280,sh/720),.78,1.72)
 local rows=state.__cbeRows or state.items or state.entries or {}
 local count=#rows;local visible=math.min(tonumber(state.__cbeMaxVisible) or 8,math.max(1,count))
+u=math.min(u*V.UIStyle.boxScale(),math.max(u,(sh-56)/(103+visible*39)))
 local rowH=39*u;local panelW=clamp(520*u,420,sw*.62);local panelH=(85+visible*39+18)*u
 local x=clamp(sw*.075,18*u,sw-panelW-18*u);local y=clamp((sh-panelH)*.50,24*u,sh-panelH-24*u)
 g.push("all")
-
 
 g.setColor(.015,.027,.026,.18);g.rectangle("fill",0,0,sw,sh)
 plate(x,y,panelW,panelH,u)
 
 local tabW=math.min(panelW*.66,360*u)
-g.setColor(.13,.15,.14,.98)
+V.UIStyle.setColor("surface",.13,.15,.14,.98)
 g.polygon("fill",x+22*u,y-20*u,x+tabW,y-20*u,x+tabW+15*u,y,x+14*u,y)
 text(state.__cbeTitle or "COLOSSEUM BATTLE",x+34*u,y-17*u,15*u,{.96,.91,.72,1})
 text(state.__cbeSubtitle or "ENVIRONMENT / AUDIO / TRAINERS",x+30*u,y+18*u,9*u,{.50,.56,.51,1})
 local index=tonumber(state.index) or 1
 local scroll=tonumber(state.scroll) or tonumber(state.scrollOffset) or 0
-
 
 local first=math.max(1,math.min(index,math.floor(scroll)+1))
 if index-first>=visible then first=index-visible+1 end
@@ -65,7 +71,7 @@ for slot=1,visible do
 local i=first+slot-1;local row=rows[i];if not row then break end
 local ry=top+(slot-1)*rowH;local selected=i==index
 if selected then
-g.setColor(.30,.32,.29,.82)
+V.UIStyle.setColor("selection",.30,.32,.29,.82)
 g.polygon("fill",x+30*u,ry+3*u,x+panelW-31*u,ry+3*u,x+panelW-21*u,ry+rowH-5*u,x+30*u,ry+rowH-5*u)
 selector(x+18*u,ry,rowH,u)
 elseif slot%2==0 then
@@ -75,9 +81,19 @@ local label=(type(row)=="table" and row.label) or row or ""
 if type(label)=="function" then label=label() end
 label=tostring(label)
 
-
 label=label:gsub("^%s*>%s*",""):gsub("^%s%s","")
-text(label,x+43*u,ry+9*u,14*u,selected and {.99,.94,.74,1} or {.76,.80,.73,1})
+local ink=selected and {.99,.94,.74,1} or {.76,.80,.73,1}
+-- "NAME   VALUE" and "NAME: VALUE" put the value in its own column.
+local name,value=label:match("^(.-%S)%s%s+(%S.*)$")
+if not name then name,value=label:match("^([^:]+):%s+(%S.*)$") end
+local wide=panelW-84*u;local f=font(14*u)
+if name and f:getWidth(name)+f:getWidth(value)+20*u<=wide then
+text(name,x+43*u,ry+8*u,14*u,ink);text(value,x+43*u,ry+8*u,14*u,ink,"right",wide)
+else
+local size=14*u
+while size>9 and font(size):getWidth(label)>wide do size=size-1 end
+text(label,x+43*u,ry+8*u,size,ink)
+end
 end
 if count>visible then
 text(("%d / %d"):format(index,count),x+panelW-112*u,y+panelH-28*u,9*u,{.52,.57,.52,1},"right",82*u)

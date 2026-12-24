@@ -5,8 +5,6 @@ local function sourceOwnership(spec,event,id)
 local W=V.WazaSequenceRuntime
 local audio=V.WazaAudioRuntime
 
-
-
 local canOwn=spec and W and W.canOwn and W:canOwn(spec) or false
 local audioReady=spec and audio and audio.readyForSpec(spec) or false
 local receiving=spec and W and W.hasVisibleRole and W:hasVisibleRole(spec,'damage')
@@ -16,7 +14,6 @@ local owns=canOwn and audioReady and (attackVisual or receiving) and id~=144 and
 return owns==true,{canOwn=canOwn==true,audioReady=audioReady==true,
 attackVisual=attackVisual==true,receivingVisual=receiving==true}
 end
-P._test={sourceOwnership=sourceOwnership}
 local SLOT={[0]='player-left',[1]='enemy-left',[2]='player-right',[3]='enemy-right'}
 local function call(actor,name,...)
 if actor and actor[name] then return actor[name](actor,...) end
@@ -38,7 +35,6 @@ if r.pendingFaint then return true end
 local seq=req('src.core.game3.battle.anim_seq')
 r.pendingFaint={steps=seq._steps,onComplete=opts and opts.onComplete}
 r.visible=true;r.structuralHidden=nil
-
 
 r.actor.cbeSourceFaintReturn=true
 call(r.actor,'faint','collapse')
@@ -87,9 +83,11 @@ P.notify('battle.presentation_faint_complete','passive',r.battlerId,r.battlerId)
 if pending.onComplete then pending.onComplete() end
 end
 function P.finish()
-P.pendingMove=nil
+P.pendingMove=nil;P.pendingEffect=nil
 P.multiHit=nil
 if P.session then V.DoublesMovePresentation.finish(P.session) end
+if V.Gen3Sendout then V.Gen3Sendout.finish() end
+if V.StatusEffects then V.StatusEffects.finish() end
 if P.session and V.FxDiagnostics then pcall(V.FxDiagnostics.note,'battle.finish',{sourceMoves=P.sourceOwned,nativeFallbacks=P.nativeFallbacks,faintError=P.faintError});pcall(V.FxDiagnostics.flush,true) end
 for _,r in pairs(P.records) do clearFaint(r,'battle-finish');call(r.actor,'release') end
 P.records={};P.session=nil
@@ -124,8 +122,9 @@ local NativeP=req('src.core.game3.pokemon');local Ui=req('src.core.game3.battle.
 local form=dex==351 and Ui.castformForm(id,b.native) or 0
 if dex==351 then variant=V.ColosseumDex.withForm(variant,form) end
 
-
-local nativeForm=dex==201 or dex==386 or (pres and pres.substitute)
+local flat=models and pres and pres.substitute and not V.SubstituteDoll.resident()
+if flat and P.clock>=(P.dollRetry or 0) then P.dollRetry=P.clock+.2;V.SubstituteDoll.request(ctx,facade,SLOT[id],true) end
+local nativeForm=dex==201 or dex==386 or flat
 local revived=old and old.faintedVisual and b and not b.fainted and not b.absent and pres and pres.visible
 if old and (revived or old.mon~=mon or old.dex~=dex or old.variant~=variant or ((not models or nativeForm) and old.actor)) then
 clearFaint(old,'occupant-replaced');call(old.actor,'release');P.records[id]=nil;old=nil
@@ -133,11 +132,12 @@ end
 if b and (not b.absent or (old and old.pendingFaint)) then
 local r=old or {battlerId=id,slot=SLOT[id],mon=mon,dex=dex,variant=variant}
 P.records[id]=r;r.battler=b;r.visible=b.visible;r.presentation=pres;r.visual=visual
+r.emerging=V.Gen3Sendout and V.Gen3Sendout.scale(id)
+if r.emerging then r.visible=r.emerging>0 end
 if r.pendingFaint then r.visible=true elseif r.faintedVisual then r.visible=false end
 r.nativeForm=nativeForm
 r.modelsRequired=models and not nativeForm
 local picSp,shiny,personality=Ui.picArgs(b.native,species or NativeP.speciesOf(mon))
-
 
 if dex==351 then r.sourceModelId=V.ColosseumSpeciesIndex and V.ColosseumSpeciesIndex.castformModelForForm(form)
 else r.sourceModelId=nil end
@@ -154,7 +154,6 @@ slot.mon=mon;slot.battler=b;slot.battlerId=id;P.session.core.slots[SLOT[id]]=slo
 r.readyBattler=r.readyBattler or {};r.readyBattler.mon=visual or mon;r.readyBattler._cbeCastformForm=dex==351 and form or nil
 if models and not nativeForm and dex and not r.actor and P.clock>=(r.retryAt or 0) then
 
-
 local ready=not V.PokemonActors.peek or V.PokemonActors.peek('cbe-gen3',dex,variant).resident
 if ready then
 r.actor,r.error=V.PokemonActors.acquireCached('cbe-gen3',dex,variant,
@@ -169,7 +168,15 @@ local actorDt=MP.actorDt and MP.actorDt(P.session,r,dt)
 or (TP and TP.pokemonDt and TP.pokemonDt(ctx,dt,r.actor) or dt)
 if r.pendingFaint and MP.presentationDt then actorDt=MP.presentationDt(P.session,dt) end
 if not readinessOnly then
+if V.StatusEffects and r.actor and r.visible and r.modelsRequired and not r.emerging and not r.pendingFaint then
+local n=b.native
+actorDt=V.StatusEffects.condition(ctx,r,r.actor,n and (n.status or (n.mon and (n.mon.status or n.mon.status1))),actorDt,P.session)
+end
 call(r.actor,'update',actorDt)
+if r.actor then
+local cued,busy=MP.doll(P.session,r)
+pcall(V.SubstituteDoll.step,ctx,facade,SLOT[id],r.actor,b,actorDt,cued,busy)
+end
 updateFaint(r,actorDt)
 end
 else
@@ -179,9 +186,10 @@ slot.mon=nil;slot.battler=nil;slot.battlerId=nil;P.session.core.slots[SLOT[id]]=
 end
 end
 
-
 if readinessOnly then return end
 if V.Gen3DeploymentCamera then V.Gen3DeploymentCamera.update(P.session,dt) end
+if V.Gen3Sendout then V.Gen3Sendout.update(ctx,dt) end
+if V.StatusEffects then V.StatusEffects.update(ctx,dt) end
 if P.session.movePresentation then V.DoublesMovePresentation.update(P.session,dt) end
 local pending=P.pendingMove
 if pending and pending.sourceFailureReason then P.failSourceMove(pending.event,pending.sourceFailureReason) end
@@ -209,8 +217,9 @@ if r and r.visible and captureScale>.015 and V.DoublesMovePresentation.visible(P
 and (not V.ReleasePresentation or V.ReleasePresentation.faintActorVisible(r.faintReturn,'player')~=false) then
 local x,z,dx,dz=P.anchor(ctx,id)
 if x and r.actor then
-local scale=(r.presentation and r.presentation.scale or 1)*captureScale
+local scale=(r.emerging or r.presentation and r.presentation.scale or 1)*captureScale
 call(r.actor,'spawn',math.max(.01,math.min(1,scale)))
+r.actor.carried=V.DoublesMovePresentation.carry(P.session,r)
 jobs[#jobs+1]={r=r,matrix=r.actor:matrix(x,ctx.groundY or 0,z,dx,dz)}
 elseif x and r.sprite and sv.project and (not r.modelsRequired or V.Gen3Runtime.nativeModelFallback) then
 local px,py=sv.project(x,ctx.groundY or 0,z)
@@ -229,6 +238,8 @@ return true
 end,{eye=sv.camera and sv.camera.pose.eye,focus=sv.camera and sv.camera.pose.focus,
 width=sv.renderSize and sv.renderSize.width,height=sv.renderSize and sv.renderSize.height,context=ctx}) end
 if P.session.movePresentation then V.DoublesMovePresentation.draw(P.session,ctx) end
+if V.Gen3Sendout then V.Gen3Sendout.draw(ctx) end
+if V.StatusEffects then V.StatusEffects.draw(ctx) end
 if V.ReleasePresentation then for _,r in pairs(P.records) do
 if r.faintReturn then V.ReleasePresentation.drawFaint(P.session,r,ctx) end
 end end
@@ -250,8 +261,6 @@ end
 end
 return missing==0,missing,errorMessage
 end
-
-
 
 local function impactsFor(event)
 local seq=req('src.core.game3.battle.anim_seq')
@@ -281,7 +290,6 @@ if not pending or e.impactOf~=pending.event.eventId or seq._steps~=e.nativeSteps
 or e.presentationConsumed then return false end
 local d=e.nativeHp.data
 
-
 e.nativeHit.kind='cbe_source_presented';e.nativeHp.kind='cbe_source_presented'
 e.presentationConsumed=true;pending.hpPending=pending.hpPending+1
 P.nativeHp(e.battlerId,d.from,d.to,d.maxHp,{onComplete=function()
@@ -290,7 +298,40 @@ end})
 P.notify('battle.presentation_damage','damage',e.sourceBattlerId,e.battlerId,e.move,e.moveDef)
 return true
 end
+-- The game's own animations for conditions, stats, items and the weather, and what the disc shows for each.
+local GENERAL={HELD_ITEM_EFFECT="item",FOCUS_BAND="item",LEECH_SEED_DRAIN="seed",INGRAIN_HEAL="roots",
+RAIN_CONTINUES="rain",SUN_CONTINUES="sun",SANDSTORM_CONTINUES="sand",HAIL_CONTINUES="hail",
+FUTURE_SIGHT_HIT=248,DOOM_DESIRE_HIT=353,FOCUS_PUNCH_SETUP=117,WISH_HEAL=273}
+local function statusEffect(kind,name,opts)
+local A,S=req('src.core.game3.battle.anim'),V.StatusEffects
+if A._headless or not (P.session and S) then return nil end
+local id=opts.attackerId or A.idOf(opts.attackerSide)
+local r=id and P.records[id]
+if not (r and r.actor and r.modelsRequired and r.visible~=false) then return nil end
+local effect
+if kind=='status' then
+effect=S.conditionName(name)
+local n=r.battler and r.battler.native
+local own=n and (n.status or (n.mon and n.mon.status))
+if effect=='poison' and S.conditionName(own)=='toxic' then effect='toxic' end
+elseif name=='STATS_CHANGE' then effect=S.statArg(opts.animArg)
+elseif name=='TURN_TRAP' then effect=tonumber(opts.animArg)
+else effect=GENERAL[name] end
+local f=effect and S.play(P.session.context,r,effect,P.session)
+if not f then return nil end
+P.pendingEffect={effect=f,onEnd=opts.onEnd,steps=req('src.core.game3.battle.anim_seq')._steps}
+return true
+end
+local function completeEffect()
+local e=P.pendingEffect
+if not e then return end
+if req('src.core.game3.battle.anim_seq')._steps~=e.steps then P.pendingEffect=nil;return end
+if V.StatusEffects.holding(e.effect) then return end
+P.pendingEffect=nil
+if e.onEnd then e.onEnd() end
+end
 function P.completeMove()
+completeEffect()
 local pending=P.pendingMove
 if not pending then return end
 local seq=req('src.core.game3.battle.anim_seq')
@@ -324,7 +365,6 @@ local battle=ctx and ctx.battle
 if not (P.session and pending and pending.sourceOwned and
 (not battle or P.session.screen==battle) and tonumber(pending.event.move)==tonumber(moveId)) then return false end
 pending.sourceFailureReason=tostring(reason or 'source visual playback failed')
-
 
 pending.nativeDone=false
 return true
@@ -375,6 +415,7 @@ end
 function P.install()
 if P.installed then return end
 if V.Gen3DeploymentCamera then V.Gen3DeploymentCamera.install() end
+if V.Gen3Sendout then V.Gen3Sendout.install() end
 local C=V.CurrentSpriteModels
 for name,fn in pairs({begin=P.begin,update=P.update,drawWorld=P.draw,finish=P.finish}) do
 local native=C[name]
@@ -386,16 +427,20 @@ end
 local A=req('src.core.game3.battle.anim')
 local move,faint,hp,busy=A.launchMove,A.faintMon,A.tweenHp,A.busy
 P.nativeHp=hp;P.nativeMove=move;P.nativeBusy=busy
-A.busy=function() return P.pendingMove~=nil or P.faintActive()~=nil or busy() end
+A.busy=function() return P.pendingMove~=nil or P.pendingEffect~=nil or P.faintActive()~=nil or busy() end
+for kind,field in pairs({general='launchGeneral',status='launchStatus'}) do
+local native=A[field]
+A[field]=function(name,opts)
+if not P.pendingEffect and not busy() and statusEffect(kind,name,opts or {}) then return true end
+return native(name,opts)
+end
+end
 A.launchMove=function(id,opts)
 opts=opts or {}
 if A._headless or not P.session then return move(id,opts) end
 local seq=req('src.core.game3.battle.anim_seq')
 local turn=tonumber(opts.moveTurn) or 0
 local action=P.multiHit
-
-
-
 
 if action and turn==action.turn+1 and action.steps==seq._steps
 and action.move==id and action.attacker==opts.attackerId and action.target==opts.targetId then
@@ -416,7 +461,6 @@ if spec and V.WazaPhasePolicy then
 spec=V.WazaPhasePolicy.select(spec,{moveId=id,dex=P.records[e.battlerId].dex,
 sourceModelId=P.records[e.battlerId].sourceModelId,stage=e.stage or 'attack',statusMove=e.statusMove==true})
 end
-
 
 local sourceOwns,ownership=sourceOwnership(spec,e,id)
 if V.FxDiagnostics then
@@ -456,8 +500,6 @@ local action=P.multiHit
 local seq=req('src.core.game3.battle.anim_seq')
 local continuation=action and action.pendingHp and action.steps==seq._steps and action.target==id
 if continuation then action.pendingHp=nil end
-
-
 
 if r and to<from and not continuation then
 call(r.actor,'hit',{damage=from-to,target={hp=to}},{deferFaint=true})

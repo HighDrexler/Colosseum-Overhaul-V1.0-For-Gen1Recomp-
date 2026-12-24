@@ -1,10 +1,3 @@
-
-
-
-
-
-
-
 local M={}
 
 local CACHE_PATH="cache/ui/gc6e01_font0.bin"
@@ -18,8 +11,6 @@ local DEFAULT_METRICS_WORD=0x00001616
 local NODE_HEADER=0x01980001
 local GLYPH_COUNT=408
 local DATA_OFFSET=0x0CD0
-
-
 
 local SUPPLEMENTAL_VA=0x802BD260
 local SUPPLEMENTAL_SPAN=0x38B0
@@ -44,16 +35,9 @@ local function signed8(value)
 return value>=0x80 and value-0x100 or value
 end
 
-
-
-
-
 local function parseBank(bytes)
 if type(bytes)~="string" then return nil,"font bank bytes required" end
 if #bytes<0x10 then return nil,"font bank is shorter than its resource/node header" end
-
-
-
 
 local metrics=be32(bytes,0x00)
 local fontId=be16(bytes,0x00)
@@ -166,9 +150,6 @@ local DOL_GROUPS={
 {kind="data",count=11,fileBase=0x1C,addressBase=0x64,sizeBase=0xAC},
 }
 
-
-
-
 local function resolveDolRange(header,va,length)
 if type(header)~="string" or #header<0x100 then return nil,"DOL header is truncated" end
 va=tonumber(va);length=tonumber(length)
@@ -269,9 +250,6 @@ local function preservedPath(bytes,name)
 return PRESERVED_ROOT..(name or "gc6e01_font0.bin").."."..fingerprint(bytes)..".bin"
 end
 
-
-
-
 local function preserveExisting(mod,old,incoming,name)
 if type(old)~="string" or old==incoming then return nil,false end
 local cache=mod and mod.cache
@@ -316,10 +294,6 @@ function M.extractSupplemental(disc)
 return extractAt(disc,SUPPLEMENTAL_VA,SUPPLEMENTAL_SPAN,validateSupplemental)
 end
 
-
-
-
-
 function M.load(mod,openDisc)
 local cached,cacheReadWhy=cacheRead(mod,CACHE_PATH,"font-0")
 local primary=cached and validateRetail(cached) or nil
@@ -334,8 +308,6 @@ primary.supplemental=supplemental
 primary.registeredGlyphRows=primary.glyphCount+supplemental.glyphCount
 return primary
 end
-
-
 
 local disc,openWhy
 if type(openDisc)=="function" then
@@ -391,16 +363,6 @@ primary.registeredRetailFaceComplete=supplemental~=nil
 return primary
 end
 
-function M.glyphBytes(descriptor,glyphOrCode)
-if type(descriptor)~="table" or type(descriptor.bytes)~="string" then return nil,"font descriptor required" end
-local glyph=glyphOrCode
-if type(glyphOrCode)=="number" then glyph=descriptor.byCode and descriptor.byCode[glyphOrCode] end
-if type(glyph)~="table" then return nil,"glyph unavailable" end
-local off,len=tonumber(glyph.bitmapDataOffset),tonumber(glyph.bitmapLength)
-if not off or not len or off<0 or len<0 or off+len>#descriptor.bytes then return nil,"glyph range invalid" end
-return descriptor.bytes:sub(off+1,off+len)
-end
-
 M.cachePath=CACHE_PATH
 M.supplementalCachePath=SUPPLEMENTAL_CACHE_PATH
 M.preservedRoot=PRESERVED_ROOT
@@ -412,8 +374,5 @@ supplementalVA=SUPPLEMENTAL_VA,supplementalSpan=SUPPLEMENTAL_SPAN,
 supplementalMetricsWord=SUPPLEMENTAL_METRICS_WORD,supplementalNodeHeader=SUPPLEMENTAL_NODE_HEADER,
 supplementalGlyphCount=SUPPLEMENTAL_GLYPH_COUNT,supplementalDataOffset=SUPPLEMENTAL_DATA_OFFSET,
 }
-M._test={be16=be16,be32=be32,parseBank=parseBank,validateRetail=validateRetail,validateSupplemental=validateSupplemental,
-resolveDolRange=resolveDolRange,readDolVA=readDolVA,fingerprint=fingerprint,
-preservedPath=preservedPath,preserveExisting=preserveExisting}
 
 return M

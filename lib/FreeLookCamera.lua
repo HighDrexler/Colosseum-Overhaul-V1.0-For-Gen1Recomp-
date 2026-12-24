@@ -1,5 +1,3 @@
-
-
 local V=...;local F={version=2,state={}}
 local function clamp(x,a,b)return math.max(a,math.min(b,x))end
 local function atan2(y,x)
@@ -24,7 +22,6 @@ if p and p.freeLookEnabled==false then return false end
 if game.stack and game.stack.top then
 local top=game.stack:top()
 
-
 if not (top and top.__cbeMtBattleHubSurface==true) then return false end
 end
 return true
@@ -39,8 +36,6 @@ end
 if d then
 if d.progressing then return false end
 local phase=d.core.phase
-
-
 
 if phase~='command' and phase~='replace' then return false end
 if phase=='command' or phase=='replace' then
@@ -74,8 +69,6 @@ local top=stack and type(stack.top)=='function' and stack:top() or nil
 local L=top and top.__cbeMobileLayout
 if not L then return true end
 
-
-
 for _,key in ipairs({'header','card','team','footer'}) do
 local r=L[key]
 if r and x>=r.x and x<=r.x+r.w and y>=r.y and y<=r.y+r.h then return false end
@@ -96,8 +89,6 @@ local function contextState(ctx)
 local s=F.state
 local key=contextKey(ctx)
 
-
-
 if s.contextKey~=key then F.reset();s=F.state;s.contextKey=key end
 s.context=ctx
 s.yawOffset=s.yawOffset or 0;s.pitchOffset=s.pitchOffset or 0
@@ -107,7 +98,6 @@ end
 local function dolly(s,amount)
 s.zoomLog=clamp(s.zoomLog+amount,math.log(.60),math.log(1.65));s.active=true
 end
-
 
 function F.compose(base,s)
 if not (base and base.eye and base.focus) then return nil end
@@ -190,12 +180,10 @@ else s.mode=nil;s.drag=nil;s.pinch=nil end
 end
 if not s.active then return nil end
 local pose=F.compose(base,s)
-if V.Camera and V.Camera.guardFreePose then pose=V.Camera:guardFreePose(pose,ctx.arena)
-elseif V.Camera and V.Camera.guardPose then pose=V.Camera:guardPose(pose,ctx.arena,'passive') end
+if V.Camera then pose=V.Camera:guardFree(pose,ctx.arena) end
 s.pose=pose
 return pose
 end
-
 
 function F.install()
 local installed=0

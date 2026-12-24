@@ -1,5 +1,3 @@
-
-
 local V=...
 local req=V.engineRequire or require
 local E={installed=false,gen3Installed=false}
@@ -39,7 +37,6 @@ local ok,err=pcall(function()
 for index,mon in ipairs(party) do if shares[mon] then
 if b.giveExperiencePass then
 
-
 b:giveExperiencePass(ctx.loser,b:speciesDef(ctx.loser),{index},1,false,false)
 else ctx.applyShare(mon,1,true) end
 end end
@@ -49,8 +46,6 @@ if not ok then error(err,0) end
 end,100,'colosseum-exp-share-distribution')
 E.installed=true;return true
 end
-
-
 
 function E.installGen3()
 if E.gen3Installed then return true end

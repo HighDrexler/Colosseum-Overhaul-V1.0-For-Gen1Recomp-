@@ -1,5 +1,3 @@
-
-
 local S={version=1}
 local attackShiny={[2]=true,[3]=true,[6]=true,[7]=true,[10]=true,[11]=true,[14]=true,[15]=true}
 function S.isShiny(mon)
@@ -54,8 +52,6 @@ or type(g)~='number' or g~=g or g<0 or g>2 then return false end
 end
 return true
 end
-
-
 
 function S.parseFilter(blob,minimumOffset)
 if type(blob)~='string' then return nil end

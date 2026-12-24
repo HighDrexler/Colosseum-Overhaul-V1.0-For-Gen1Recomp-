@@ -3,19 +3,6 @@ local FSYS,HSD=V.FSYS,V.HSD
 local C={revision=2}
 local RETAIL_FLOOR_CAMERA_RESOURCE_ID=0x007B1800
 
-
-
-
-
-
-
-
-
-
-
-
-
-
 local function u32(s,p) local a,b,c,d=s:byte(p,p+3);if not d then return nil end;return ((a*256+b)*256+c)*256+d end
 local function f32(s,p)
 local v=u32(s,p);if not v then return nil end
@@ -25,7 +12,6 @@ if e==255 then return nil end
 if e==0 then return sign*(m/8388608)*2^-126 end
 return sign*(1+m/8388608)*2^(e-127)
 end
-
 
 local function plausibleFloat(v)
 if type(v)~="number" or v~=v then return false end
@@ -57,9 +43,6 @@ out[#out+1]=("  +0x%02X  %08X   %s"):format(off,w,classify(a,w,fv))
 end
 end
 
-
-
-
 local function walk(a,root,out,maxNodes,maxDepth)
 local seen,order={},{}
 local function visit(addr,label,depth)
@@ -80,8 +63,6 @@ visit(root,"scene_data",0)
 return #order
 end
 
-
-
 local function scanTriples(a,out)
 out[#out+1]="--- plausible float triples across the data section ---"
 local found=0
@@ -92,7 +73,6 @@ local z=f32(a.blob,a.data+off+8+1)
 if plausibleFloat(x) and plausibleFloat(y) and plausibleFloat(z)
 and not (x==0 and y==0 and z==0) then
 local mag=math.max(math.abs(x),math.abs(y),math.abs(z))
-
 
 if mag>=0.5 and mag<=20000 then
 found=found+1
@@ -122,9 +102,6 @@ end
 out[#out+1]=("bytes=%d"):format(#blob)
 
 if HSD and type(HSD.extractCameraAnimation)=="function" then
-
-
-
 
 local decodeOpts=retailFloor and {offsetCameraWorldUp=true} or nil
 local okCamera,camera,why=pcall(HSD.extractCameraAnimation,blob,decodeOpts)
@@ -222,7 +199,6 @@ if tonumber(e.resourceId)==RETAIL_FLOOR_CAMERA_RESOURCE_ID then floorCamera=e en
 end
 local selected,seen={},{ }
 for n=1,math.min(perArchive,#cams) do selected[#selected+1]=cams[n];seen[cams[n]]=true end
-
 
 if floorCamera and not seen[floorCamera] then selected[#selected+1]=floorCamera end
 for _,e in ipairs(selected) do probeMember(arc,e,out) end

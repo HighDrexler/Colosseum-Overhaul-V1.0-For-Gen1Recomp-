@@ -1,5 +1,3 @@
-
-
 local V=...
 local req=V.engineRequire or require
 local C={}
@@ -40,8 +38,6 @@ local result=begin(st,item,caught,shakes,opts)
 if eligible(st,opts) then
 for i,step in ipairs(N._steps or {}) do if step.kind=='throw' then
 
-
-
 step.kind='cbe_capture'
 local info=req('src.core.game3.items_data').info(item)
 C.sequence={steps=N._steps,index=i,target=N._target or 1,caught=caught,
@@ -65,12 +61,17 @@ if not s.caught then stage.context.phase='passive';stage.context.progress=0 end
 end
 end
 
-
 local A=req('src.core.game3.audio');local wait=A.waitSe
 C.executingSuccess=s and s.released and N._steps and N._steps[N._i]
 and N._steps[N._i].kind=='capture_success' or false
 if C.executingSuccess and V.PlayerTrainer:suppressesNativeCaughtAudio(context()) then
-A.waitSe=function() return true end
+-- The caught message waits for whoever asked, so they are still answered; only their song stays silent.
+A.waitSe=function(_,done)
+local song=A.playSong;A.playSong=function() return true end
+if done then pcall(done) end
+A.playSong=song
+return true
+end
 end
 local out={pcall(update,...)}
 A.waitSe=wait;C.executingSuccess=false

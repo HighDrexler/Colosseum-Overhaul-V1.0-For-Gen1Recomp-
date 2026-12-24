@@ -1,5 +1,3 @@
-
-
 local V=... or {};local req=V.engineRequire or require
 local unpack=unpack or table.unpack
 local function pack(...)return {n=select('#',...),...}end
@@ -40,8 +38,6 @@ end
 function L.ensure(b,g,atAction)
 if not valid(b) then return end
 
-
-
 if not atAction and candidate(b,g) then return end
 local p,e=b.player,b.enemy
 if not (p and e) then return end
@@ -72,13 +68,9 @@ if s.turn==turn then return end
 s.turn=turn
 G2.onEndOfTurn(b,A.actives(b))
 
-
-
-
 s.flushTurn=turn
 end
 function L.install(mod,generation)
-
 
 if generation~=2 and not installed[1] then
 local B1=req('src.battle.BattleState')
@@ -86,8 +78,6 @@ local resolve=B1.resolveTurn
 B1.resolveTurn=function(self,...)
 if not valid(self) then return resolve(self,...) end
 L.ensure(self,1,true)
-
-
 
 local saved={}
 for _,b in ipairs({self.player,self.enemy})do

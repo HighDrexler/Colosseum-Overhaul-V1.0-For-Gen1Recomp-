@@ -1,5 +1,3 @@
-
-
 local V=...
 local req=V.engineRequire or require
 local S={owners=setmetatable({},{__mode='k'}),wrapped=setmetatable({},{__mode='k'})}
@@ -14,8 +12,8 @@ local result={pcall(fn,...)};S.transitionContext=previous
 if not result[1] then error(result[2],0) end
 return unpack(result,2)
 end
-function S.register(menu,enabled)
-S.owners[menu]=enabled or function() return true end
+function S.register(menu,enabled,key)
+S.owners[menu]=function(...) return (not key or V.UIStyle.feature(key)) and (not enabled or enabled(...)) end
 if S.wrapped[menu] then return end
 S.wrapped[menu]=true
 for _,key in ipairs({'show','close','handleInput','update'}) do
@@ -54,7 +52,6 @@ Fade.clear=function(...) S.menuFade=nil;return fadeClear(...) end
 Fade.draw=function(...)
 local ctx=S.menuFade;local now=ctx and snapshot()
 
-
 if ctx and now.session==ctx.session and now.map==ctx.map and now.phase==ctx.phase
 and not Display.planesBroken and not req('src.core.game3.battle').isActive() then
 Renderer.screenVeil=nil;return
@@ -67,8 +64,6 @@ if S.floating() then return false end
 return shopCamera(...)
 end
 local fullscreen,present,begin=Stack.fullscreen,Display.present,Renderer.beginFrame
-
-
 
 Stack.fullscreen=function(...)
 if S.selectingWorld then return false end

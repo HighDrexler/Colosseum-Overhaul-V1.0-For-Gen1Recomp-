@@ -1,4 +1,4 @@
-
+local presentation=...
 local M={}
 function M.bind(ctx)
 local love={graphics=ctx.graphics,timer=ctx.timer}
@@ -7,6 +7,11 @@ local safeFullCanvas,roundedRect,finalText=ctx.finalCanvas,ctx.roundedRect,ctx.f
 local owStatus,hpColor,Growth,DexUI=ctx.status,ctx.hpColor,ctx.growth,ctx.dexUI
 local partyExpRatio=ctx.expRatio
 local function clamp(n,a,b) return math.max(a,math.min(b,n)) end
+local function tone(role,color) return GoldCompat.setUIColor(role,color[1],color[2],color[3],color[4]) end
+-- The edge of one window of the page, in the border the player chose.
+local function frame(x,y,w,h,r)
+if not presentation.border(love.graphics,"round",x,y,w,h,r,.28) then roundedRect("line",x,y,w,h,r) end
+end
 function GoldCompat.drawColosseumSummaryTabs(page,ox,oy,sc)
 local G=love.graphics
 page=ctx.activeTab or page
@@ -17,12 +22,12 @@ label=type(label)=="table" and label.label or label
 local x=(ctx.tabsStart or 82)+(i-1)*24
 G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
 if id==page then
-G.setColor(0.055,0.31,0.28,0.98)
+GoldCompat.setUIColor("selection",0.055,0.31,0.28,0.98)
 G.polygon("fill",x,7,x+21,7,x+23,10.5,x+21,15,x,15,x-2,11)
-G.setColor(0.26,1.00,0.48,1)
+GoldCompat.setUIColor("accent",0.26,1.00,0.48,1)
 G.rectangle("fill",x+2,14,17,1)
 else
-G.setColor(0.055,0.13,0.14,0.92)
+GoldCompat.setUIColor("surface",0.055,0.13,0.14,0.92)
 G.polygon("fill",x,8,x+21,8,x+22,11.5,x+20,14,x,14,x-1,11)
 end
 G.pop()
@@ -56,16 +61,17 @@ for i=2,#rows do maxStat=math.max(maxStat,rows[i][2]) end
 
 G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
 
-G.setColor(glass); roundedRect("fill",3,3,154,128,5)
-G.setColor(rim); roundedRect("line",3,3,154,128,5)
-G.setColor(0.015,0.030,0.033,0.86); roundedRect("fill",6,6,148,12,4)
-G.setColor(0.10,0.12,0.12,0.86); roundedRect("fill",7,22,55,70,4)
-G.setColor(rim); roundedRect("line",7,22,55,70,4)
+tone("surface",glass); roundedRect("fill",3,3,154,128,5)
+tone("trim",rim); frame(3,3,154,128,5)
+tone("surface",glass); roundedRect("fill",6,132.4,148,ctx.afterStatus and 10.4 or 5.8,2)
+GoldCompat.setUIColor("surface",0.015,0.030,0.033,0.86); roundedRect("fill",6,6,148,12,4)
+GoldCompat.setUIColor("surface",0.10,0.12,0.12,0.86); roundedRect("fill",7,22,55,70,4)
+tone("trim",rim); frame(7,22,55,70,4)
 G.setColor(0.12,0.14,0.14,0.78); roundedRect("fill",10,25,49,48,3)
-G.setColor(0.015,0.030,0.033,0.84); roundedRect("fill",65,22,89,70,4)
-G.setColor(rim); roundedRect("line",65,22,89,70,4)
-G.setColor(0.015,0.030,0.033,0.84); roundedRect("fill",7,95,147,32,4)
-G.setColor(rim); roundedRect("line",7,95,147,32,4)
+GoldCompat.setUIColor("surface",0.015,0.030,0.033,0.84); roundedRect("fill",65,22,89,70,4)
+tone("trim",rim); frame(65,22,89,70,4)
+GoldCompat.setUIColor("surface",0.015,0.030,0.033,0.84); roundedRect("fill",7,95,147,32,4)
+tone("trim",rim); frame(7,95,147,32,4)
 
 for i,row in ipairs(rows) do
 local yy=27+(i-1)*10
@@ -98,12 +104,13 @@ finalText(row[1],69,yy,2.35,i==1 and {1,0.28,0.19,1} or gold,
 ox,oy,sc,"left",23)
 local value=i==1 and (tostring(row[2]).." / "..tostring(row[3]))
 or tostring(row[2])
-finalText(value,ctx.statValueX or 140,yy,2.5,white,ox,oy,sc,"right",ctx.statValueWidth or 11)
+finalText(value,ctx.statValueX or 124,yy,2.5,white,ox,oy,sc,"right",ctx.statValueWidth or 27)
 end
 
 local typeNames={}
 for _,id in ipairs(def.types or {}) do
-typeNames[#typeNames+1]=GoldCompat.normalizeTypeLabel(id,"--")
+local label=GoldCompat.normalizeTypeLabel(id,"--")
+if label~=typeNames[1] then typeNames[#typeNames+1]=label end
 end
 local typeLabel=#typeNames>0 and table.concat(typeNames," / ") or "--"
 local itemId=mon.item
@@ -139,10 +146,7 @@ finalText("B: BACK",133,134,1.9,muted,ox,oy,sc,"right",18)
 if ctx.afterStatus then ctx.afterStatus(summary,ox,oy,sc) end
 end
 
-
 function GoldCompat.drawColosseumEggSummary(summary)
-
-
 
 if GoldCompat.__stadiumUiActors and GoldCompat.__stadiumUiActors.summary
 and type(GoldCompat.releaseStadiumUiActor)=="function" then
@@ -177,7 +181,6 @@ for i=0,steps-1 do
 local t=(i/steps)*math.pi*2
 local sy=math.sin(t)
 
-
 local width=0.90+0.13*sy
 pts[#pts+1]=cx+math.cos(t)*rx*width
 pts[#pts+1]=cy+sy*ry
@@ -188,15 +191,14 @@ end
 G.push("all")
 G.translate(ox,oy); G.scale(sc,sc)
 G.setColor(0.004,0.018,0.020,0.34); G.rectangle("fill",0,0,160,144)
-G.setColor(glass); roundedRect("fill",3,3,154,128,5)
-G.setColor(rim); roundedRect("line",3,3,154,128,5)
-G.setColor(0.012,0.032,0.035,0.94); roundedRect("fill",6,6,148,12,4)
+tone("surface",glass); roundedRect("fill",3,3,154,128,5)
+tone("trim",rim); frame(3,3,154,128,5)
+GoldCompat.setUIColor("surface",0.012,0.032,0.035,0.94); roundedRect("fill",6,6,148,12,4)
 
-
-G.setColor(0.025,0.075,0.078,0.92); roundedRect("fill",7,22,61,99,5)
-G.setColor(rim); roundedRect("line",7,22,61,99,5)
+GoldCompat.setUIColor("surface",0.025,0.075,0.078,0.92); roundedRect("fill",7,22,61,99,5)
+tone("trim",rim); frame(7,22,61,99,5)
 G.setColor(0.020,0.045,0.048,0.96); roundedRect("fill",11,27,53,70,4)
-G.setColor(0.11,0.32,0.31,0.72); roundedRect("line",11,27,53,70,4)
+GoldCompat.setUIColor("trim",0.11,0.32,0.31,0.72); roundedRect("line",11,27,53,70,4)
 
 G.setColor(0.09,0.24,0.23,0.38)
 for gx=16,60,8 do G.line(gx,31,gx,92) end
@@ -205,7 +207,6 @@ G.setColor(0.20,0.75,0.63,0.16+0.12*glow)
 G.ellipse("line",37.5,65+bob,22+glow*2,31+glow*2)
 G.ellipse("line",37.5,65+bob,18+glow*1.5,27+glow*1.5)
 G.setColor(0,0,0,0.28); G.ellipse("fill",37.5,88,17,4)
-
 
 local shell=eggPolygon(37.5,62+bob,15.5,24.5)
 G.setColor(0.92,0.94,0.88,1)
@@ -219,23 +220,20 @@ G.ellipse("fill",35.0,76+bob,3.2,2.3)
 G.setColor(1,1,1,0.54)
 G.ellipse("fill",32.2,46+bob,4.3,6.8)
 
-
-G.setColor(0.012,0.032,0.035,0.94); roundedRect("fill",72,22,82,99,5)
-G.setColor(rim); roundedRect("line",72,22,82,99,5)
-G.setColor(0.055,0.15,0.15,0.95); roundedRect("fill",77,29,72,16,3)
-G.setColor(0.16,0.42,0.38,0.92); roundedRect("line",77,29,72,16,3)
-G.setColor(0.028,0.075,0.075,0.92); roundedRect("fill",77,50,72,18,3)
-G.setColor(0.16,0.42,0.38,0.80); roundedRect("line",77,50,72,18,3)
-G.setColor(0.028,0.075,0.075,0.92); roundedRect("fill",77,73,72,41,3)
-G.setColor(0.16,0.42,0.38,0.80); roundedRect("line",77,73,72,41,3)
-
+GoldCompat.setUIColor("surface",0.012,0.032,0.035,0.94); roundedRect("fill",72,22,82,99,5)
+tone("trim",rim); frame(72,22,82,99,5)
+GoldCompat.setUIColor("surface",0.055,0.15,0.15,0.95); roundedRect("fill",77,29,72,16,3)
+GoldCompat.setUIColor("trim",0.16,0.42,0.38,0.92); roundedRect("line",77,29,72,16,3)
+GoldCompat.setUIColor("surface",0.028,0.075,0.075,0.92); roundedRect("fill",77,50,72,18,3)
+GoldCompat.setUIColor("trim",0.16,0.42,0.38,0.80); roundedRect("line",77,50,72,18,3)
+GoldCompat.setUIColor("surface",0.028,0.075,0.075,0.92); roundedRect("fill",77,73,72,41,3)
+GoldCompat.setUIColor("trim",0.16,0.42,0.38,0.80); roundedRect("line",77,73,72,41,3)
 
 local scanY=34+((now*13)%56)
 G.setColor(0.34,1.00,0.67,0.12+0.16*glow); G.rectangle("fill",13,scanY,49,0.8)
 
-
-G.setColor(0.008,0.027,0.030,0.97); roundedRect("fill",5,133,150,8,2)
-G.setColor(0.18,0.47,0.44,0.88); roundedRect("line",5,133,150,8,2)
+GoldCompat.setUIColor("surface",0.008,0.027,0.030,0.97); roundedRect("fill",5,133,150,8,2)
+GoldCompat.setUIColor("trim",0.18,0.47,0.44,0.88); roundedRect("line",5,133,150,8,2)
 G.pop()
 
 finalText("EGG INFORMATION",9,9,3.15,white,ox,oy,sc)
@@ -261,8 +259,6 @@ local mon=summary.mon
 local defs=summary.pokemon or (game and game.data and game.data.pokemon) or {}
 local def=defs[mon.species]
 if not def then return end
-
-
 
 if mon.isEgg then
 return GoldCompat.drawColosseumEggSummary(summary)
@@ -290,10 +286,10 @@ local muted={0.70,0.79,0.77,1}
 local function panel(x,y,w,h)
 G.setColor(0.01,0.02,0.025,0.55)
 roundedRect("fill",x+1.5,y+1.5,w,h,2.5)
-G.setColor(body)
+tone("surface",body)
 roundedRect("fill",x,y,w,h,2.5)
-G.setColor(steel)
-roundedRect("line",x,y,w,h,2.5)
+tone("trim",steel)
+frame(x,y,w,h,2.5)
 end
 local function section(x,y,w,label)
 G.push("all")
@@ -301,7 +297,7 @@ G.translate(ox,oy)
 G.scale(sc,sc)
 G.setColor(0.01,0.025,0.035,0.94)
 roundedRect("fill",x,y,w,5.5,1.2)
-G.setColor(cyan)
+GoldCompat.setUIColor("accent",cyan[1],cyan[2],cyan[3],cyan[4])
 roundedRect("fill",x,y,w*0.48,5.5,1.2)
 G.pop()
 finalText(label,x+2,y+0.5,2.5,white,ox,oy,sc)
@@ -322,8 +318,8 @@ end
 G.push("all")
 G.translate(ox,oy)
 G.scale(sc,sc)
-G.setColor(0.01,0.02,0.025,0.28)
-G.rectangle("fill",0,0,160,144)
+G.setColor(0.008,0.027,0.030,0.93)
+roundedRect("fill",3,132.6,154,ctx.afterStatus and 10.6 or 6.4,2)
 panel(3,3,154,16)
 panel(3,22,53,109)
 panel(59,22,98,109)
@@ -456,11 +452,7 @@ end
 finalText("EVOLUTION  "..evoLabel,
 65,75,2.05,muted,ox,oy,sc,"left",83)
 
-local machines={}
-for _,moveId in ipairs(def.tmhm or {}) do
-machines[#machines+1]=moveName(moveId)
-end
-table.sort(machines)
+local machines=GoldCompat.machineList(game,summary)
 local perPage=10
 local pages=math.max(1,math.ceil(#machines/perPage))
 local tmPage=math.max(1,math.min(tonumber(summary.__colosseumTmPage) or 1,pages))
@@ -497,7 +489,6 @@ ox,oy,sc,"right",36)
 finalText(GoldCompat.moveTypeName(md),115,y+5,1.8,gold,
 ox,oy,sc,"right",36)
 end
-section(62,86,92,"LEVEL-UP LEARNSET")
 local learned={}
 if gen2 then
 learned=GoldCompat.summaryLevelUpLearnset(summary)
@@ -512,12 +503,16 @@ end
 end
 table.sort(learned,function(a,b) return a.level<b.level end)
 end
-for i=1,math.min(10,#learned) do
-local entry=learned[i]
+local learnPages=math.max(1,math.ceil(#learned/10))
+local learnPage=(tonumber(summary.__colosseumLearnPage) or 0)%learnPages
+section(62,86,92,("LEVEL-UP LEARNSET  %d/%d"):format(learnPage+1,learnPages))
+for i=1,10 do
+local entry=learned[learnPage*10+i]
+if not entry then break end
 local col=(i-1)>=5 and 1 or 0
 local row=(i-1)%5
-finalText(("L%02d %s"):format(entry.level,entry.name),64+col*44,94+row*6,
-1.85,white,ox,oy,sc,"left",42)
+finalText(("Lv.%d"):format(entry.level),64+col*45,94+row*6.6,2.0,gold,ox,oy,sc,"left",9)
+finalText(entry.name,73+col*45,94+row*6.6,2.2,white,ox,oy,sc,"left",35)
 end
 if #learned==0 then finalText("NO LEVEL MOVES",64,95,1.8,muted,ox,oy,sc) end
 else
@@ -584,11 +579,10 @@ G.setColor(0.08,0.46,0.96,1) roundedRect("fill",66,115,82*clamp(ratio,0,1),2,1)
 G.pop()
 end
 
-finalText("←/→ SELECT TIER",7,134,1.75,white,ox,oy,sc)
-finalText(page==2 and "↑/↓ MON   SELECT: MANAGE" or "↑/↓ POKéMON",
-66,134,page==2 and 1.32 or 1.50,muted,
-ox,oy,sc,"center",73)
-finalText("B: BACK",133,134,1.95,white,ox,oy,sc,"right",18)
+local manage=page==2 and GoldCompat.moveManagerPresentationEnabled()
+finalText(page==2 and ("←/→ PAGE   ↑/↓ MON   "..(manage and "A: REMEMBER MOVES   " or "").."SELECT: LEARNSET   B: BACK")
+or page==3 and "←/→ PAGE   ↑/↓ POKéMON   SELECT: MORE TM/HM   B: BACK"
+or "←/→ PAGE   ↑/↓ POKéMON   B: BACK",7,134,1.85,white,ox,oy,sc,"left",147)
 end
 
 return {tabs=GoldCompat.drawColosseumSummaryTabs,status=GoldCompat.drawColosseumStatusPage,

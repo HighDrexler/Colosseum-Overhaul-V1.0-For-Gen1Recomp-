@@ -1,8 +1,3 @@
-
-
-
-
-
 local V=... or {}
 local unpack=unpack or table.unpack
 local function pack(...)return {n=select('#',...),...}end
@@ -12,9 +7,7 @@ local Weather=V.AbilityWeather or error("AbilityEffectsGen1 requires AbilityWeat
 local M={}
 local installed=false
 
-
 local StatusRegistry, MoveEffects
-
 
 local function enabled(battle)
 return Abilities.enabledBattle(battle)
@@ -25,8 +18,6 @@ if not mon then return nil end
 local def=battle and battle.data and battle.data.pokemon and battle.data.pokemon[mon.species]
 return Abilities.dexOf(mon, def)
 end
-
-
 
 local function abilityOf(battle, battler)
 battler=battler and (battler.battler or battler)
@@ -45,11 +36,6 @@ if abilityOf(battle,value)==id then return true end
 end
 return false
 end
-
-
-
-
-
 
 local LOW_HP_TYPE={}
 for id,meta in pairs(Abilities.data.byId) do
@@ -76,16 +62,10 @@ CONTACT_DAMAGE[id]=meta.fraction or (1/16)
 end
 end
 
-
-
-
-
-
 local PHYSICAL_TYPES={NORMAL=true,FIGHTING=true,FLYING=true,POISON=true,GROUND=true,
 ROCK=true,BUG=true,GHOST=true,STEEL=true}
 local function isPhysical(move)
 if not move then return false end
-
 
 return PHYSICAL_TYPES[move.type]==true
 end
@@ -101,15 +81,6 @@ local s=status and tostring(status):upper() or ""
 return s=="BRN" or s=="BURN"
 end
 
-
-
-
-
-
-
-
-
-
 local function installDamage(BattleState, Damage)
 local origCompute=BattleState.computeDamage
 BattleState.computeDamage=function(self, user, target, move, opts)
@@ -117,8 +88,6 @@ if not enabled(self) then return origCompute(self, user, target, move, opts) end
 local atkAbility=abilityOf(self, user)
 local defAbility=abilityOf(self, target)
 local moveType=move and move.type
-
-
 
 if defAbility then
 local meta=Abilities.meta(defAbility)
@@ -138,11 +107,6 @@ end
 return 0, {crit=false, typeMult=0, absorbed=true, ability=defAbility}
 end
 end
-
-
-
-
-
 
 local calcUser,calcTarget,calcMove=user,target,move
 local needUserCopy=false
@@ -170,9 +134,6 @@ elseif atkAbility=="HUSTLE" then attack=math.floor(attack*150/100)
 elseif atkAbility=="GUTS" and mon and mon.status then attack=math.floor(attack*150/100) end
 calcUser.curStats.attack=attack
 end
-
-
-
 
 if atkAbility=="GUTS" and mon and isBurnStatus(mon.status) then
 calcUser.mon=shallow(mon);calcUser.mon.status=nil
@@ -203,10 +164,6 @@ and move and tonumber(move.power) and move.power>0 then
 calcMove=shallow(move);calcMove.power=math.floor(move.power*150/100)
 end
 
-
-
-
-
 local critMeta=defAbility and Abilities.meta(defAbility)
 local dmg,info
 if critMeta and critMeta.category=="crit_immune" and Damage and Damage.critRoll then
@@ -221,20 +178,12 @@ dmg,info=origCompute(self, calcUser, calcTarget, calcMove, opts)
 end
 if not dmg or dmg<=0 then return dmg,info end
 
-
-
-
-
 if defAbility=="WONDER_GUARD" and (tonumber(info and info.typeMult) or 10)<=10 then
 local blocked=type(info)=="table" and shallow(info) or {}
 blocked.ability=defAbility;blocked.wonderGuard=true;blocked.typeMult=0;blocked.immune=true
 Abilities.message(self,"WONDER GUARD blocked the move!")
 return 0,blocked
 end
-
-
-
-
 
 if atkAbility then
 local activeMeta=Abilities.meta(atkAbility)
@@ -245,12 +194,6 @@ end
 end
 return dmg,info
 end
-
-
-
-
-
-
 
 local function adjustThreshold(self,user,target,move,value)
 value=math.floor(tonumber(value) or 0)
@@ -283,10 +226,6 @@ return unpack(result,2,result.n)
 end
 end
 
-
-
-
-
 local function installStatus(StatusRegistry)
 local origInflict=StatusRegistry.inflict
 StatusRegistry.inflict=function(battle, target, status, opts)
@@ -299,7 +238,6 @@ local before=target.mon and target.mon.status
 local ok=origInflict(battle, target, status, opts)
 local after=target.mon and target.mon.status
 
-
 if ok and after and after~=before and not (opts and opts.viaSynchronize)
 and (status=="BRN" or status=="PSN" or status=="PAR") then
 local source=(opts and opts.sourceBattler) or battle.__cbeAbilitySource
@@ -310,10 +248,6 @@ end
 return ok
 end
 end
-
-
-
-
 
 local function installStatStage(MoveEffects)
 local origChange=MoveEffects.changeStage
@@ -328,15 +262,6 @@ end
 return origChange(battle, who, stat, delta, fromEnemy)
 end
 end
-
-
-
-
-
-
-
-
-
 
 local function installEffectRecords(BattleState)
 local original=BattleState.effectRecord
@@ -389,16 +314,6 @@ return out
 end
 end
 
-
-
-
-
-
-
-
-
-
-
 local function triggerContact(battle, attacker, defender, moveId, moveDef, dealt)
 if not (dealt and dealt>0) then return end
 if not Abilities.isContactMove(moveId,moveDef) then return end
@@ -432,14 +347,6 @@ local hadSub=target and target.substituteHP
 local beforePP=moveInst and moveInst.pp
 local source=self.__cbeAbilitySource;self.__cbeAbilitySource=user
 
-
-
-
-
-
-
-
-
 local moveDef=moveInst and type(self.moveDef)=="function" and self:moveDef(moveInst) or nil
 local soundBlocked=target and target~=user and hasAbility(self,target,"SOUNDPROOF")
 and Abilities.isSoundMove and Abilities.isSoundMove(moveDef)
@@ -462,7 +369,6 @@ self.__cbeAbilitySource=source
 if not result[1] then error(result[2],0) end
 if target and moveInst then
 
-
 if type(beforePP)=="number" and type(moveInst.pp)=="number" and moveInst.pp<beforePP
 and not self.__cbeDoublesKernel and target~=user and hasAbility(self,target,"PRESSURE") then
 moveInst.pp=math.max(0,moveInst.pp-1)
@@ -476,16 +382,6 @@ end
 return unpack(result,2,result.n)
 end
 end
-
-
-
-
-
-
-
-
-
-
 
 local function trapsSwitch(battle, outgoing, incoming)
 if not enabled(battle) or not outgoing or not outgoing.mon or (outgoing.mon.hp or 0)<=0 then return false end
@@ -524,11 +420,6 @@ return orig(self, newMon)
 end
 end
 
-
-
-
-
-
 local function installEarlyBird(BattleState,StatusRegistry)
 local function extraTick(battle,battler)
 if not (battle and battler and battler.mon and enabled(battle)) then return end
@@ -551,10 +442,6 @@ return pre(self,user,target)
 end
 end
 end
-
-
-
-
 
 function M.installGlobal(ctx)
 if installed then return true end
@@ -579,17 +466,6 @@ installEarlyBird(BattleState,Status)
 installed=true
 return true
 end
-
-
-
-
-
-
-
-
-
-
-
 
 function M.onEnter(battle, battler, opponents)
 if not enabled(battle) then return end
@@ -636,7 +512,6 @@ end
 Abilities.reset(battle,battler.mon)
 end
 
-
 function M.onEndOfTurn(battle, actives)
 if not enabled(battle) then return end
 for _,battler in ipairs(actives or {}) do
@@ -662,7 +537,12 @@ local mon=battler.mon
 if mon and (mon.hp or 0)>0 then
 out[#out+1]={
 mon=mon,
-dealDamage=function(dmg) battle:applyDamage(battler, dmg) end,
+dealDamage=function(dmg)
+local ok,R=pcall(req,"src.battle.EffectRegistry")
+local name=ok and R.displayName and R.displayName(battle.data,battler) or battler.name
+Abilities.message(battle,tostring(name).." is buffeted by the sandstorm!")
+battle:applyDamage(battler,dmg)
+end,
 types=function()
 local def=battle.data and battle.data.pokemon and battle.data.pokemon[mon.species]
 return def and def.types or {}

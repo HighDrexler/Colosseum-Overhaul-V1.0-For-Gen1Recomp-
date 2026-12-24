@@ -1,8 +1,3 @@
-
-
-
-
-
 local V=...
 local req=V.engineRequire or require
 local C={serial=0}
@@ -95,49 +90,6 @@ d.revealAge=math.max(0,clock-(d.revealStart or clock))
 d.index=math.min(#d.ids,1+math.floor(d.revealAge/.72))
 end
 end
-local r=records[d.ids[d.index]]
-
-
-if r and (d.record~=r or d.actor~=r.actor)then d.record=r;d.actor=r.actor;d.subject=nil end
-if r and not d.subject and V.Gen3BattleCamera then
-d.subject=V.Gen3BattleCamera.subject(s.context,r,true)
-end
-end
-function C.pose(base,s,ctx)
-local d=s and s.deploymentCamera
-if not enabled(s)or not d or not d.subject then return end
-local camera=V.Camera
-if camera then
-local manual
-if type(camera.isManual)=='function' then manual=camera:isManual()
-elseif type(camera.status)=='function' then manual=camera:status().manual end
-if manual then return end
-end
-local pose,phase=nil,d.phase
-if phase=='trainer-throw' then
-if V.Camera then
-local paired=d.side=='enemy' and (ctx.battle.trainerB or ctx.battle.__cbeTrainerPairPresentation)
-pose=not paired and V.Camera:sendoutShot(ctx,ctx.arena,d.side)
-or V.Camera:trainerDeploymentShot(ctx,ctx.arena,d.side,d.ids[d.index])
-end
-if pose and V.Gen3BattleCamera then
-pose=V.Gen3BattleCamera.fit(ctx,pose,'passive',nil,'deployment:'..d.serial..':trainer',
-{trainerSide=d.side,trainerId=d.ids[d.index],trainerIds=d.ids})
-end
-else
-local subject=d.subject
-pose=V.DoublesCamera.deploymentPose(base,ctx,subject.center,subject.height,SLOT[d.ids[d.index]])
-if V.Camera then pose=V.Camera:guardDeploymentPose(pose,ctx.arena)end
-if V.Gen3BattleCamera then
-pose=V.Gen3BattleCamera.fit(ctx,pose,'deployment',d.ids[d.index],
-'deployment:'..d.serial..':'..d.index,{deployment=true,subject=subject})
-end
-end
-if pose then
-C.last={phase=phase,battlerId=d.ids[d.index],ids=d.ids,serial=d.serial,
-sourceRetailExact=false,eye=pose.eye,focus=pose.focus}
-return pose
-end
 end
 function C.install()
 if C.installed then return end
@@ -159,8 +111,6 @@ t=Task.spawn(function(task)
 if session()~=s then return true end
 local frame=math.min(frames,math.floor(((s.deploymentClock or 0)-start)*60+1e-6))
 task.frames=frame
-
-
 
 if frame~=lastFrame then
 local first=lastFrame<0 and math.min(1,frame)or lastFrame+1
@@ -193,13 +143,10 @@ local previous=C.activeSequence;C.activeSequence=seq
 local out=pack(pcall(update,...));C.activeSequence=previous
 if not out[1] then error(out[2],0)end
 
-
-
 C.observe(seq)
 return unpack(out,2,out.n)
 end
 end
 C.installed=true
 end
-C._test={slot=SLOT}
 return C

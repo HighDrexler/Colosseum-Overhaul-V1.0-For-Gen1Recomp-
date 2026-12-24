@@ -1,5 +1,3 @@
-
-
 local V=...
 local req=V.engineRequire or require
 local S=V.Gen3Services
@@ -209,8 +207,6 @@ end
 function M.install()
 local ok,P=pcall(req,'src.ui.game3.rse.pokenav.init');if not ok or M.installed then return end
 
-
-
 local K=req('src.ui.game3.rse.scene_kit');local play=K.playSe;local SE=req('src.core.game3.se_ids')
 K.playSe=function(name)
 if SE[name]==nil then
@@ -221,11 +217,9 @@ return play(name)
 end
 S.wrap(P.Host,'POKéNAV',M.draw)
 
-
-
 local navDraw=P.Host.draw
 P.Host.draw=function(...)
-local eligible=S.alive(P.Host) and V.Gen3Overlay.available()
+local eligible=S.alive(P.Host) and V.Gen3Overlay.wanted('revampedPokegearUI')
 local result={navDraw(...)}
 local shell=P.Host._s;local n=shell and shell.screen
 if eligible and shell and shell.menuId=='match_call' and n and n.visible and n.callBox then

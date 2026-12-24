@@ -1,13 +1,4 @@
-
-
-
-
-
-
 local T={source="GC6E01",version=1}
-
-
-
 
 T.balls={
 {ballId=0,key="DEFAULT",stem="monsterball",throwWzxDataId=107,archive="wzx_throw_monster.fsys",fsysGroup=1553,member="throw_monster.wzx",resourceId=0x10722000},
@@ -25,22 +16,12 @@ T.balls={
 {ballId=12,key="PREMIER_BALL",stem="puremiyaball",throwWzxDataId=115,archive="wzx_throw_premiere.fsys",fsysGroup=1561,member="throw_premiere.wzx",resourceId=0x10792000},
 }
 
-
-
-
-
 T.waza={sequenceKind=1,declaredCount=4,parsedCount=3,
-
 
 model={kind="model",entryType=2,commonMode=2,positionType=4,attachmentSelector=4,attachment=7,partIndex=0,flags=0},
 sound={kind="sound",subtype=1210,flags=1},
 complete={kind="type1",subtype=0,controllerParam=0,flags=0},
 }
-
-
-
-
-
 
 T.trainers={
 wes={archive="pkx_ken_a1.fsys",fsysGroup=157,resourceId=0x030C1E00,animationIndex=2,attachmentSlot=7,partIndex=2},
@@ -53,8 +34,6 @@ cooltrainer_f={archive="pkx_traner_f_a1.fsys",fsysGroup=732,resourceId=0x058B1E0
 dakim={archive="pkx_battleyama_a1.fsys",fsysGroup=1285,resourceId=0x0BE01E00,animationIndex=2,attachmentSlot=7,partIndex=45},
 nascour={archive="pkx_boss999_a1.fsys",fsysGroup=1289,resourceId=0x0BE41E00,animationIndex=2,attachmentSlot=7,partIndex=67},
 miror_b={archive="pkx_boss555_a1.fsys",fsysGroup=1287,resourceId=0x0BE21E00,animationIndex=2,attachmentSlot=7,partIndex=41},
-
-
 
 agent_m={archive="pkx_agent_m_a1.fsys",animationIndex=2,attachmentSlot=7,partIndex=41},
 agent_f={archive="pkx_agent_f_a1.fsys",animationIndex=2,attachmentSlot=7,partIndex=48},
@@ -82,49 +61,5 @@ worker_m={archive="pkx_worker_m_a1.fsys",animationIndex=2,attachmentSlot=7,partI
 T.sourceAnimRate=.5
 T.runtimeExact=false
 T.blocker="native_v1 now preserves source selector-4 part matrices, but exact runtime playback still requires HSD-equivalent fractional channel interpolation before matrix composition"
-
-local function u32be(s,p)
-local a,b,c,d=s:byte(p,p+3);if not d then return nil end
-return ((a*256+b)*256+c)*256+d
-end
-
-
-
-function T.decodeItemBallRows(bytes)
-if type(bytes)~="string" or #bytes<13*48 then return nil,"ItemBallData table truncated" end
-local out={}
-for id=0,12 do
-local p=id*48+1
-out[id]={
-inWzxDataId=u32be(bytes,p+4),openWzxDataId=u32be(bytes,p+8),outWzxDataId=u32be(bytes,p+12),
-downinWzxDataId=u32be(bytes,p+16),throwWzxDataId=u32be(bytes,p+20),
-}
-end
-return out
-end
-
-
-
-
-function T.decodeTrainerThrowRow(bytes,attachmentSlot)
-if type(bytes)~="string" or #bytes<0x80 then return nil,"trainer PKX resource truncated" end
-local main,aux,count,_,loadMode=u32be(bytes,1),u32be(bytes,5),u32be(bytes,9),u32be(bytes,13),u32be(bytes,17)
-if not (main and aux and count and count>1 and loadMode) then return nil,"invalid ModelSequence header" end
-local start=(loadMode>=1 and loadMode<=4) and 0x20 or 0x40
-local alignedMain=math.floor((main+0x1F)/0x20)*0x20
-local alignedAux=math.floor((aux+0x1F)/0x20)*0x20
-local row=start+alignedMain+alignedAux+0xD0
-if row+0xD0>#bytes then return nil,"ModelSequence row 1 truncated" end
-local countB=u32be(bytes,row+4+1) or 0
-local anim
-for j=0,countB-1 do
-local kind=u32be(bytes,row+0x8C+j*8+1)
-local value=u32be(bytes,row+0x90+j*8+1)
-if kind==0 then anim=value;break end
-end
-local slot=tonumber(attachmentSlot) or 7
-if slot<0 or slot>15 then return nil,"attachment slot outside ModelSequence part table" end
-return {animationIndex=anim,partIndex=u32be(bytes,row+0x4C+slot*4+1),countB=countB,loadMode=loadMode,rowCount=count}
-end
 
 return T

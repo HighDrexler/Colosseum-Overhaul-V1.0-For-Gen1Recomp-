@@ -1,11 +1,3 @@
-
-
-
-
-
-
-
-
 local V=...
 local A,W=V.PokemonActors,V.WorkBudget
 local G=V.GeneratedAssets
@@ -20,19 +12,14 @@ local active=nil
 local completedIdentity=nil
 local quickValidated={}
 local lastCompleted=nil
-local pendingTitle=nil
 local renderErrors=setmetatable({}, {__mode="k"})
 local runtime=setmetatable({}, {__mode="k"})
-local attempted=setmetatable({}, {__mode='k'})
 local REUSE_MARKER_PATH='build/battle_cache_reuse_v1.complete'
 local REUSE_MARKER='cbe-battle-cache-reuse=1\ncontract=required-models-only\n'
 local HARD_CACHE_MARKERS={'build/hard_cache_team_v1.complete','build/hard_cache_v5.complete',
 'build/hard_cache_catalog_151_v1.complete','build/hard_cache_catalog_251_v1.complete','build/hard_cache_catalog_v1.complete','build/hard_cache_catalog_v2.complete','build/hard_cache_catalog_v3.complete'}
 local CATALOG_MAX=386
 local function clock()return love and love.timer and love.timer.getTime and love.timer.getTime() or os.clock()end
-
-
-
 
 local function platformOS()
 if love and love.system and type(love.system.getOS)=='function' then
@@ -54,10 +41,6 @@ local ok,value=pcall(cache.read,cache,path);return ok and type(value)=='string'
 end
 return false
 end
-
-
-
-
 
 local function reuseCertified()
 if generatedExists(REUSE_MARKER_PATH) then return true,'model-cache' end
@@ -85,9 +68,6 @@ end
 end
 if (written or refreshRegistry) and G and type(G.saveInfoRegistry)=='function' then
 
-
-
-
 if deferRegistry and V.ResidentPrewarm and type(V.ResidentPrewarm.deferInfoRegistrySave)=='function' then
 pcall(V.ResidentPrewarm.deferInfoRegistrySave,{modelReuse=true,revision=1})
 else
@@ -108,7 +88,6 @@ rows[#rows+1]={dex=dex,variant='normal'}
 end
 return rows
 end
-
 
 local function generation()
 return V.GenerationCompat and V.GenerationCompat.current() or 1
@@ -134,8 +113,6 @@ local function add(dex,variant,why,battler)
 local row={dex=dex,variant=variant or 'normal',error=why,battler=battler}
 local key=why and ('error:'..tostring(why)) or rowKey(row)
 
-
-
 -- Startup validates appearances on disk. Different move sets on the same
 -- body do not need separate startup jobs; battle readiness remains per mon.
 if not seen[key] then rows[#rows+1]=row;seen[key]=true end
@@ -143,14 +120,10 @@ end
 local party=not newGame and save and (save.party or save.pokemon or save.team)
 if type(party)=='table' then
 
-
 for i=1,math.min(6,#party) do
 local mon=party[i]
 if not isEgg(mon) then
 local dex,variant=V.ModelIdentity.resolve(game,mon)
-
-
-
 
 if dex then add(dex,variant,nil,mon) else add(nil,'normal',variant,nil) end
 end
@@ -167,10 +140,6 @@ end
 
 C.quickPlan=C.startupPlan
 
-
-
-
-
 function C.mtBattlePlan(game)
 if not (Dex and type(Dex.supported)=="function") then return nil,"Colosseum model catalog unavailable" end
 local first=generation()==1 and 152 or 252
@@ -183,29 +152,6 @@ end
 return rows
 end
 
-function C.fullPlan(game,save)
-local rows,seen={},{}
-local function add(row)
-if not row.error and row.dex and not seen[rowKey(row)] then
-rows[#rows+1]=row;seen[rowKey(row)]=true
-end
-end
-for _,row in ipairs(C.startupPlan(game,save)) do add(row) end
-for _,row in ipairs(C.plan()) do add(row) end
-return rows
-end
-function C.quickReady(rows,game)
-local identity=A.sessionCacheIdentity()
-for _,row in ipairs(rows or {}) do
-if type(A.startupModelReady)=="function" then
-if row.error or not A.startupModelReady(row.dex,row.variant) then return false end
-elseif row.error or quickValidated[rowKey(row)]~=identity
-or not A.peek('startup',row.dex,row.variant).resident
-or (type(A.requiredModelReady)=="function"
-and not A.requiredModelReady(row.dex,row.variant,game,row.battler)) then return false end
-end
-return true
-end
 function C.busy()return active~=nil end
 
 function C.ready()return completedIdentity~=nil and completedIdentity==A.sessionCacheIdentity()end
@@ -232,34 +178,6 @@ function C.frameBudgetMs()
 return MOBILE_RUNTIME and 8 or 12
 end
 
-
-
-
-local function stepReuseProbe(self)
-if not (self and self.selector) or self.reuseChecked then return end
-if not (Planner and Planner.reuseInfo and A and A.persistentModelState and W) then
-self.reuseChecked=true;self.reuseEligible=false;self.reuseProbeError='cache inventory unavailable';return
-end
-local started=clock()
-if started<(self.reuseNextAt or 0) then return end
-self.reuseNextAt=started+1/60
-if not self.reuseTask then
-self.reuseTask=W.new(function()
-local probe=type(A.inventoryModelState)=="function" and A.inventoryModelState or A.persistentModelState
-return Planner.reuseInfo(probe,function(label)
-self.reuseLabel=label;W.checkpoint(label)
-end,Planner.batchSize or 30)
-end,'Checking existing cache for reuse')
-end
-local ok,state,info=W.resume(self.reuseTask,C.frameBudgetMs())
-if ok and state=='working' then return end
-self.reuseTask=nil;self.reuseChecked=true
-if ok and type(info)=='table' then
-self.reuseInfo=info;self.reuseEligible=info.eligible==true
-else
-self.reuseEligible=false;self.reuseProbeError=tostring(info or state or 'cache inventory failed')
-end
-end
 local State={isOpaque=true,isFixedSpeed=true,__cbeBattleCache=true,holdsUIAnchors=true}
 State.__index=State
 function State:wantsFillScale()return true end
@@ -273,78 +191,26 @@ pcall(V.mod.cache.write,V.mod.cache,'build/model-cache-error.txt',self.label..'\
 end
 end
 
-
-
-
 function State:exit()
 if self.task then W.cancel(self.task);self.task=nil end
-if self.reuseTask then W.cancel(self.reuseTask);self.reuseTask=nil end
 if active==self then active=nil end
 self.pointerAction=nil
-self.startupRequest=nil;self.onDone=nil;self.selectionArmed=false
+self.onDone=nil
 end
 function State:close()
 self:exit()
 if self.game.stack:top()==self then self.game.stack:pop() end
-if not self.battle and not self.selector and self.game.save and V.ResidentPrewarm and V.ResidentPrewarm.queueStartup then
+if not self.battle and self.game.save and V.ResidentPrewarm and V.ResidentPrewarm.queueStartup then
 V.ResidentPrewarm.queueStartup(self.game)
 end
 end
+local LOOKAHEAD=3
 function State:update()
 local input=self.game.input
 local action=self.pointerAction;self.pointerAction=nil
 local function pressed(k)return action==k or (input and input.wasPressed and input:wasPressed(k))end
 if self.complete then
 if pressed('a') or pressed('b') then self:close() end
-return
-end
-if self.selector then
-stepReuseProbe(self)
-if pressed('b') then self:close();return end
-
-
-
-
-if not self.reuseChecked then return end
-
-
-
-if not self.selectionArmed then
-local held=input and input.isDown and input:isDown('a')
-if not held and not pressed('a') and not action then self.selectionArmed=true end
-return
-end
-local firstStartupKey=self.reuseEligible and 'reuse' or 'startup'
-local keys
-if self.startupRequest then keys={firstStartupKey,'quick','batch60','batch120','full','b'}
-elseif self.reuseEligible then keys={'reuse','quick','batch60','batch120','full','b'}
-else keys={'quick','batch60','batch120','full','b'} end
-if pressed('up') then self.choice=(self.choice-2)%#keys+1 end
-if pressed('down') then self.choice=self.choice%#keys+1 end
-for i,key in ipairs(keys) do
-if action==key then self.choice=i;action='a';break end
-end
-if pressed('a') then
-local choice,game,save,request=keys[self.choice],self.game,self.selectedSave,self.startupRequest
-self:close()
-if choice=='reuse' and request then
-lastInventory=self.reuseInfo or lastInventory
-C.openReuse(game,request.save,request.onDone,request.newGame)
-elseif choice=='reuse' then
-
-
-
-
-
-lastInventory=self.reuseInfo or lastInventory
-C.openReuse(game,save,nil,false)
-elseif choice=='startup' and request then
-C.openStartup(game,request.save,request.onDone,request.newGame)
-elseif choice=='quick' then C.openBatch(game,save,30)
-elseif choice=='batch60' then C.openBatch(game,save,60)
-elseif choice=='batch120' then C.openBatch(game,save,120)
-elseif choice=='full' then C.openFull(game,save) end
-end
 return
 end
 if self.error then
@@ -384,7 +250,6 @@ if not self.battle and pressed('b') then self:close();return end
 local started=clock()
 if started<(self.nextAt or 0) then return end
 
-
 self.nextAt=started+1/60
 local deadline=started+C.frameBudgetMs()/1000
 if self.planning then
@@ -406,6 +271,15 @@ self.label=#rows>0 and ('Next '..#rows..' uncached models selected') or 'Full mo
 
 return
 end
+local storage=self.mode~="session" and type(A.prefetchSource)=="function"
+for ahead=1,storage and self.task and LOOKAHEAD or 0 do
+local row=self.rows[self.index+ahead]
+if not row then break end
+if row.dex and not row.error and not row.prefetched then
+row.prefetched=A.prefetchSource(row.dex,(row.variants or {row.variant})[1],"storage")
+if not row.prefetched then break end
+end
+end
 local passes=0
 repeat
 local row=self.rows[self.index]
@@ -417,11 +291,8 @@ end
 self.finishedAt=clock();self.label=self.full and 'Full catalog prepared' or (self.battle and 'Battle models prepared' or (self.batchInfo and 'Batch complete; cached models are kept' or 'Startup models prepared'))
 if not self.battle then
 
-
-
 if type(A.flushInventoryCertificate)=='function' then pcall(A.flushInventoryCertificate) end
 if self.mode=='mtbattle' then
-
 
 if G and type(G.saveInfoRegistry)=='function' then pcall(G.saveInfoRegistry,{mtBattleModels=true}) end
 else persistReusePreference(true) end
@@ -446,9 +317,6 @@ elseif self.mode=="startup" and type(A.prepareRequiredModel)=="function" then
 prepareModel=A.prepareRequiredModel
 elseif (self.mode=="quick" or self.mode=="full" or self.mode=="mtbattle")
 and type(A.prepareStorageModel)=="function" then
-
-
-
 
 prepareModel=A.prepareStorageModel
 elseif self.mode=="mtbattle" and type(A.preparePersistentModel)=="function" then
@@ -485,12 +353,9 @@ self.batchInfo.cachedAppearances=self.batchInfo.cachedAppearances+#(row.variants
 lastInventory=self.batchInfo
 end
 
-
 if why~='resident' and collectgarbage then collectgarbage('step',128) end
 until passes>=32 or clock()>=deadline
 end
-
-
 
 function State:draw() end
 function State:drawWidescreen() end
@@ -503,7 +368,6 @@ function State:pointer(event)
 if not event or event.phase~='pressed' then return true end
 if event.source=='mouse' and event.button and event.button~=1 then return true end
 if event.insideGame==false then return true end
-if self.selector and not self.selectionArmed then return true end
 local x,y=event.x,event.y
 
 if self.localSpace and event.gameX and event.gameY then x,y=event.gameX,event.gameY end
@@ -548,28 +412,6 @@ local s=setmetatable({game=game,rows=rows or C.plan(),full=full,mode=mode or (ba
 index=1,onDone=onDone,battle=battle==true,nextAt=0,startedAt=clock()},State)
 active=s;game.stack:push(s);return true
 end
-function C.openStartup(game,save,onDone,newGame)
-if active then return false,'cache preparation already active' end
-if not newGame and save==nil then save=readSave(game) end
-local rows=C.startupPlan(game,save,newGame)
-if C.quickReady(rows,game) then
-persistReusePreference()
-if onDone then onDone() end;return true,'startup-ready'
-end
-return C.open(game,rows,onDone,false,'startup')
-end
-
-
-
-
-
-
-function C.openReuse(game,save,onDone,newGame)
-return C.openStartup(game,save,onDone,newGame)
-end
-
-
-
 
 function C.openBatch(game,save,limit)
 if active then return false,'cache preparation already active' end
@@ -614,48 +456,10 @@ end
 return C.open(game,rows,finished,false,'mtbattle')
 end
 
-function C.openMenu(game,save,startupRequest)
-if active then return false,'cache preparation already active' end
-if not (game and game.stack and game.stack.push) then return false,'cache state unavailable' end
-if V.ResidentPrewarm and V.ResidentPrewarm.cancel then V.ResidentPrewarm.cancel() end
-if pendingTitle and pendingTitle.game==game then pendingTitle=nil end
-local selectedSave=save or readSave(game)
-if startupRequest and startupRequest.newGame then
-
-
-selectedSave={party=C.startupPlan(game,nil,true)}
-end
-local certified,certifiedBy=reuseCertified()
-local knownReusable=certified or (lastInventory and tonumber(lastInventory.cachedModels)
-and tonumber(lastInventory.cachedModels)>=((Planner and Planner.batchSize) or 30) or false)
-local knownInfo=certified and {eligible=true,certified=true,certifiedBy=certifiedBy}
-or (knownReusable and lastInventory or nil)
-local s=setmetatable({game=game,selector=true,mode='choice',choice=1,rows={},index=1,
-selectionArmed=false,startupRequest=startupRequest,
-selectedSave=selectedSave,startedAt=clock(),reuseNextAt=0,
-reuseChecked=knownReusable==true,reuseEligible=knownReusable==true,
-reuseInfo=knownInfo},State)
-active=s;game.stack:push(s);return true
-end
-
-
-
-
+-- The game starts at once in every generation; the team's models follow in the background (ResidentPrewarm.queueStartup).
 function C.requestStartup(game,save,onDone,newGame)
-if active then return false,'cache preparation already active' end
-if pendingTitle and pendingTitle.game==game then pendingTitle=nil end
-if not newGame and save==nil then save=readSave(game) end
-if C.quickReady(C.startupPlan(game,save,newGame),game) then
-persistReusePreference()
 if onDone then onDone() end
-return true,'startup-ready'
-end
-
-
-
-
-if reuseCertified() then return C.openReuse(game,save,onDone,newGame) end
-return C.openMenu(game,save,{save=save,onDone=onDone,newGame=newGame==true})
+return true,'background'
 end
 function C.noteRenderError(game,reason)
 if game then completedIdentity=nil;renderErrors[game]=tostring(reason or 'Colosseum renderer failed') end
@@ -730,9 +534,6 @@ for _,mon in ipairs(mons or {}) do
 local compat=V.GenerationCompat
 local empty=compat and type(compat.isEmptyBattler)=='function' and compat.isEmptyBattler(mon)
 
-
-
-
 if not empty then
 local dex,variant=V.ModelIdentity.resolve(game,mon)
 local identity=tostring(dex)..':'..tostring(variant)
@@ -742,8 +543,6 @@ if not dex then rows[#rows+1]={error=variant,battler=mon}
 elseif not ((A.requiredModelReady and A.requiredModelReady(dex,variant,game,mon))
 or (not A.requiredModelReady and A.sessionModelReady and A.sessionModelReady(dex,variant))
 or (not A.sessionModelReady and quickValidated[identity]==cacheIdentity and A.peek('selected',dex,variant).resident)) then
-
-
 
 rows[#rows+1]={dex=dex,variant=variant,battler=mon}
 end
@@ -762,8 +561,6 @@ end
 if A.service and A.service.cooperativePreparation==true and A.queueBattlePrewarm
 and A.pumpBattlePrewarm then
 
-
-
 if not r.waitingForModels and V.ResidentPrewarm and V.ResidentPrewarm.cancelViewer then
 V.ResidentPrewarm.cancelViewer()
 end
@@ -778,20 +575,14 @@ A.queueBattlePrewarm(host,'required',row.battler,true)
 end
 r.waitingForModels=true;r.waitingRows=rows
 
-
 local frameOwns=V.FrameWork and V.FrameWork.active and V.FrameWork.active(game)
 if not frameOwns then C.pumpRuntimePreparation(game,3) end
 return true
 end
 
-
-
-
-
 if V.ResidentPrewarm and V.ResidentPrewarm.cancel then V.ResidentPrewarm.cancel() end
 local started=clock();local pumpAt=started
 local function checkpoint()
-
 
 local now=clock()
 if now-pumpAt>=.05 then
@@ -803,8 +594,6 @@ for _,row in ipairs(rows) do
 local ok,result,why
 if row.error then ok,result,why=true,false,row.error
 elseif W then
-
-
 
 local task=W.new(function()
 if type(A.prepareRequiredModel)=="function" then
@@ -836,70 +625,10 @@ r.failures=0;r.logged=nil
 return false
 end
 
-
-
-local function titleAction(row)
-if row.value=='continue' then return 'continue' end
-if row.value=='new' then return 'new' end
-local label=row.label
-if label=='CONTINUE' then return 'continue' end
-if label=='NEW GAME' then return 'new' end
-local ok,Strings=pcall(req,'src.core.Strings')
-if ok then
-local hasContinue,continueLabel=pcall(Strings,'CONTINUE')
-local hasNew,newLabel=pcall(Strings,'NEW GAME')
-if hasContinue and label==continueLabel then return 'continue' end
-if hasNew and label==newLabel then return 'new' end
-end
-return nil
-end
 function C.install()
 if C.installed then return end
 C.installed=true
 V.mod.hooks:wrap('render.hud',C.drawHud,20000)
-V.mod.hooks:wrap('ui.title_menu.items',function(next,game,items)
-items=next(game,items) or items
-local rows={};local hasCacheItem=false
-for _,item in ipairs(items or {}) do
-local row={};for k,v in pairs(item)do row[k]=v end
-if row.value=='cbe_battle_cache' then hasCacheItem=true end
-
-local kind=row.onSelect and titleAction(row)
-if kind and not row.__cbeStartupGuard then
-local action=row.onSelect;local keepOpen=row.keepOpen==true
-local newGame=kind=='new'
-local run=function()
-if not keepOpen then game.stack:pop() end
-action()
-end
-row.keepOpen=true;row.__cbeStartupGuard=true
-row.onSelect=function()
-local save=not newGame and readSave(game) or nil
-if newGame or C.enabled(game,save) then C.requestStartup(game,save,run,newGame) else run() end
-end
-end
-rows[#rows+1]=row
-end
-if not hasCacheItem then
-rows[#rows+1]={label='BATTLE CACHE',value='cbe_battle_cache',keepOpen=true,onSelect=function()C.openMenu(game)end}
-end
-if not attempted[game] then
-attempted[game]=true
-local save=readSave(game)
-if C.enabled(game,save) and not C.quickReady(C.startupPlan(game,save)) and not reuseCertified() then
-pendingTitle={game=game,save=save}
-end
-end
-return rows
-end)
-V.mod.hooks:wrap('input.step',function(next,game,dt)
-local result=next(game,dt)
-if pendingTitle and pendingTitle.game==game then
-local pending=pendingTitle;pendingTitle=nil
-if not active then C.openMenu(game,pending.save) end
-end
-return result
-end)
 V.mod.hooks:wrap('input.pointer',function(next,game,event)
 if active and active.game==game and game.stack:top()==active then
 return active:pointer(event)
@@ -907,22 +636,6 @@ end
 return next(game,event)
 end)
 local generation=V.GenerationCompat and V.GenerationCompat.current() or 1
-if generation==2 then
-local ok,M=pcall(req,'src.ui.gen2.MainMenu')
-if ok and M and M.choose and not M.__cbeModelCache then
-local old=M.choose
-M.choose=function(self,value)
-if value=='cbe_battle_cache' then return C.openMenu(self.game,self.save) end
-if (value=='new' or value=='continue') and (value=='new' or C.enabled(self.game,self.save)) then
-return C.requestStartup(self.game,self.save,function()old(self,value)end,value=='new')
-end
-return old(self,value)
-end
-M.__cbeModelCache=true
-end
-end
-
-
 local ok,B=pcall(req,generation==2 and 'src.ui.gen2.BattleState' or 'src.battle.BattleState')
 if ok and B and B.update and not B.__cbeModelCache then
 local old=B.update
@@ -940,14 +653,8 @@ local host=V.GenerationCompat and V.GenerationCompat.prepare(screen) or screen
 for _,side in ipairs({'player','enemy'}) do if host and host[side] then mons[#mons+1]=host[side] end end
 end
 
-
-
-
 local opening=screen.phase=='intro'
 or (screen.phase=='messages' and screen.showPlayerBack==true and screen.showEnemyTrainer==true)
-
-
-
 
 if generation==1 and not screen.__cbeOpeningComplete then
 if screen.phase=='menu' or (doubles and doubles.core and doubles.core.phase=='command'
@@ -957,19 +664,9 @@ end
 local doublesPresentation=doubles and doubles.core
 and (doubles.actorPreflight or doubles.core.phase~='command')
 local cooperative=A.service and A.service.cooperativePreparation==true
-local decision=generation==1 and (screen.phase=='menu' or screen.phase=='moveSelect')
+-- choosing a command never waits for a model, on either generation
+local decision=screen.phase=='menu' or screen.phase=='moveSelect' or screen.phase=='moves'
 if MOBILE_RUNTIME or (cooperative and (opening or doublesPresentation or decision)) then
-
-
-
-
-
-
-
-
-
-
-
 
 if not doubles and type(A.queueBattlePrewarm)=='function' then
 local host=V.GenerationCompat and V.GenerationCompat.prepare and V.GenerationCompat.prepare(screen) or screen
@@ -986,7 +683,4 @@ end
 B.__cbeModelCache=true
 end
 end
-C._test={State=State,reuseCertified=reuseCertified,persistReusePreference=persistReusePreference,
-reuseMarkerPath=REUSE_MARKER_PATH,
-reset=function()active=nil;completedIdentity=nil;mtBattleCompletedIdentity=nil;quickValidated={};lastCompleted=nil;lastInventory=nil;pendingTitle=nil;renderErrors=setmetatable({}, {__mode='k'});runtime=setmetatable({}, {__mode='k'});attempted=setmetatable({}, {__mode='k'})end}
 return C

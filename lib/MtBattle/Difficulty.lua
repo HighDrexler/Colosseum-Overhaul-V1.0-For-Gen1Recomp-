@@ -1,22 +1,8 @@
-
-
-
-
-
-
-
 local D={}
-
-
-
-
-
-
 
 D.TIERS={
 {id="MTB_AI_T1",band={1,20},label="Strong",
 aiMods={3},
-
 
 gen1Class={uses=0,switchChance=0,chance=64,hpBelow=2,item=nil},
 gen2Flags={"BASIC","TYPES"},gen2SwitchLo=20,gen2SwitchHi=0,
@@ -36,7 +22,7 @@ archetypeWeights={balanced=1.30,hyper_offense=1.00,bulky_offense=1.20,stall=.70,
 aiMods={1,2,3},
 gen1Class={uses=1,switchChance=30,chance=128,hpBelow=3,item="POTION"},
 gen2Flags={"BASIC","TYPES","OFFENSIVE","SMART"},gen2SwitchLo=60,gen2SwitchHi=0,
-itemChance=0.15,rosterMin=6,rosterMax=6,optimizationAttempts=5,
+itemChance=0.25,rosterMin=6,rosterMax=6,optimizationAttempts=5,
 movePowerTarget=85,moveSearchJitter=.55,
 powerCenter=430,powerSpread=70,powerFloor=350,
 archetypeWeights={balanced=1.15,hyper_offense=1.05,bulky_offense=1.15,stall=.85,setup_sweep=1.05,speed_control=1.05}},
@@ -45,7 +31,7 @@ aiMods={1,2,3},
 gen1Class={uses=2,switchChance=40,chance=160,hpBelow=4,item="SUPER_POTION"},
 gen2Flags={"BASIC","TYPES","OFFENSIVE","SMART","OPPORTUNIST","AGGRESSIVE"},
 gen2SwitchLo=80,gen2SwitchHi=0,
-itemChance=0.3,rosterMin=6,rosterMax=6,optimizationAttempts=6,
+itemChance=0.5,rosterMin=6,rosterMax=6,optimizationAttempts=6,
 movePowerTarget=95,moveSearchJitter=.22,
 powerCenter=465,powerSpread=65,powerFloor=390,
 archetypeWeights={balanced=1.05,hyper_offense=1.10,bulky_offense=1.10,stall=1.00,setup_sweep=1.15,speed_control=1.15}},
@@ -54,22 +40,11 @@ aiMods={1,2,3},
 gen1Class={uses=3,switchChance=50,chance=200,hpBelow=5,item="FULL_RESTORE"},
 gen2Flags={"BASIC","TYPES","OFFENSIVE","SMART","OPPORTUNIST","AGGRESSIVE","CAUTIOUS","RISKY"},
 gen2SwitchLo=100,gen2SwitchHi=0,
-itemChance=0.5,rosterMin=6,rosterMax=6,optimizationAttempts=7,
+itemChance=0.8,rosterMin=6,rosterMax=6,optimizationAttempts=7,
 movePowerTarget=110,moveSearchJitter=.04,
 powerCenter=500,powerSpread=60,powerFloor=425,
 archetypeWeights={balanced=1.00,hyper_offense=1.15,bulky_offense=1.10,stall=1.10,setup_sweep=1.20,speed_control=1.25}},
 }
-
-
-
-
-
-
-
-
-
-
-
 
 D.PERSONALITIES={
 {id="aggressive",label="Aggressive",
@@ -97,17 +72,9 @@ local n=#D.PERSONALITIES
 return D.PERSONALITIES[((index-1)%n)+1]
 end
 
-
-
-
-
 function D.combinedAiClassId(tierId,personalityId)
 return tierId.."_"..personalityId
 end
-
-
-
-
 
 function D.combinedGen1Class(tier,personality)
 local base=tier.gen1Class
@@ -119,8 +86,6 @@ out.chance=math.max(0,math.min(256,(base.chance or 0)+(delta.chance or 0)))
 if delta.hpBelowDelta then out.hpBelow=math.max(1,(base.hpBelow or 1)+delta.hpBelowDelta) end
 return out
 end
-
-
 
 function D.combinedGen2Flags(tier,personality)
 local seen,out={},{}
@@ -140,8 +105,27 @@ end
 return D.TIERS[#D.TIERS]
 end
 
+-- {fight, weakest and strongest species allowed, lowest individual values}; the top end has no ceiling.
+local CLIMB={{1,215,385,0},{20,285,430,3},{40,330,480,6},{60,365,540,9},{80,390,900,12},{100,410,900,15}}
 
-
+-- The tier for one fight of a full climb, with its strength set for exactly that fight.
+function D.forFight(index)
+index=math.max(1,math.min(100,tonumber(index) or 1))
+local out={}
+for k,v in pairs(D.tierFor(index)) do out[k]=v end
+out.index=index
+for i=1,#CLIMB-1 do
+local a,b=CLIMB[i],CLIMB[i+1]
+if index<=b[1] then
+local t=(index-a[1])/(b[1]-a[1])
+out.powerFloor=a[2]+(b[2]-a[2])*t
+out.powerCeiling=a[3]+(b[3]-a[3])*t
+out.geneFloor=math.floor(a[4]+(b[4]-a[4])*t+.5)
+break
+end
+end
+return out
+end
 
 function D.gen2Attributes(tier,item1,item2,baseMoney,AiFlags)
 local word=0

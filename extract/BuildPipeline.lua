@@ -18,7 +18,6 @@ if type(collectgarbage)=="function" then pcall(collectgarbage,"collect") end
 end
 local EXPECTED_MARKER="cbe-runtime=2\nextractor=15\n"
 local COMPATIBLE_NEWER_MARKER="cbe-runtime=2\nextractor=16\n"
-local LEGACY_EXPECTED_MARKER="cbe-runtime=2\nextractor=14\n"
 local function compatibleAggregateMarker(raw)
 return raw==EXPECTED_MARKER or raw==COMPATIBLE_NEWER_MARKER
 end
@@ -53,9 +52,6 @@ local AUDIO_EXHAUSTED_PATH=".cbe-audio-exhausted-v1.complete"
 local AUDIO_EXHAUSTED_MARKER="cbe-audio-exhausted=1\nsource=GC6E01\ncontract=best-effort-all-renderers-v2\nportable=v7-48k\n"
 local ARENA_RUNTIME_SIDECAR_PATH=".cbe-arena-runtime-sidecars-v2.complete"
 local ARENA_RUNTIME_SIDECAR_MARKER="cbe-arena-runtime-sidecars=2\nformat=8\nstage=build-time\nsource=canonical-arena-cache\nwater-audience=source-banks-v2\nopen-water=authored-gc6e01-v7\nsource-shell=orre-full-v1\nsummit-shell=d2-full-v1\n"
-
-
-
 
 local ARENA_SOURCE_ANIMATION_PATH="build/arena_source_animation_v2.complete"
 local ARENA_SOURCE_ANIMATION_MARKER="source=GC6E01\ncontract=HSD_MatAnimJoint/clip0/mobj-1-10+tobj-affine/loop-30hz\nidentity=canonical-arena-content+source-fsys-member\nruntime-map=serialized-signature-v2\nmutation=metadata-only\n"
@@ -102,17 +98,12 @@ deep=retail-renderpass-filter+outer-shell-v4+source-neutral-lighting+long-depth-
 source-parity=water+orre+relic-chamber+relic-cave+outskirts+pyrite+deep+realgam+summit-full-refresh
 ]=]
 
-
 local PREVIOUS_ARENA_MARKER=ARENA_MARKER:gsub("relic%-chamber=[^\n]+",
 "relic-chamber=retail-renderpass-filter+central-overhang-reject+source-half-shell+understory-ground-detail+dapple-light+camera-guard-v4",1)
 
-
 local LEGACY_ARENA_MARKER=PREVIOUS_ARENA_MARKER:gsub("source%-texture%-state=[^\n]+\n","",1):gsub("source%-instances=[^\n]+\n","",1)
 
-
 local CHECKPOINT_ARENA_MARKER=ARENA_MARKER:gsub("source%-instances=[^\n]+\n","",1)
-
-
 
 local OPEN_WATER_V6_ARENA_MARKER=ARENA_MARKER:gsub(
 "open_water=authored%-gc6e01%-water%-route%-v7","open_water=authored-gc6e01-water-route-v6",1)
@@ -129,8 +120,6 @@ local OPEN_WATER_V2_ARENA_MARKER=ARENA_MARKER:gsub(
 local OPEN_WATER_V1_ARENA_MARKER=ARENA_MARKER:gsub(
 "open_water=authored%-gc6e01%-water%-route%-v7",
 "open_water=authored-gc6e01-water-route-v1",1)
-
-
 
 local PRE_OPEN_WATER_ARENA_MARKER=ARENA_MARKER:gsub("open_water=[^\n]+\n","",1)
 local ARENA_CORE={
@@ -253,11 +242,6 @@ local o={};for _,k in ipairs(keys)do if s[k]~=nil then o[#o+1]=k.."="..tostring(
 end
 local function cleanupPrevious(mod)
 
-
-
-
-
-
 return true
 end
 local function stage(mod,id,generated)
@@ -268,8 +252,6 @@ write(mod,"build/stage_"..id..".pending",tostring(text or "pending").."\n",gener
 end
 local function captureSourceReady(mod)
 local idx=readLuaTable(mod,"cache/capture/index.lua")
-
-
 
 if type(idx)~="table" or tonumber(idx.revision)~=6 or idx.ready~=true then return false end
 for _,id in ipairs({"poke","great","ultra","master","safari","net","nest","repeatball","timer","dive","premier","luxury"}) do
@@ -316,10 +298,6 @@ local function visualReady(mod)
 return compatibleAggregateMarker(read(mod,".cbe-visual-v2.complete")) and visualComponentsReady(mod)
 end
 
-
-
-
-
 local function reconcileVisualAggregate(mod,generated)
 if visualComponentsReady(mod) then
 if read(mod,".cbe-visual-v2.complete")~=EXPECTED_MARKER then write(mod,".cbe-visual-v2.complete",EXPECTED_MARKER,generated) end
@@ -330,8 +308,6 @@ return false
 end
 
 local function hasIncrementalState(mod)
-
-
 
 for _,path in ipairs({
 ".cbe-visual-v2.complete",".cbe-arena-v10.complete",".cbe-trainer-identity-v19.complete",".cbe-trainer-identity-v18.complete",".cbe-trainer-identity-v17.complete",
@@ -349,10 +325,6 @@ if not fullMarker then
 if not allowPartial or not exists(mod,"build/stage_movefx.complete") then return false end
 end
 if not exists(mod,"cache/movefx/index.lua") or not exists(mod,"build/movefx_coverage.txt") then return false end
-
-
-
-
 
 if allowPartial and fullMarker and WazaSfxBuilder and type(WazaSfxBuilder.fastReady)=="function" then
 local ok,ready=pcall(WazaSfxBuilder.fastReady,mod)
@@ -383,9 +355,6 @@ or read(mod,"build/audio_portable_v9.complete")==PORTABLE_AUDIO_FULL_MARKER
 end
 if not canonical then return false end
 
-
-
-
 if AudioProbe and type(AudioProbe.environmentReady)=="function" then
 local ok,ready=pcall(AudioProbe.environmentReady,mod)
 if not (ok and ready==true) then return false end
@@ -401,8 +370,6 @@ end
 local function previousGenerated(mod)
 local raw=read(mod,"build/generated_paths.lua")
 local chunk=raw and load(raw,"@generated/build/generated_paths.lua")
-
-
 
 if not chunk then return {} end
 local ok,paths=pcall(chunk)
@@ -424,8 +391,6 @@ local ok,result=pcall(function()
 progress("MOVEFX RETAIL SELECTOR METADATA",0,354)
 local migrated,why=MoveFXExtractor.migrateRevision34(mod,Disc.open(mod),progress,generated)
 assert(migrated and migrated.ready,why or "MoveFX metadata migration incomplete")
-
-
 
 assert(tonumber(migrated.total)==354 and tonumber(migrated.sourceReady)==354,
 "Gen 1/2 metadata retained; Gen 3 resource/audio expansion still required")
@@ -452,11 +417,33 @@ return true,result
 end
 local arenasOnly,arenaAnimationOnly,trainersOnly,moveFxOnly,captureOnly,sidecarsOnly,transitionOnly,continueIncremental
 
-
-
-
-
 local forcedRebuildPlan=nil
+local resumedMoves=nil
+local function requestMoves(options) return V.ExtractQueue and V.ExtractQueue.request("movefx","movefx",{opts=options}) or nil end
+-- A worker takes the moves from the first on; this thread works towards it from the last.
+local function buildMoves(mod,disc,progress,generated,job,options)
+local result
+if job then
+local queue=V.ExtractQueue
+local label,c,t
+local shown=0
+local function show(n) shown=math.max(shown,n);progress(("MOVEFX %d/354"):format(shown),shown,354) end
+MoveFXExtractor.buildFromEnd(mod,disc,generated,function()
+queue.poll(job);label,c,t=queue.progress(job)
+return job.done and 354 or c or 0
+end,function(built) show((c or 0)+built) end,options and options.preserveExisting)
+while not queue.poll(job)do
+label,c,t=queue.progress(job)
+show(c or 0);love.timer.sleep(.01)
+end
+local built=job.result;queue.finish(job)
+if built and built.value and built.value.ready then
+result=built.value
+for _,path in ipairs(built.generated)do generated[#generated+1]=path end
+end
+end
+return result or MoveFXExtractor.extractAllMoves(mod,disc,progress,generated,options)
+end
 local function audioPlatformSupported()
 if AudioProbe and type(AudioProbe.platformSupported)=="function" then
 local ok,supported,osName=pcall(AudioProbe.platformSupported)
@@ -469,10 +456,6 @@ local AUDIO_DIAGNOSTIC_PATH="build/audio_diagnostic.txt"
 local function enforceSourceRecoveryAudio(mod,progress,generated)
 if read(mod,AUDIO_SOURCE_RECOVERY_PATH)==AUDIO_SOURCE_RECOVERY_MARKER then return false end
 if progress then progress("AUDIO / non-destructive canonical cross-platform migration",0,28) end
-
-
-
-
 
 write(mod,AUDIO_SOURCE_RECOVERY_PATH,AUDIO_SOURCE_RECOVERY_MARKER,generated)
 return true
@@ -491,8 +474,6 @@ end
 local function attemptRequiredAudio(mod,disc,progress,generated)
 enforceSourceRecoveryAudio(mod,progress,generated)
 local _,osName=audioPlatformSupported()
-
-
 
 local okCanonical,canonical=pcall(AudioProbe.runPortableFull,mod,disc,progress,generated)
 if okCanonical and canonical and canonical.ready and tonumber(canonical.complete)==24 then
@@ -552,14 +533,10 @@ return {state="READY",runtimeReady=true,visualReady=true,audioReady=true,audioEx
 end)
 if ok then
 
-
-
 if forceAttempt and result and result.audioReady==true then return continueIncremental(mod,progress,result) end
 return result
 end
 local msg=tostring(result)
-
-
 
 state.current_stage="audio_controller_failed";state.audio_ready=0;state.audio_exhausted=0;state.message="Audio extraction controller failed before canonical renderer completed: "..msg
 del(mod,".cbe-runtime-v2.complete");del(mod,AUDIO_EXHAUSTED_PATH)
@@ -569,9 +546,6 @@ pcall(function()pending(mod,"audio",state.message,nil)end)
 pcall(function()finishManifest(mod,generated)end)
 return {state="AUDIO CONTROLLER FAILED",runtimeReady=false,visualReady=true,audioReady=false,audioExhausted=false,audioUnavailable=true,message=state.message,diagnosticPath=AUDIO_DIAGNOSTIC_PATH}
 end
-
-
-
 
 captureOnly=function(mod,progress)
 local generated=previousGenerated(mod)
@@ -600,11 +574,6 @@ local msg=tostring(result);pending(mod,"capture",msg,generated);state.current_st
 return {state="FAILED / CAPTURE SOURCE",visualReady=false,audioReady=hadAudio,message=msg,diagnosticPath="build/capture_source.txt"}
 end
 
-
-
-
-
-
 trainersOnly=function(mod,progress)
 local generated=previousGenerated(mod)
 local hadAudio=audioReady(mod)
@@ -617,9 +586,7 @@ save()
 local ok,result=pcall(function()
 local disc=Disc.open(mod)
 
-
-
-local trainer=TrainerExtractor.run(mod,disc,progress,generated,{directOnly=true,preserveExisting=true}) or {}
+local trainer=TrainerExtractor.run(mod,disc,progress,generated) or {}
 state.trainer_resolved=tonumber(trainer.resolvedCount) or 0
 state.trainer_total=tonumber(trainer.total) or TrainerExtractor.targetCount or 32
 state.trainer_first_error=trainer.firstError;state.trainer_source_error=trainer.firstSourceError
@@ -648,10 +615,6 @@ trainerResolved=state.trainer_resolved,trainerTotal=state.trainer_total,trainerD
 trainerFirstError=state.trainer_first_error,trainerSourceError=state.trainer_source_error,message=msg}
 end
 
-
-
-
-
 arenasOnly=function(mod,progress)
 local generated=previousGenerated(mod)
 local hadAudio=audioReady(mod)
@@ -659,9 +622,6 @@ local hadTrainers=trainerIdentityReady(mod)
 local priorArenaMarker=read(mod,".cbe-arena-v10.complete")
 local preservePrevious=priorArenaMarker==PREVIOUS_ARENA_MARKER or priorArenaMarker==LEGACY_ARENA_MARKER or priorArenaMarker==CHECKPOINT_ARENA_MARKER or priorArenaMarker==PRE_OPEN_WATER_ARENA_MARKER or priorArenaMarker==OPEN_WATER_V1_ARENA_MARKER or priorArenaMarker==OPEN_WATER_V2_ARENA_MARKER or priorArenaMarker==OPEN_WATER_V4_ARENA_MARKER or priorArenaMarker==OPEN_WATER_V6_ARENA_MARKER or priorArenaMarker==OPEN_WATER_V5_ARENA_MARKER or priorArenaMarker==OPEN_WATER_V3_ARENA_MARKER
 local scope
-
-
-
 
 if priorArenaMarker==PRE_OPEN_WATER_ARENA_MARKER or priorArenaMarker==OPEN_WATER_V1_ARENA_MARKER or priorArenaMarker==OPEN_WATER_V2_ARENA_MARKER or priorArenaMarker==OPEN_WATER_V4_ARENA_MARKER or priorArenaMarker==OPEN_WATER_V6_ARENA_MARKER or priorArenaMarker==OPEN_WATER_V5_ARENA_MARKER or priorArenaMarker==OPEN_WATER_V3_ARENA_MARKER then
 scope="recipe-open-water"
@@ -678,7 +638,6 @@ current_stage="arenas",message=refreshMessage,disc_id="GC6E01",disc_region="USA"
 visual_ready=0,audio_ready=hadAudio and 1 or 0,trainer_resolved=hadTrainers and (TrainerExtractor.targetCount or 32) or 0,trainer_total=TrainerExtractor.targetCount or 32}
 local function save()write(mod,"build/state.txt",stateText(state),generated)end
 del(mod,"build/error.txt");del(mod,"build/stage_arenas.pending");del(mod,".cbe-runtime-v2.complete");del(mod,ARENA_RUNTIME_SIDECAR_PATH);del(mod,".cbe-arena-v2.complete");del(mod,".cbe-arena-v3.complete");del(mod,".cbe-arena-v4.complete");del(mod,".cbe-arena-v5.complete");del(mod,".cbe-arena-v6.complete");del(mod,".cbe-arena-v7.complete");del(mod,".cbe-arena-v8.complete");del(mod,".cbe-arena-v9.complete")
-
 
 if not preservePrevious then del(mod,".cbe-arena-v10.complete") end
 save()
@@ -710,7 +669,6 @@ pcall(function()write(mod,"build/error.txt",msg.."\n",nil)end)
 pending(mod,"arenas",msg,nil)
 if preservePrevious then
 
-
 if read(mod,".cbe-arena-v10.complete")~=priorArenaMarker then
 pcall(function()write(mod,".cbe-arena-v10.complete",priorArenaMarker,nil)end)
 end
@@ -719,11 +677,6 @@ del(mod,".cbe-runtime-v2.complete")
 pcall(function()finishManifest(mod,generated)end)
 return {state="ARENA CACHE REPAIR FAILED",visualReady=false,audioReady=hadAudio,message=msg}
 end
-
-
-
-
-
 
 arenaAnimationOnly=function(mod,progress)
 local generated=previousGenerated(mod)
@@ -748,9 +701,6 @@ local msg=tostring(result);state.current_stage="arena_source_animation_metadata_
 return {state="ARENA ANIMATION METADATA REPAIR FAILED",visualReady=false,audioReady=hadAudio,message=msg}
 end
 
-
-
-
 sidecarsOnly=function(mod,progress)
 local generated=previousGenerated(mod)
 local hadAudio=audioReady(mod)
@@ -760,9 +710,6 @@ local function save()write(mod,"build/state.txt",stateText(state),generated)end
 del(mod,"build/error.txt");del(mod,ARENA_RUNTIME_SIDECAR_PATH);del(mod,".cbe-runtime-v2.complete");save()
 local ok,result=pcall(function()
 assert(ArenaBuilder and type(ArenaBuilder.runtimeSidecars)=="function","arena runtime sidecar builder unavailable")
-
-
-
 
 local disc=Disc.open(mod)
 local r=ArenaBuilder.runtimeSidecars(mod,progress,generated,disc);assert(r and r.ready,"arena runtime sidecar build incomplete")
@@ -776,11 +723,6 @@ if ok then return continueIncremental(mod,progress,result) end
 local msg=tostring(result);state.current_stage="arena_runtime_sidecars_failed";state.message=msg;pcall(save);pcall(function()write(mod,"build/error.txt",msg.."\n",nil)end);del(mod,ARENA_RUNTIME_SIDECAR_PATH);del(mod,".cbe-runtime-v2.complete");pcall(function()finishManifest(mod,generated)end)
 return {state="ARENA RUNTIME CACHE REPAIR FAILED",visualReady=false,audioReady=hadAudio,message=msg}
 end
-
-
-
-
-
 
 moveFxOnly=function(mod,progress)
 local generated=previousGenerated(mod)
@@ -796,7 +738,9 @@ local ok,result=pcall(function()
 local disc=Disc.open(mod)
 assert(MoveFXExtractor and type(MoveFXExtractor.extractAllMoves)=="function","full MoveFX extractor unavailable")
 progress("MOVEFX FULL CACHE / 354 MOVES",0,2)
-local fx=MoveFXExtractor.extractAllMoves(mod,disc,progress,generated,{preserveExisting=true})
+local keep={preserveExisting=true}
+local job=resumedMoves or requestMoves(keep);resumedMoves=nil
+local fx=buildMoves(mod,disc,progress,generated,job,keep)
 assert(fx and fx.ready and tonumber(fx.sourceReady)==354 and tonumber(fx.missing)==0,
 ("complete MoveFX bank scan failed (%s/354 ready, %s missing)"):format(
 tostring(fx and fx.sourceReady or 0),tostring(fx and fx.missing or "?")))
@@ -829,9 +773,6 @@ end
 return continueIncremental(mod,progress,result)
 end
 
-
-
-
 transitionOnly=function(mod,progress)
 local generated=previousGenerated(mod)
 local hadAudio=audioReady(mod)
@@ -843,9 +784,7 @@ del(mod,"build/error.txt");del(mod,"build/stage_transition.pending");del(mod,".c
 local ok,result=pcall(function()
 assert(TransitionBuilder and type(TransitionBuilder.run)=="function","transition builder unavailable")
 
-
-
-TransitionBuilder.run(mod,nil,progress,generated,{preserveExisting=true})
+TransitionBuilder.run(mod,Disc.open(mod),progress,generated)
 for _,path in ipairs(TRANSITION_CORE) do assert(exists(mod,path),"generated transition runtime missing: "..path) end
 stage(mod,"transition",generated)
 state.visual_ready=reconcileVisualAggregate(mod,generated) and 1 or 0
@@ -860,10 +799,6 @@ del(mod,".cbe-runtime-v2.complete");pcall(function()finishManifest(mod,generated
 return {state="TRANSITION CACHE REPAIR FAILED",visualReady=false,audioReady=hadAudio,message=msg}
 end
 
-
-
-
-
 continueIncremental=function(mod,progress,lastResult)
 progress=progress or function()end
 if forcedRebuildPlan then
@@ -875,6 +810,8 @@ if forcedRebuildPlan.movefx then forcedRebuildPlan.movefx=nil;return moveFxOnly(
 if forcedRebuildPlan.audio then forcedRebuildPlan.audio=nil;return audioOnly(mod,progress,true) end
 forcedRebuildPlan=nil
 end
+-- The moves take the longest, so they start beside whatever else is missing.
+if not resumedMoves and read(mod,MOVEFX_FULL_PATH)~=PREVIOUS_MOVEFX_FULL_MARKER and not moveFxReady(mod,true) then resumedMoves=requestMoves({preserveExisting=true}) end
 if not arenaReady(mod) then return arenasOnly(mod,progress) end
 if not arenaSourceAnimationReady(mod) then return arenaAnimationOnly(mod,progress) end
 if not trainerIdentityReady(mod) then return trainersOnly(mod,progress) end
@@ -887,8 +824,6 @@ local generated=previousGenerated(mod)
 assert(reconcileVisualAggregate(mod,generated),"visual component transaction incomplete")
 finishManifest(mod,generated)
 end
-
-
 
 if read(mod,MOVEFX_FULL_PATH)==PREVIOUS_MOVEFX_FULL_MARKER then migrateMoveFxMetadata(mod,progress) end
 if not moveFxReady(mod,true) then return moveFxOnly(mod,progress) end
@@ -904,19 +839,8 @@ return {state="READY",runtimeReady=true,visualReady=true,moveFxReady=true,audioR
 message="Persistent generated runtime repaired component-by-component; unrelated valid caches reused.",previous=lastResult}
 end
 
-
-
-
-
-
-
-
-
-
 function B.ensureFormatProbe(mod,progress,force)
 if not (FormatProbe and type(FormatProbe.run)=="function") then return false,"probe unavailable" end
-
-
 
 local wantFormat=force or not exists(mod,"build/format_probe.txt")
 local wantCamera=force or not exists(mod,"build/camera_probe.txt")
@@ -932,8 +856,6 @@ return false,msg
 end
 
 local failures={}
-
-
 
 if wantFormat then
 local ok,err=pcall(FormatProbe.run,mod,disc,progress,nil)
@@ -987,11 +909,6 @@ end
 notify(label,current,total)
 end
 
-
-
-
-
-
 if options.verifiedStartupReady==true and options.forceRebuild~=true then
 return done({state="READY",runtimeReady=true,visualReady=true,moveFxReady=true,
 audioReady=true,audioExhausted=false,portableAudioReady=true,
@@ -1022,10 +939,12 @@ and MoveFXExtractor.faintReturnBanksReady(mod)==true
 local releaseAudioReady=not (V.WazaSfxBuilder and V.WazaSfxBuilder.ensureReleaseAudio)
 or (type(V.WazaSfxBuilder.releaseAudioFastReady)=="function"
 and V.WazaSfxBuilder.releaseAudioFastReady(mod)==true)
-if not (releaseReady and faintReady and releaseAudioReady) then
+local openingReady=TransitionBuilder.ready(mod)
+if not (releaseReady and faintReady and releaseAudioReady and openingReady) then
 local ok,why=pcall(function()
 local paths=previousGenerated(mod);local disc
 MoveFXExtractor.ensureReleaseBanks(mod,function() disc=disc or Disc.open(mod);return disc end,progress,paths)
+if not openingReady then disc=disc or Disc.open(mod);TransitionBuilder.run(mod,disc,progress,paths) end
 if V.WazaSfxBuilder and V.WazaSfxBuilder.ensureReleaseAudio then
 V.WazaSfxBuilder.ensureReleaseAudio(mod,function() disc=disc or Disc.open(mod);return disc end,progress,paths)
 end
@@ -1044,25 +963,21 @@ end
 end)
 if not ok then write(mod,"build/boss_intro_warning.txt",tostring(why),nil) end
 end
-
-
-
-
-
+if not AudioProbe.titleReady(mod) then
+local ok,why=pcall(function()
+local paths=previousGenerated(mod)
+AudioProbe.runTitle(mod,Disc.open(mod),progress,paths)
+finishManifest(mod,paths)
+end)
+if not ok then write(mod,"build/title_song_warning.txt",tostring(why),nil) end
+end
 
 if hasIncrementalState(mod) then return done(continueIncremental(mod,progress)) end
 
-
-
 forcedRebuildPlan=nil
-
-
-
 
 cleanupPrevious(mod)
 for _,p in ipairs({".cbe-runtime-v2.complete",".cbe-visual-v2.complete",".cbe-movefx-full-v1.complete",".cbe-movefx-full-v2.complete",".cbe-movefx-full-v3.complete",MOVEFX_FULL_PATH,".cbe-waza-sfx-v1.complete","build/waza_sfx_v1.complete",".cbe-audio-v1.complete",".cbe-audio-portable-v1.complete",".cbe-audio-portable-v2.complete",".cbe-audio-portable-v3.complete",".cbe-audio-portable-v3.pending",".cbe-audio-portable-v4.complete",".cbe-audio-portable-v4.pending","build/audio_portable_v4.complete","build/audio_portable_v4.migrating",".cbe-audio-portable-v5.complete",".cbe-audio-portable-v5.pending","build/audio_portable_v5.complete","build/audio_portable_v5.migrating",".cbe-audio-portable-v6.complete",".cbe-audio-portable-v6.pending","build/audio_portable_v6.complete","build/audio_portable_v6.migrating",".cbe-audio-portable-v7.complete",".cbe-audio-portable-v7.pending","build/audio_portable_v7.complete","build/audio_portable_v7.migrating",".cbe-audio-portable-v9.complete",".cbe-audio-portable-v9.pending","build/audio_portable_v9.complete","build/audio_portable_v9.migrating","build/audio_portable_v9_assets.lua",".cbe-audio-canonical-v8.complete",".cbe-audio-canonical-v8.pending","build/audio_canonical_v8.complete","build/audio_canonical_v8.migrating","build/audio_canonical_report.txt","build/audio_source_manifest.txt",AUDIO_EXHAUSTED_PATH,".cbe-trainer-identity-v1.complete",".cbe-trainer-identity-v2.complete",".cbe-trainer-identity-v3.complete",".cbe-trainer-identity-v4.complete",".cbe-trainer-identity-v5.complete",".cbe-trainer-identity-v6.complete",".cbe-trainer-identity-v7.complete",".cbe-trainer-identity-v8.complete",".cbe-trainer-identity-v9.complete",".cbe-trainer-identity-v10.complete",".cbe-trainer-identity-v11.complete",".cbe-trainer-identity-v12.complete",".cbe-trainer-identity-v13.complete",".cbe-trainer-identity-v14.complete",".cbe-trainer-identity-v15.complete",".cbe-trainer-identity-v16.complete",".cbe-trainer-identity-v17.complete",".cbe-trainer-identity-v18.complete",".cbe-trainer-identity-v19.complete",ARENA_RUNTIME_SIDECAR_PATH,".cbe-arena-v2.complete",".cbe-arena-v3.complete",".cbe-arena-v4.complete",".cbe-arena-v5.complete",".cbe-arena-v6.complete",".cbe-arena-v7.complete",".cbe-arena-v8.complete",".cbe-arena-v9.complete",".cbe-arena-v10.complete","build/error.txt","build/audio_warning.txt","build/audio_diagnostic.txt","build/audio_portable_report.txt","build/stage_trainers.pending","build/stage_audio.pending"})do del(mod,p)end
-
-
 
 local generated=previousGenerated(mod)
 local state={cache_version=B.cacheVersion,extractor_revision=B.extractorRevision,current_stage="disc",message="Opening validated GC6E01 source",disc_id="GC6E01",disc_region="USA",visual_ready=0,movefx_ready=0,audio_ready=0,trainer_resolved=0,trainer_total=TrainerExtractor.targetCount or 32,trainer_diagnostic="build/trainer_scan.txt"}
@@ -1094,9 +1009,7 @@ write(mod,"build/fsys.lua",string.format("return {count=%d,peopleMembers=%d}\n",
 parc=nil;people=nil;memoryFence()
 state.message="FSYS transport validated";saveState();stage(mod,"fsys",generated)
 
-
-
-
+local moveJob=requestMoves()
 if queue and type(queue.startBackground)=="function"then
 backgroundAudio=queue.startBackground(mod,function()
 local audio,why,osName=attemptRequiredAudio(mod,disc,function(label,c,t)
@@ -1134,7 +1047,7 @@ TransitionBuilder.run(mod,disc,function(label,c,t)update(label,c,t)end,generated
 
 state.current_stage="movefx";state.message="Building all 354 Colosseum Waza move banks";saveState();update("MOVEFX FULL CACHE",6,9)
 assert(MoveFXExtractor and type(MoveFXExtractor.extractAllMoves)=="function","full MoveFX extractor unavailable")
-local fullMoveFx=MoveFXExtractor.extractAllMoves(mod,disc,function(label,c,t)update(label,c,t)end,generated)
+local fullMoveFx=buildMoves(mod,disc,update,generated,moveJob)
 assert(fullMoveFx and fullMoveFx.ready and tonumber(fullMoveFx.sourceReady)==354 and tonumber(fullMoveFx.missing)==0,
 ("complete MoveFX source cache failed (%s/354 ready, %s missing)"):format(
 tostring(fullMoveFx and fullMoveFx.sourceReady or 0),tostring(fullMoveFx and fullMoveFx.missing or "?")))
@@ -1151,19 +1064,11 @@ state.movefx_sfx_ready=tonumber(fullMoveAudio.complete) or 0;state.movefx_sfx_to
 if fullVisual then write(mod,MOVEFX_FULL_PATH,MOVEFX_FULL_MARKER,generated) else del(mod,MOVEFX_FULL_PATH) end
 del(mod,".cbe-movefx-full-v3.complete");del(mod,".cbe-movefx-full-v2.complete");del(mod,".cbe-movefx-full-v1.complete");stage(mod,"movefx",generated);fullMoveFx=nil;fullMoveAudio=nil;memoryFence()
 
-
-
-
 if not trainerReady then
 state.visual_ready=0;state.current_stage="partial_trainers";state.message=("Visual cache completed through arenas/transition; trainer HSD unresolved %d/%d. See %s"):format(state.trainer_total-state.trainer_resolved,state.trainer_total,state.trainer_diagnostic)
 saveState();finishManifest(mod,generated);update("CACHE PARTIAL / TRAINERS PENDING",7,9)
 return {state="CACHE PARTIAL / TRAINERS PENDING",visualReady=false,audioReady=audioReady(mod),files=#disc.files,fsys=fsysCount,trainerResolved=state.trainer_resolved,trainerTotal=state.trainer_total,trainerDiagnostic=state.trainer_diagnostic,trainerFirstError=state.trainer_first_error,trainerSourceError=state.trainer_source_error,message=state.message}
 end
-
-
-
-
-
 
 state.current_stage="verify";state.message="Verifying generated visual runtime";saveState();update("VERIFY VISUAL",7,9)
 for _,p in ipairs(VISUAL_CORE)do assert(exists(mod,p),"generated visual runtime missing: "..p)end
@@ -1255,6 +1160,7 @@ B.visualCore=VISUAL_CORE
 B.audioCore=AUDIO_CORE
 B.hasGeneratedCache=function(mod)return hasIncrementalState(mod)end
 local function additiveStartupReady(mod)
+if not TransitionBuilder.ready(mod) or not AudioProbe.titleReady(mod) then return false end
 if MoveFXExtractor and MoveFXExtractor.ensureReleaseBanks then
 if type(MoveFXExtractor.releaseBanksReady)~="function"
 or MoveFXExtractor.releaseBanksReady(mod)~=true then return false end
@@ -1280,20 +1186,4 @@ function B.resetGenerated(mod)
 assert(GeneratedCacheReset and type(GeneratedCacheReset.reset)=="function","generated cache reset helper unavailable")
 return GeneratedCacheReset.reset(mod)
 end
-function B.wipeGenerated(mod)
-assert(GeneratedCacheReset and type(GeneratedCacheReset.wipeAll)=="function","whole-cache wipe helper unavailable")
-return GeneratedCacheReset.wipeAll(mod)
-end
-B._test={
-expectedMarker=EXPECTED_MARKER,compatibleNewerMarker=COMPATIBLE_NEWER_MARKER,legacyExpectedMarker=LEGACY_EXPECTED_MARKER,compatibleAggregateMarker=compatibleAggregateMarker,
-arenaCore=ARENA_CORE,trainerCore=TRAINER_CORE,transitionCore=TRANSITION_CORE,audioCore=AUDIO_CORE,
-arenaSidecarPath=ARENA_RUNTIME_SIDECAR_PATH,arenaSidecarMarker=ARENA_RUNTIME_SIDECAR_MARKER,
-arenaSourceAnimationPath=ARENA_SOURCE_ANIMATION_PATH,arenaSourceAnimationMarker=ARENA_SOURCE_ANIMATION_MARKER,
-audioRecoveryPath=AUDIO_SOURCE_RECOVERY_PATH,audioRecoveryMarker=AUDIO_SOURCE_RECOVERY_MARKER,
-previousArenaMarker=PREVIOUS_ARENA_MARKER,legacyArenaMarker=LEGACY_ARENA_MARKER,checkpointArenaMarker=CHECKPOINT_ARENA_MARKER,
-openWaterV6ArenaMarker=OPEN_WATER_V6_ARENA_MARKER,openWaterV5ArenaMarker=OPEN_WATER_V5_ARENA_MARKER,openWaterV3ArenaMarker=OPEN_WATER_V3_ARENA_MARKER,openWaterV4ArenaMarker=OPEN_WATER_V4_ARENA_MARKER,openWaterV2ArenaMarker=OPEN_WATER_V2_ARENA_MARKER,openWaterV1ArenaMarker=OPEN_WATER_V1_ARENA_MARKER,preOpenWaterArenaMarker=PRE_OPEN_WATER_ARENA_MARKER,
-trainerReady=trainerIdentityReady,arenaReady=arenaReady,arenaSourceAnimationReady=arenaSourceAnimationReady,captureReady=captureSourceReady,transitionReady=transitionReady,
-visualComponentsReady=visualComponentsReady,visualReady=visualReady,hasIncrementalState=hasIncrementalState,
-cleanupPrevious=cleanupPrevious,previousGenerated=previousGenerated,
-}
 return B

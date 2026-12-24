@@ -8,8 +8,6 @@ local modRef=nil
 local randomBattleTheme=nil
 local missingWarned={}
 
-
-
 local THEMES={
 {id="normal",label="NORMAL BATTLE",seq="battle5",song="COLOSSEUM_ENV_NORMAL",intro="assets/audio/themes/normal_battle_intro.wav",loop="assets/audio/themes/normal_battle_loop.wav"},
 {id="first",label="FIRST BATTLE",seq="battle8",song="COLOSSEUM_ENV_FIRST",intro="assets/audio/themes/first_battle_intro.wav",loop="assets/audio/themes/first_battle_loop.wav"},
@@ -28,6 +26,8 @@ pokemon_center={id="pokemon_center",label="POKEMON CENTER",song="COLOSSEUM_ENV_P
 intro="assets/audio/environment/pokemon_center_intro.wav",loop="assets/audio/environment/pokemon_center_loop.wav"},
 mt_battle_lobby={id="mt_battle_lobby",label="COLOSSEUM MAIN MENU / MT. BATTLE SETUP",song="COLOSSEUM_ENV_MT_BATTLE_LOBBY",
 intro="assets/audio/environment/mt_battle_main_menu_intro.wav",loop="assets/audio/environment/mt_battle_main_menu_loop.wav"},
+title={id="title",label="TITLE SCREEN",song="COLOSSEUM_ENV_TITLE",
+intro="assets/audio/title/title_song.wav",loop="assets/audio/title/title_song.wav"},
 }
 local OPTIONS={{id="random",label="RANDOM"}}
 for _,t in ipairs(THEMES) do OPTIONS[#OPTIONS+1]=t end
@@ -45,8 +45,6 @@ if hit~=nil then return hit or nil end
 local bytes,readErr=GeneratedAssets.read(asset)
 if type(bytes)~="string" then fileDataCache[asset]=false;return nil,readErr end
 
-
-
 if #bytes<44 or bytes:sub(1,4)~="RIFF" or bytes:sub(9,12)~="WAVE" then
 fileDataCache[asset]=false;return nil,"generated WAV failed RIFF/WAVE validation"
 end
@@ -61,9 +59,6 @@ end
 local function assetPath(_,asset) return assetData(asset) end
 local function themeCached(theme)
 if not theme then return false end
-
-
-
 
 return GeneratedAssets.exists(theme.intro) and GeneratedAssets.exists(theme.loop)
 end
@@ -109,10 +104,6 @@ if reason=="pokecenter" or reason=="pokemon_center" then return true end
 end
 if not centerSong then return false end
 
-
-
-
-
 local mapId=type(ctx)=="table" and ctx.mapId or nil
 if mapId==nil and game and game.overworld and game.overworld.map then
 mapId=game.overworld.map.id
@@ -122,7 +113,6 @@ end
 local function settings(game)
 if not (game and game.save) then return {music="normal"} end
 local s=game.save.colosseumBattle;if type(s)~="table" then s={};game.save.colosseumBattle=s end
-
 
 if s.music=="colosseum" or s.music=="wild" or s.music=="trainer" or s.music=="gym" then s.music="normal" end
 if not BY_ID[s.music] then s.music="normal" end
@@ -145,8 +135,6 @@ if not songs then installed=false;return false,0 end
 local available=0
 for _,theme in ipairs(THEMES) do if themeCached(theme) then available=available+1 end end
 installed=available>0
-
-
 
 local mode=settings(game).music
 if mode~="random" and mode~="original" then
@@ -193,8 +181,8 @@ if hookInstalled then return installed end
 if not (mod and mod.hooks and type(mod.hooks.wrap)=="function") then return false end
 mod.hooks:wrap("music.select",function(next,song,ctx)
 local selected=next(song,ctx);local game=(modRef and modRef.game) or gameRef
-
-
+-- Another mod has already chosen a song of its own for this moment; it stays.
+if selected~=song then return selected end
 
 if optionEnabled("colosseumPokemonCenterMusic",true)
 and (pokemonCenterRequest(selected,ctx,game) or pokemonCenterRequest(song,ctx,game)) then
@@ -238,6 +226,10 @@ local data=game.data
 if not data then return false,"game data unavailable" end
 NativeMusic.play(data,theme.song,true,{reason="mt_battle_lobby"})
 return true
+end
+-- The name under which the game can play the title song, once it has been made from the disc.
+function M.titleSong(game)
+return registerEnvironment(game,ENVIRONMENT.title) and ENVIRONMENT.title.song or nil
 end
 function M.restoreOverworldMusic(game)
 game=game or gameRef

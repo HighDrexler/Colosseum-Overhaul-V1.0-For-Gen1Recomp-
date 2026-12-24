@@ -24,7 +24,6 @@ local statusMove=opts.statusMove==true or (spec.phaseSelection and spec.phaseSel
 local key=table.concat({tostring(moveId or ''),tostring(dex or ''),tostring(sourceModelId or ''),stage,tostring(damagePhase or ''),tostring(explicit or ''),tostring(statusMove)},':')
 memo[source]=memo[source] or setmetatable({},{__mode='v'})
 
-
 local models=moveRow(source.retailModelPhasesByMove,moveId);local forms=moveRow(source.retailFormPhasesByMove,moveId)
 local blockers=moveRow(source.retailModelOverrideBlockersByMove,moveId)
 local cached=memo[source][key];local refs=cached and cached.selectionRefs
@@ -39,9 +38,6 @@ if not attack and stage=='charge' then attack=named(phases,'special') or named(p
 local row=V and V.ColosseumDex and V.ColosseumDex.species and V.ColosseumDex.species[dex]
 local species=row and row[1]
 if not attack and stage~='charge' and dex then
-
-
-
 
 local byMove=type(source.retailModelPhasesByMove)=="table" and source.retailModelPhasesByMove or nil
 local byDex=byMove and moveId and (byMove[moveId] or byMove[tostring(moveId)]) or nil
@@ -68,15 +64,10 @@ if not attack and not retailModelBlocker then
 for _,name in ipairs({'attack','all','special','sp1'})do attack=named(phases,name);if attack then break end end
 end
 
-
 local damage=damagePhase and P.role(damagePhase)=='damage' and named(phases,tostring(damagePhase):lower())
 damage=damage or named(phases,'damage') or named(phases,'status')
 
-
-
-
 if not damage and statusMove and stage~='charge' then damage=named(phases,'sp1') end
-
 
 if not attack and not retailModelBlocker and #phases==1 and P.role(phases[1].name)=='attack' then attack=phases[1] end
 local selected,keep={},{}
@@ -84,7 +75,6 @@ for _,phase in ipairs({attack or false,damage or false})do
 if phase then selected[#selected+1]=phase;keep[tostring(phase.name or phase.phase or 'all'):lower()]=true end
 end
 local out={};for k,v in pairs(source)do out[k]=v end
-
 
 out.moveId=moveId or source.moveId
 out.wazaPhases=selected;out.sourceSpec=source

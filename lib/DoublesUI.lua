@@ -1,6 +1,3 @@
-
-
-
 local T=...
 local U={version=1,presentationVersion=3,compatibilityVersion=1,itemApiVersion=1,abilityApiVersion=1,states={}}
 local function service()
@@ -8,7 +5,6 @@ local provider=T.mod
 if type(T.findCBE)=="function" then
 provider=T.findCBE()
 elseif provider and not (provider.exports and provider.exports.doubles) and type(provider.find)=="function" then
-
 
 local ok,found=pcall(provider.find,"COLOSSEUM_BATTLE_ENVIRONMENTS")
 if not ok or not found then ok,found=pcall(provider.find,provider,"COLOSSEUM_BATTLE_ENVIRONMENTS") end
@@ -38,10 +34,6 @@ end
 local function rowFor(s,id)
 for _,row in ipairs(s.slots or {}) do if row.id==id then return row end end
 end
-
-
-
-
 
 function U.hudRow(row)
 local position=row.position or 1
@@ -75,7 +67,6 @@ local m=u.move;local t=m and s.targets and s.targets[m.index]
 return t and t.ids or {},t and t.mode
 end
 
-
 function U.defaultTargetIndex(s,ids)
 local best,bestScore=1,nil
 for i,id in ipairs(ids or {}) do
@@ -87,7 +78,6 @@ end
 end
 return best
 end
-
 
 function U.partyColumns(s)
 local left={{id='player-left'},{id='player-right'}};local active={};local right={}
@@ -140,7 +130,6 @@ local other=p.left and 1 or 2;local dest=lists[other]
 if other==column then return end
 if #dest>0 then
 
-
 local y=column==1 and (at==1 and .25 or .75) or ((at-.5)/math.max(1,#lists[2]))
 local i=clamp(math.floor(y*#dest)+1,1,#dest);u.index=dest[i]
 end
@@ -150,7 +139,6 @@ elseif p.down then
 if at<#lists[column] then u.index=lists[column][at+1] else u.index=0 end
 end
 end
-
 
 function U.targetNavigate(s,u,p)
 local ids=targets(s,u);if #ids==0 then return end
@@ -237,10 +225,10 @@ if p.b then
 u.error=nil
 if u.page=='item-moves' then u.page='item-party';u.index=u.itemPartyIndex or 0
 elseif u.page=='item-party' then u.page='bag';u.index=u.bagIndex or 1
-elseif u.page=='bag' then u.page='commands';u.index=3;u.item=nil
+elseif u.page=='bag' then u.page='commands';u.index=2;u.item=nil
 elseif u.page=='targets' then u.page='moves';u.index=u.move.index>0 and u.move.index or 1
 elseif u.page=='party' and s.phase=='replace' then u.error='Choose a replacement before continuing.'
-elseif u.page~='commands' then u.page='commands';u.index=1
+elseif u.page~='commands' then u.index=u.page=='party' and 3 or 1;u.page='commands'
 else send(api,s,u,request(s,'cancel')) end
 return
 end
@@ -248,11 +236,11 @@ if not p.a then return end
 if u.page=='commands' then
 if u.index==1 then u.page='moves';u.index=1
 elseif u.index==2 then
+if not bagEnabled(s) then u.error='The Bag cannot be used in this battle.'
+else u.page='bag';u.index=1;u.bagOffset=0 end
+elseif u.index==3 then
 if s.switchLocked then u.error='This Pokemon cannot switch.'
 else u.page='party';u.index=firstReserve(s);u.reserveOffset=0 end
-elseif u.index==3 then
-if not bagEnabled(s) then u.error='This CBE controller does not provide battle items.'
-else u.page='bag';u.index=1;u.bagOffset=0 end
 else u.error='No running from a trainer battle.' end
 elseif u.page=='bag' then
 local item=s.items and s.items[u.index]
@@ -291,7 +279,7 @@ if not ids[u.index] then u.error='Choose an available target.';return end
 local r=request(s,'move');r.moveIndex=u.move.index;r.target=ids[u.index];send(api,s,u,r)
 elseif u.page=='party' then
 if u.index==0 then
-if s.phase=='replace' then u.error='Choose a replacement before continuing.' else u.page='commands';u.index=2 end
+if s.phase=='replace' then u.error='Choose a replacement before continuing.' else u.page='commands';u.index=3 end
 return
 end
 local mon
@@ -310,7 +298,6 @@ return (tostring(t or ''):gsub('{[Pp][Rr][Oo][Mm][Pp][Tt]}',''):gsub('{[Dd][Oo][
 :gsub('[\1-\31]',' '):gsub(' +',' '))
 end
 local ivory={.94,.94,.85,1}
-local dim={.55,.59,.55,1}
 local metricFonts=setmetatable({}, {__mode='k'})
 local metricStats={hits=0,misses=0,resets=0}
 local function textMetrics(f,str)
@@ -327,9 +314,6 @@ if cache.count>=512 then cache.rows={};cache.count=0;metricStats.resets=metricSt
 cache.rows[str]={width,height,top};cache.count=cache.count+1;metricStats.misses=metricStats.misses+1
 return width,height,top
 end
-function U.performanceStatus()
-return {metricHits=metricStats.hits,metricMisses=metricStats.misses,metricResets=metricStats.resets,metricLimitPerFont=512}
-end
 local function label(g,value,x,y,w,h,size,color,align)
 local str=clean(value);local f=T.font(math.max(11,size));local fw,fh,top=textMetrics(f,str)
 local scale=math.min(1,math.max(0,w)/math.max(1,fw),math.max(0,h)/math.max(1,fh))
@@ -337,8 +321,6 @@ g.setFont(f);g.setColor(color or ivory)
 if align=='right' then x=x+w-fw*scale elseif align=='center' then x=x+(w-fw*scale)/2 end
 g.print(str,math.floor(x+.5),math.floor(y+(h-fh*scale)/2-top*scale+.5),0,scale,scale)
 end
-
-
 
 local function partyMetrics(value,size,sc)
 local height=math.max(7,(tonumber(size) or 2)*sc*1.15)
@@ -356,67 +338,6 @@ local g=love.graphics;g.push('all');g.origin()
 label(g,value,ox+x*sc,oy+y*sc,(width or 160)*sc,height,fontSize,color,align)
 g.pop()
 end
-local function uiColor(g,role,r,green,b,a)
-if T.setUIColor then return T.setUIColor(role,r,green,b,a) end
-return g.setColor(r,green,b,a)
-end
-local function panel(g,x,y,w,h,u)
-if T.panel then T.panel(x,y,w,h,u)
-else uiColor(g,'surface',.095,.11,.105,.94);g.rectangle('fill',x,y,w,h) end
-end
-local function pointer(g,x,y,h,u)
-if T.selector then T.selector(x,y,h,u) else
-uiColor(g,'accent',.9,.23,.13,1);g.polygon('fill',x,y+h*.28,x+7*u,y+h*.5,x,y+h*.72)
-end
-end
-function U.layout(w,h,page,mobile)
-local u=clamp(math.min(w/1280,h/720),.65,1.65)
-local margin=clamp(24*u,10,40)
-local totalW=math.min(322*u,(w-margin*3)/2)
-local narrow=w<640
-local ch=narrow and math.max(53,62*u) or clamp(51*u,40,82)
-local pod=math.min(ch,totalW*.26)
-local cardW=totalW-pod-4*u
-local expH=math.max(7,9*u)
-local gap=math.max(expH+5*u,17*u)
-local rows=page=='party' and 3 or 2
-local menuH=page=='bag' and clamp(214*u,140,285) or page=='targets' and clamp(57*u,50,94) or clamp((page=='commands' and 100 or rows*46+18)*u,100,225)
-local menuW=math.min(w-margin*2,(page=='commands' and 690 or 820)*u)
-local bottom=margin
-if h>w or mobile then bottom=math.max(bottom,h*.24) end
-local menuY=math.max(margin+2*(ch+gap)+34,h-bottom-menuH)
-if menuY+menuH>h-margin then menuY=h-margin-menuH end
-return {u=u,margin=margin,totalW=totalW,cardW=cardW,pod=pod,ch=ch,gap=gap,expH=expH,narrow=narrow,
-menu={x=(w-menuW)/2,y=menuY,w=menuW,h=menuH},w=w,h=h}
-end
-function U.cardBounds(row,L)
-local u=L.u;local left=row.side=='player'
-local allX=left and L.margin or L.w-L.margin-L.totalW
-return {x=left and allX or allX+L.pod+4*u,
-px=left and allX+L.cardW+4*u or allX,
-y=L.margin+(U.hudRow(row)-1)*(L.ch+L.gap),w=L.cardW,h=L.ch}
-end
-function U.visibility(s,page,selectedTarget)
-local out={}
-
-if (page=='party' or page=='item-party') and (s.phase=='command' or s.phase=='replace') then return out end
-if s.phase=='command' then
-for _,row in ipairs(s.slots or {}) do if not row.empty then out[row.id]=true end end
-elseif s.phase=='replace' then
-for _,row in ipairs(s.slots or {}) do if row.side=='player' and not row.empty then out[row.id]=true end end
-else
-local e=s.presentation
-if e and e.kind=='move' then
-for _,impact in ipairs(e.impacts or {}) do out[impact.slot]=true end
-end
-if e and (e.kind=='send' or e.kind=='damage' or e.kind=='heal' or e.kind=='status' or e.kind=='faint') and e.subject then out[e.slot]=true end
-end
-return out
-end
-local function hpColor(g,ratio)
-if ratio>.5 then g.setColor(.19,.78,.31,1)
-elseif ratio>.2 then g.setColor(.96,.70,.09,1) else g.setColor(.9,.22,.17,1) end
-end
 local statusNames={POISON='PSN',POISONED='PSN',TOXIC='TOX',BURN='BRN',BURNED='BRN',PARALYZE='PAR',PARALYSIS='PAR',PARALYZED='PAR',SLEEP='SLP',ASLEEP='SLP',FREEZE='FRZ',FROZEN='FRZ',FAINTED='FNT'}
 function U.status(row)
 if not row.egg and not row.empty and (tonumber(row.hp) or 1)<=0 then return 'FNT' end
@@ -424,36 +345,12 @@ local value=row.status
 if not value or value==0 or value=='' or value=='OK' then return nil end
 value=tostring(value):upper();return statusNames[value] or value
 end
-local function chip(g,value,x,y,w,h,u,rgb)
-rgb=rgb or {.38,.50,.47}
-g.setColor(rgb[1]*.30,rgb[2]*.30,rgb[3]*.30,.98);g.rectangle('fill',x,y,w,h,2*u,2*u)
-g.setColor(rgb[1],rgb[2],rgb[3],.95);g.setLineWidth(math.max(1,.7*u));g.rectangle('line',x,y,w,h,2*u,2*u)
-label(g,value,x+2*u,y,w-4*u,h,9*u,ivory,'center')
-end
 function U.expRatio(game,row,generation)
 if T.experience then
 local ratio=T.experience(game,row.portrait or row.display or {},generation)
 if type(ratio)=='number' and ratio==ratio then return clamp(ratio,0,1) end
 end
 return 0
-end
-local function drawExp(game,g,row,b,L,generation)
-local u=L.u;local x,y,w,h=b.x+11*u,b.y+b.h-1*u,b.w-27*u,L.expH
-g.setColor(.055,.070,.068,.98);g.polygon('fill',x,y,x+w,y,x+w-4*u,y+h,x-4*u,y+h)
-g.setColor(.24,.29,.29,1);g.setLineWidth(math.max(1,.7*u));g.line(x,y+h,x+w-4*u,y+h)
-local tag=math.min(27*u,w*.20)
-label(g,'EXP',x+2*u,y,w*.19,h,7*u,{.52,.69,.92,1})
-local bx=x+tag;local by=y+h*.30;local bw=math.max(1,w-tag-6*u);local bh=math.max(2,h*.4)
-g.setColor(.10,.16,.19,1);g.rectangle('fill',bx,by,bw,bh)
-g.setColor(.20,.52,.92,1);g.rectangle('fill',bx,by,bw*U.expRatio(game,row,generation),bh)
-end
-local function targetRing(g,b,u,ally)
-local rgb=ally and {.23,.81,1} or {1,.40,.17}
-local x,y,w,h=b.x-2*u,b.y-2*u,b.w+4*u,b.h+4*u
-local bevel=10*u
-local points={x+bevel,y,x+w-bevel,y,x+w,y+bevel,x+w-5*u,y+h,x+bevel,y+h,x,y+h-bevel,x,y+bevel}
-g.setLineWidth(math.max(5,6*u));g.setColor(rgb[1],rgb[2],rgb[3],.21);g.polygon('line',points)
-g.setLineWidth(math.max(2,2*u));g.setColor(rgb[1],rgb[2],rgb[3],1);g.polygon('line',points)
 end
 function U.displayHP(row,event)
 local hp=tonumber(row.hp) or 0
@@ -468,78 +365,106 @@ hp=event.previousHP+(hp-event.previousHP)*t
 end
 return hp
 end
-local function drawCard(game,g,row,L,commandOwner,targeted,event,generation)
-local u=L.u;local left=row.side=='player';local b=U.cardBounds(row,L)
-local x,px,y,w,h=b.x,b.px,b.y,b.w,b.h
-if T.plate then T.plate(x,y,w,h,row.side,math.min(u,h/55)) else panel(g,x,y,w,h,u) end
-if T.pod then T.pod(px,y,L.pod,math.min(u,L.pod/60)) else panel(g,px,y,L.pod,L.pod,u) end
-local mon=row.portrait or {species=row.species,level=row.level}
-if T.portrait then
-local ok,drawn=pcall(T.portrait,game,mon,px+1.8*u,y+1.8*u,L.pod-3.6*u,L.pod-3.6*u)
-if (not ok or not drawn) and T.spritePortrait then pcall(T.spritePortrait,game,mon,px+1.8*u,y+1.8*u,L.pod-3.6*u,L.pod-3.6*u) end
+-- A battler has a panel from the moment it lands until it has fainted, exactly
+-- like a native double battle. Slots whose replacement is still queued stay empty.
+function U.cardVisible(s,row)
+if row.empty or row.unsent then return false end
+if (tonumber(row.hp) or 0)>0 then return true end
+local e=s.presentation
+if not e then return false end
+if e.slot==row.id and (e.kind=='damage' or e.kind=='faint') then return true end
+for _,impact in ipairs(e.impacts or {}) do if impact.battlerId==row.battlerId then return true end end
+return false
 end
-if T.podOverlay then T.podOverlay(px,y,L.pod,math.min(u,L.pod/60)) end
-if commandOwner and not targeted then pointer(g,px+L.pod*.44,y-8*u,7*u,u) end
-local pad=clamp(12*u,6,20);local inner=w-pad*2
-local headerH=h*(L.narrow and .23 or .31);local levelW=clamp(inner*.27,26,54*u)
-label(g,row.name,x+pad,y+4*u,inner-levelW-4*u,headerH,15*u)
-label(g,'Lv '..tostring(row.level or '?'),x+w-pad-levelW,y+4*u,levelW,headerH,13*u,nil,'right')
-local hp=U.displayHP(row,event)
-local ratio=clamp(hp/math.max(1,row.maxHP or 1),0,1)
-local hpY=y+h*(L.narrow and .37 or .47);local hpH=math.max(3,6*u);local tag=math.min(23*u,inner*.17)
-label(g,'HP',x+pad,hpY-2*u,tag-3*u,hpH+4*u,9*u,{.88,.75,.35,1})
-g.setColor(.045,.06,.055,1);g.rectangle('fill',x+pad+tag-1,hpY-1,inner-tag+2,hpH+2)
-hpColor(g,ratio);g.rectangle('fill',x+pad+tag,hpY,(inner-tag)*ratio,hpH)
-local detailY=y+h*(L.narrow and .57 or .71);local detailH=math.max(8,h*(L.narrow and .20 or .22))
-local st=U.status{hp=hp,status=row.status,empty=row.empty}
-local typeNames=row.types
-if (not typeNames or #typeNames==0) and T.types then typeNames=T.types(game,row) end
-typeNames=typeNames or {}
-local count=math.min(2,#typeNames);local gap=3*u
-local detailW=(left and not L.narrow) and inner*.65 or inner
-local statusW=st and math.min(26*u,detailW*.26) or 0
-local tx=x+pad
-if st then chip(g,st,tx,detailY,statusW,detailH,u,{.96,.63,.25});tx=tx+statusW+gap end
-local available=math.max(0,detailW-statusW-(st and gap or 0))
-local tw=count>0 and math.min(57*u,(available-gap*(count-1))/count) or 0
-for i=1,count do
-local name=typeLabel(typeNames[i],'')
-chip(g,name,tx,detailY,tw,detailH,u,T.typeColors and T.typeColors[name]);tx=tx+tw+gap
+local function balls(party)
+if not party or #party==0 then return nil end
+local out={}
+for i=1,6 do
+local m=party[i]
+out[i]=m and not m.egg and ((tonumber(m.hp) or 0)>0 and 1 or 0) or false
 end
-if left then
-local hy=L.narrow and y+h*.81 or detailY;local hh=L.narrow and h*.16 or detailH
-local hw=L.narrow and inner or inner*.33
-label(g,math.floor(hp+.5)..' / '..tostring(row.maxHP or 1),x+w-pad-hw,hy,hw,hh,10*u,nil,'right')
-drawExp(game,g,row,b,L,generation)
+return out
 end
-if row.committed then
-label(g,'OK',px+L.pod*.50,y+L.pod*.70,L.pod*.35,L.pod*.22,8*u,{.50,1,.64,1},'center')
+local function moveRow(name,kind,pp,max,enabled)
+return {name=clean(name),type=typeLabel(kind,''),pp=pp or 0,max=max or 0,enabled=enabled}
 end
-if targeted then targetRing(g,b,u,left) end
+-- Emerald prints text a glyph at a time; the doubles queue already knows how
+-- long each line has been up, so reveal from that instead of keeping a timer.
+local function reveal(text,elapsed)
+local n=math.floor((tonumber(elapsed) or 99)*70)+1;local out={}
+for ch in text:gmatch('[%z\1-\127\194-\244][\128-\191]*') do
+if n<=0 then break end
+out[#out+1]=ch;n=n-1
 end
-local function getRows(s,u)
-local rows={}
+return table.concat(out)
+end
+function U.view(game,s,u)
+local choosing=s.phase=='command' or s.phase=='replace'
+local ids=targets(s,u);local selected=choosing and u.page=='targets' and ids[u.index]
+local view={double=true,cards={},party=s.partyBalls and {player=balls(s.partyBalls.player),enemy=balls(s.partyBalls.enemy)} or nil}
+for _,row in ipairs(s.slots or {}) do
+if U.cardVisible(s,row) then
+local id,committed=row.id,row.committed;local event=not choosing and s.presentation or nil
+if event and event.subject and event.slot==id then row=event.subject end
+local hp=U.displayHP(row,event);local max=row.maxHP or 1
+local names=row.types
+if (not names or #names==0) and T.types then names=T.types(game,row) end
+local types={}
+for i=1,math.min(2,#(names or {})) do types[i]=typeLabel(names[i],'') end
+view.cards[#view.cards+1]={side=row.side,row=U.hudRow(row)-1,name=clean(row.name),
+gender=row.gender,level=row.level,hp=hp,max=max,ratio=hp/math.max(1,max),
+exp=row.side=='player' and U.expRatio(game,row,s.nativeRules) or nil,
+status=U.status{hp=hp,status=row.status,empty=row.empty},types=types,
+mon=row.portrait or {species=row.species,level=row.level},
+owner=choosing and u.page~='targets' and id==s.commandSlot,targeted=id==selected,committed=committed}
+end
+end
+if not choosing then
+local text=clean(s.presentation and s.presentation.text or (s.phase=='fault' and s.message) or '')
+if s.phase=='fault' then view.notice='B: restore the encounter as a single battle' end
+if text~='' then
+view.mode='message'
+view.message={text=reveal(text,s.presentation and s.presentation.elapsed),source=text}
+end
+return view
+end
+view.notice=u.error
 if u.page=='commands' then
-rows={{label='FIGHT',enabled=true},{label='POKéMON',enabled=not s.switchLocked},
-{label='BAG',enabled=bagEnabled(s)},{label='RUN',enabled=false}}
+view.mode='menu'
+view.menu={labels=T.hud().COMMANDS,index=u.index,enabled={true,bagEnabled(s),not s.switchLocked,false}}
+elseif u.page=='moves' or u.page=='targets' then
+view.mode=u.page=='targets' and 'target' or 'moves'
+local rows={}
+for i,m in ipairs(s.moves or {}) do rows[i]=moveRow(m.name,m.type,m.pp,m.maxPP or m.maxPp,m.enabled) end
+view.moves={rows=rows,index=u.page=='targets' and u.move and u.move.index or u.index}
+if selected then
+local target=rowFor(s,selected)
+view.moves.target=target and clean(target.name) or nil
+view.moves.ally=target and target.side=='player'
+end
 elseif u.page=='item-moves' then
-local mon=partyFor(s,u.itemPartyIndex)
-for _,m in ipairs(mon and mon.moves or {}) do
-rows[#rows+1]={label=m.name or m.id,detail='RESTORE PP',right='PP '..(m.pp or 0)..'/'..(m.maxPP or m.maxPp or '?'),
-enabled=(m.pp or 0)<(m.maxPP or m.maxPp or math.huge)}
+local mon=partyFor(s,u.itemPartyIndex);local item=itemFor(s,u);local rows={}
+for i,m in ipairs(mon and mon.moves or {}) do
+rows[i]=moveRow(m.name or m.id,'',m.pp,m.maxPP or m.maxPp,(m.pp or 0)<(m.maxPP or m.maxPp or math.huge))
 end
-elseif u.page=='moves' then
-for _,m in ipairs(s.moves or {}) do
-rows[#rows+1]={label=m.name,detail=typeLabel(m.type,''),right='PP '..(m.pp or 0)..'/'..(m.maxPP or 0),enabled=m.enabled}
+view.mode='moves';view.moves={rows=rows,index=u.index,label='RESTORE'}
+view.notice=u.error or clean(item and (item.name or item.id))..' / '..clean(mon and mon.name)
+elseif u.page=='bag' then
+local offset,_,total=U.bagWindow(s,u);local rows={}
+for i,item in ipairs(s.items or {}) do
+local n=tonumber(item.available) or 0
+rows[i]={label=clean(item.name or item.id),detail=n>0 and 'x '..n or 'RESERVED',enabled=n>0}
 end
+view.mode='list'
+view.list={rows=rows,index=u.index,first=offset,visible=6,empty='No usable battle items.',
+footer='A  Choose     B  Commands'..(total>0 and '     '..u.index..' / '..total or '')}
 end
-return rows
+return view
 end
 function U.partyState(s,u)
 local cards,total,offset=U.partyCards(s,u)
 local party={};local labels={}
 for _,m in ipairs(s.party or {}) do
-
 
 party[m.index]=m.display or {species=m.species,nickname=m.name,level=m.level,hp=m.hp,maxHp=m.maxHP,
 stats={hp=m.maxHP},status=m.status,isEgg=m.egg,moves={}}
@@ -568,108 +493,17 @@ U.activeBattleId=s.battleId
 local u=state(s)
 if T.displayCompat then s=T.displayCompat.enrich(game,battle,s,u.page) end
 local g=love.graphics;local w,h=g.getDimensions()
-local mobile=T.mobile and T.mobile() or false
-local L=U.layout(w,h,u.page,mobile);local unit=L.u
 local choosing=s.phase=='command' or s.phase=='replace'
-local ids=targets(s,u);local selectedTarget=u.page=='targets' and ids[u.index]
-local visible=U.visibility(s,u.page,selectedTarget)
 g.push('all');g.origin();g.setShader();g.setScissor()
-if choosing and (u.page=='party' or u.page=='item-party') then
+if choosing and (u.page=='party' or u.page=='item-party') and T.party then
 g.setColor(0,.015,.02,.28);g.rectangle('fill',0,0,w,h)
-if T.party then
 T.party(game,U.partyState(s,u))
-else
-panel(g,L.menu.x,L.menu.y,L.menu.w,L.menu.h,unit)
-label(g,'Party renderer unavailable. Press B to return.',L.menu.x+12,L.menu.y+10,L.menu.w-24,L.menu.h-20,16*unit)
-end
 g.pop();return true
 end
-for _,row in ipairs(s.slots or {}) do
-if visible[row.id] then
-local event=s.presentation
-if not choosing and event and event.subject and event.slot==row.id then row=event.subject end
-drawCard(game,g,row,L,u.page~='targets' and row.id==s.commandSlot,row.id==selectedTarget,not choosing and event or nil,s.nativeRules)
+local ok,out=pcall(function() return T.hud().draw(T.context(game),w,h,U.view(game,s,u)) end)
+g.pop()
+if not ok then error(out,0) end
+U.lastLayout=out
+return true
 end
-end
-local box=L.menu
-if choosing then
-panel(g,box.x,box.y,box.w,box.h,unit)
-local active=rowFor(s,s.commandSlot)
-local title=active and active.name or ''
-if u.page=='targets' then title=(u.move and u.move.name or 'MOVE')..' / TARGET'
-elseif u.page=='bag' then title='BAG / '..title
-elseif u.page=='item-moves' then
-local item=itemFor(s,u);local mon=partyFor(s,u.itemPartyIndex)
-title=clean(item and (item.name or item.id))..' / '..clean(mon and mon.name)
-end
-local tabW=math.min(box.w*.64,math.max(170*unit,T.font(12*unit):getWidth(title)*.5+35*unit))
-uiColor(g,'surface',.19,.21,.19,.98);g.polygon('fill',box.x+15*unit,box.y,box.x+25*unit,box.y-17*unit,box.x+tabW,box.y-17*unit,box.x+tabW+12*unit,box.y)
-label(g,title,box.x+35*unit,box.y-17*unit,tabW-30*unit,16*unit,12*unit)
-label(g,s.commandSlot and (s.commandSlot:find('left') and 'LEFT' or 'RIGHT') or '',box.x+box.w-90*unit,box.y-16*unit,65*unit,15*unit,10*unit,dim,'right')
-if u.page=='bag' then
-local offset,visible,total=U.bagWindow(s,u)
-local pad=16*unit;local footer=24*unit;local contentH=box.h-pad-footer
-local rowH=contentH/6;local listW=box.w-pad*2-9*unit
-for i=1,visible do
-local index=offset+i;local item=s.items[index];local y=box.y+pad/2+(i-1)*rowH
-if index==u.index then
-uiColor(g,'selection',.34,.37,.32,.79);g.rectangle('fill',box.x+pad,y,listW,rowH-2*unit)
-pointer(g,box.x+pad-10*unit,y,rowH-2*unit,unit)
-end
-local available=tonumber(item.available) or 0
-local info=available>0 and ('x '..available) or 'RESERVED'
-local infoW=math.min(95*unit,listW*.30)
-label(g,item.name or item.id,box.x+pad+5*unit,y,listW-infoW-10*unit,rowH-2*unit,17*unit,available>0 and ivory or dim)
-label(g,info,box.x+pad+listW-infoW-5*unit,y,infoW,rowH-2*unit,12*unit,available>0 and ivory or dim,'right')
-end
-if total==0 then label(g,'No usable battle items.',box.x+pad,box.y+pad,listW,contentH,17*unit,dim,'center') end
-if total>6 then
-local trackX=box.x+box.w-10*unit;local trackY=box.y+pad/2
-g.setColor(.20,.24,.22,1);g.rectangle('fill',trackX,trackY,3*unit,contentH)
-g.setColor(.72,.76,.66,1);g.rectangle('fill',trackX,trackY+contentH*offset/total,3*unit,contentH*6/total)
-end
-label(g,'A: choose   B: commands',box.x+pad,box.y+box.h-footer,listW*.76,footer,11*unit,dim)
-label(g,total>0 and (u.index..' / '..total) or '0 / 0',box.x+pad+listW*.76,box.y+box.h-footer,listW*.24,footer,11*unit,dim,'right')
-elseif u.page=='targets' then
-local target=rowFor(s,selectedTarget);local ally=target and target.side=='player'
-local color=ally and {.23,.81,1,1} or {1,.53,.29,1}
-label(g,target and target.name or 'Choose a target',box.x+22*unit,box.y+8*unit,box.w*.58,box.h*.40,20*unit,color)
-label(g,ally and 'ALLY / FRIENDLY FIRE' or 'OPPONENT',box.x+22*unit,box.y+box.h*.60,box.w*.55,box.h*.24,10*unit,color)
-label(g,'A: confirm   B: moves',box.x+box.w*.59,box.y+box.h*.20,box.w*.37,box.h*.30,12*unit,ivory,'right')
-label(g,'Choose the highlighted HP panel',box.x+box.w*.55,box.y+box.h*.60,box.w*.41,box.h*.24,10*unit,dim,'right')
-else
-local rows=getRows(s,u);local rowCount=math.max(2,math.ceil(#rows/2))
-local padX=clamp(28*unit,14,50);local padY=11*unit;local gap=16*unit
-local cellW=(box.w-padX*2-gap)/2;local cellH=(box.h-padY*2)/rowCount
-for i,row in ipairs(rows) do
-local x=box.x+padX+((i-1)%2)*(cellW+gap);local y=box.y+padY+math.floor((i-1)/2)*cellH
-if i==u.index then
-uiColor(g,'selection',.34,.37,.32,.79);g.polygon('fill',x-1,y,x+cellW-4*unit,y,x+cellW,y+cellH-4*unit,x-1,y+cellH-4*unit)
-pointer(g,x-12*unit,y,cellH-4*unit,unit)
-end
-local hasDetail=row.detail or row.right
-label(g,row.label,x+5*unit,y+2*unit,cellW-12*unit,hasDetail and cellH*.46 or cellH-7*unit,20*unit,row.enabled and ivory or dim)
-if hasDetail then
-label(g,row.detail or '',x+5*unit,y+cellH*.51,cellW*.47,cellH*.29,11*unit,dim)
-label(g,row.right or '',x+cellW*.46,y+cellH*.51,cellW*.5-6*unit,cellH*.29,11*unit,dim,'right')
-end
-end
-end
-if u.error then
-local eh=28*unit;panel(g,box.x,box.y-eh-23*unit,box.w,eh,unit*.65)
-label(g,u.error,box.x+15*unit,box.y-eh-23*unit,box.w-30*unit,eh,12*unit,{1,.72,.45,1})
-end
-else
-local message=s.presentation and s.presentation.text or (s.phase=='fault' and s.message) or ''
-if message~='' then
-local mw=math.min(w-L.margin*2,720*unit);local mh=s.phase=='fault' and 96*unit or 66*unit
-local mx=L.margin;local my=math.min(box.y+box.h-mh,h-L.margin-mh)
-panel(g,mx,my,mw,mh,unit)
-label(g,message,mx+22*unit,my+10*unit,mw-44*unit,mh-(s.phase=='fault' and 40 or 20)*unit,18*unit)
-if s.phase=='fault' then label(g,'B: restore the encounter as a single battle',mx+22*unit,my+mh-26*unit,mw-44*unit,20*unit,12*unit) end
-end
-end
-g.pop();return true
-end
-U._test={textMetrics=textMetrics,label=label,state=state,rows=getRows,service=service,partyNavigate=partyNavigate,drawCard=drawCard,targetRing=targetRing,clean=clean,bagEnabled=bagEnabled,typeLabel=typeLabel}
 return U

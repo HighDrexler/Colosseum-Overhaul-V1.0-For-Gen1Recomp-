@@ -37,15 +37,6 @@ local HARD_CACHE_CATALOG_151_MARKER="build/hard_cache_catalog_151_v1.complete"
 local HARD_CACHE_CATALOG_251_MARKER="build/hard_cache_catalog_251_v1.complete"
 local HARD_CACHE_FAILURE_PATH="build/hard_cache_last_failure_v1.txt"
 
-
-
-
-
-
-
-
-
-
 local viewerUntil=0
 local viewerReason=nil
 local informationSerial=0
@@ -94,7 +85,6 @@ if not ok or saved==false then error(saved or "generated registry save failed") 
 return false
 end,"registry")
 
-
 local now=clockNow();nextAt=math.max(nextAt or 0,(now or 0)+(ANDROID_RUNTIME and .10 or .03))
 return true
 end
@@ -109,9 +99,13 @@ id=tostring(id or "")
 if id=="" then return false end
 local key=(tag or "arena")..":"..id..":"..tostring(epoch)
 return add(key,"arena:"..id,function()
+if Arena.pumpDefinition then
+local ok,again=pcall(Arena.pumpDefinition,Arena,arenaWarmContext(game),id,ANDROID_RUNTIME and 3 or 4)
+return ok and again==true
+end
 pcall(Arena.prewarmDefinition,Arena,arenaWarmContext(game),id)
 return false
-end)
+end,"arena")
 end
 
 function S.queueArena(game,tag)
@@ -122,7 +116,6 @@ end
 local selected=type(ArenaCatalog.selected)=="function" and ArenaCatalog.selected(game) or "auto"
 local before=#queue
 if selected=="auto" then
-
 
 queueArenaDefinition(game,"water",tag or "auto")
 queueArenaDefinition(game,"outdoor_wild",tag or "auto")
@@ -148,7 +141,16 @@ end)
 return count
 end
 
-local function queuePartyPump(game)
+local queuePartyPump
+-- The actions a party member needs follow from its moves, so planning waits until those are loaded.
+local function queuePartyPlan(game)
+if not (MoveFXExtractor and type(MoveFXExtractor.pending)=="table") then return queuePartyPump(game) end
+return add("party-plan:"..tostring(epoch),"party-plan",function()
+if #MoveFXExtractor.pending>0 then return true end
+queuePartyPump(game);return false
+end,"party")
+end
+queuePartyPump=function(game)
 if not (PokemonActors and type(PokemonActors.queuePartyPrewarm)=="function" and type(PokemonActors.pumpPartyPrewarm)=="function") then return 0 end
 local ok,count=pcall(PokemonActors.queuePartyPrewarm,game)
 count=ok and tonumber(count) or 0
@@ -229,7 +231,6 @@ if not okStatus or type(status)~="table" then return false,"information status u
 local dex=tonumber(status.dex)
 if not dex or status.supported==false then return false,"unsupported pokemon",status end
 
-
 local identity=tostring(status.key or dex)..":"..tostring(status.variant or "normal")
 tag=tostring(tag or "information")
 informationDesired[tag]=identity
@@ -295,7 +296,6 @@ nextAt=math.min(nextAt or math.huge,clockNow()+.05)
 return added,added and (status.cached and "queued-cached" or "queued-source") or "already-queued",status
 end
 
-
 function S.viewerActive()
 return clockNow()<(viewerUntil or 0)
 end
@@ -310,10 +310,6 @@ end
 function S.hardCacheRunning()
 return hard.running==true
 end
-
-
-
-
 
 function S.certifyFullCatalogCache(game)
 if type(game)~="table" or not (GeneratedAssets and PokemonActors
@@ -368,19 +364,11 @@ local exactSignature=(pokemonSignature and moveSignature) and
 local scopeKey="hardCache_"..scope
 local registryMeta=GeneratedAssets and type(GeneratedAssets.registryMeta)=="function" and GeneratedAssets.registryMeta() or {}
 
-
-
-
-
 local signatureMatches=exactSignature and registryMeta[scopeKey]=="complete"
 and registryMeta[scopeKey.."Contract"]==HARD_CACHE_REUSE_CONTRACT
 and registryMeta[scopeKey.."Signature"]==exactSignature
 local markerReady=false
 if signatureMatches and GeneratedAssets then
-
-
-
-
 
 if type(GeneratedAssets.revalidateInfo)=="function" then
 local info=GeneratedAssets.revalidateInfo(marker)
@@ -400,7 +388,6 @@ hard={running=true,paused=false,scope=scope,total=0,done=0,failed=0,stage="party
 startedAt=clockNow(),jobs=0,moveDone=0,moveTotal=0,moveUnavailable=0,signature=exactSignature}
 local tag=tostring(hardSerial)
 if GeneratedAssets and GeneratedAssets.delete then
-
 
 GeneratedAssets.delete(HARD_CACHE_FAILURE_PATH)
 GeneratedAssets.delete(marker)
@@ -422,9 +409,6 @@ written=GeneratedAssets.write(marker,
 or (catalogScope and ("normal-catalog-001-"..tostring(catalogLimit).."-base-authored-idle") or "party-storage-native-actions-movefx-registry")).."\n")
 if not written then hard.failed=hard.failed+1;errors=errors+1;hard.lastFailed="completion-marker";hard.lastError="hard-cache completion marker write failed" end
 end
-
-
-
 
 local meta={hardCache=(errors==0 and written) and "complete" or "partial",revision=1}
 meta[scopeKey]=(errors==0 and written) and "complete" or "partial"
@@ -489,20 +473,12 @@ hard.movefxQueued=true
 local st=MoveFXExtractor.status and MoveFXExtractor.status() or {}
 hard.moveTotal=tonumber(st.pending) or tonumber(r.queued) or 0
 
-
 hard.moveUnavailable=tonumber(r.failed) or 0
 else hard.failed=hard.failed+1 end
 end
 hard.total=pokemonCount+hard.moveTotal
 
 hard.registryPaths={};hard.registryIndex=0;hard.registryTrusted=0
-
-
-
-
-
-
-
 
 hard.registryDeferred=scope~="team"
 hard.total=hard.total+#hard.registryPaths
@@ -512,10 +488,6 @@ hard.stage="registry"
 local deadline=clockNow()+(ANDROID_RUNTIME and 0.002 or 0.004)
 local stop=math.min(#hard.registryPaths,hard.registryIndex+(ANDROID_RUNTIME and 64 or 128))
 for i=hard.registryIndex+1,stop do
-
-
-
-
 
 local path=hard.registryPaths[i]
 local trusted=GeneratedAssets.registered and GeneratedAssets.registered(path)
@@ -579,15 +551,15 @@ S.partySignature=S.currentPartySignature(game)
 queue={};queued={};informationQueued={};informationDesired={};viewerUntil=0;viewerReason=nil
 local now=clockNow();nextAt=(now or 0)+START_DELAY
 
-
-
-
 local selected=ArenaCatalog and type(ArenaCatalog.selected)=="function" and ArenaCatalog.selected(game) or "auto"
+S.arenaChoice=selected
 local arenasEnabled=true
 if ArenaCatalog and type(ArenaCatalog.enabled)=="function" then
 local ok,on=pcall(ArenaCatalog.enabled,game);if ok and on==false then arenasEnabled=false end
 end
 if arenasEnabled then
+-- Compiling cannot be spread over frames, so it is done here, while the game itself is still loading.
+if not ANDROID_RUNTIME and Arena and Arena.prewarmShader then pcall(Arena.prewarmShader,Arena,arenaWarmContext(game)) end
 if selected=="auto" then
 queueArenaDefinition(game,"water","startup-primary")
 elseif selected=="random" and ArenaCatalog and type(ArenaCatalog.primeRandom)=="function" then
@@ -613,13 +585,12 @@ end)
 end
 
 queueTrainerPump(game)
-queuePartyPump(game)
+queueMoveFXPump(game)
+queuePartyPlan(game)
 
 if arenasEnabled and selected=="auto" then
 queueArenaDefinition(game,"outdoor_wild","startup-secondary")
 end
-
-
 
 if CurrentSpriteModels and type(CurrentSpriteModels.prewarm)=="function" then
 add("sprite-shader:"..tostring(epoch),"sprite-shader",function()
@@ -631,7 +602,6 @@ add("waza-shaders:"..tostring(epoch),"waza-shaders",function()
 pcall(WazaHandlers.prewarm);return false
 end)
 end
-queueMoveFXPump(game)
 
 return #queue
 end
@@ -647,10 +617,13 @@ local checkNow=clockNow()
 if not viewerOnly and not S.viewerActive() and not hard.running
 and checkNow>=(S.partyCheckAt or 0) and PokemonActors and PokemonActors.partyWarmSignature then
 S.partyCheckAt=checkNow+.5
+-- Another arena picked in the settings is made ready like the one the game started with.
+local okArena,arena=pcall(ArenaCatalog.selected,gameRef)
+if okArena and arena~=S.arenaChoice then S.arenaChoice=arena;S.queueArena(gameRef,"choice") end
 local signature=S.currentPartySignature(gameRef)
 if signature~=S.partySignature then
 S.partySignature=signature
-queueMoveFXPump(gameRef);queuePartyPump(gameRef)
+queueMoveFXPump(gameRef);queuePartyPlan(gameRef)
 end
 end
 if #queue==0 then return false,0 end
@@ -672,7 +645,6 @@ if (candidate.kind=="information" or candidate.kind=="information-idle") and can
 end
 if not row then return false,#queue,"viewer-defer",0 end
 elseif hard.running then
-
 
 for i,candidate in ipairs(queue) do
 if candidate.kind=="hard-cache" then row,index=candidate,i;break end
@@ -698,10 +670,9 @@ else stats.completed=stats.completed+1 end
 passes=passes+1;lastOk=ok;lastLabel=row.label;totalMs=totalMs+ms
 local cooldown=INTERVAL
 if row.kind=="party" then cooldown=(ok and again==true) and 0 or INTERVAL end
-if row.kind=="movefx" then cooldown=(ok and again==true) and 0 or INTERVAL end
+if row.kind=="movefx" or row.kind=="arena" then cooldown=(ok and again==true) and 0 or INTERVAL end
 if row.kind=="information" or row.kind=="information-idle" then cooldown=(ok and again==true) and 0 or (ANDROID_RUNTIME and .10 or .03) end
 if row.kind=="hard-cache" then
-
 
 cooldown=ms>20 and (ANDROID_RUNTIME and 0.033 or 0.016) or 0
 end
@@ -710,9 +681,6 @@ if row.kind~="hard-cache" or not hard.running or not ok or cooldown>0 then break
 until passes>=8 or clockNow()>=deadline or #queue==0
 return lastOk,#queue,lastLabel,totalMs
 end
-
-
-
 
 function S.cancelViewer()
 if PokemonActors and PokemonActors.cancelInformation then PokemonActors.cancelInformation() end

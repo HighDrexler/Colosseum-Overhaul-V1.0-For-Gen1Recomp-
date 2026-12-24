@@ -1,4 +1,3 @@
-
 local V=...
 local req=V.engineRequire or require
 local M={}
@@ -19,9 +18,10 @@ end
 function M.context(w,h)
 local G=g();local sc=math.max(.1,math.floor(math.min(w/160,h/144)))
 if math.min(w/160,h/144)<1 then sc=math.min(w/160,h/144) end
+sc=V.UIStyle.pageScale(sc,math.min(w/160,h/144))
 local ox,oy=math.floor((w-160*sc)/2+.5),math.floor((h-144*sc)/2+.5)
 local ctx={state={},partyMenu={},dexUI={optionDisplay=function(row) return row.value or '' end},textScale=1.08,partyActionMaxHeight=116}
-ctx.presentation=V.UIPresentation
+ctx.presentation=V.UIPresentation;ctx.style=V.UIStyle;ctx.decode=text
 ctx.graphics=setmetatable({getDimensions=function() return w,h end,getWidth=function() return w end,
 getHeight=function() return h end},{__index=G})
 ctx.finalCanvas=function() return ox,oy,sc end;ctx.partyCanvas=ctx.finalCanvas
@@ -29,7 +29,6 @@ ctx.setPartyTransform=function(x,y,s) ox,oy,sc=x,y,s end
 ctx.roundedRect=function(mode,x,y,cw,ch,r) G.rectangle(mode,x,y,cw,ch,r,r) end
 ctx.font=function(size)
 if size>=7 then return V.Gen3Screens.font(size) end
-
 
 local f=V.Gen3Screens.font(size*sc)
 return {getHeight=function() return f:getHeight()/sc end,
@@ -39,18 +38,20 @@ end
 ctx.finalText=function(value,x,y,size,color,xx,yy,s,align,width)
 value=text(value);local f=V.Gen3Screens.font(math.max(4,math.floor(size*s+.5))*1.08)
 G.push('all');G.origin();G.setFont(f)
-local px,py=math.floor(xx+x*s+.5),math.floor(yy+y*s+.5)
+local px,py=math.floor(xx+x*s+.5),math.floor(yy+y*s+.5)+V.UIStyle.lift(f,math.max(4,math.floor(size*s+.5))*1.08)
 G.setColor(0,0,0,(color[4] or 1)*.753)
 if width then G.printf(value,px+1,py+1,width*s,align or 'left') else G.print(value,px+1,py+1) end
 G.setColor(color)
 if width then G.printf(value,px,py,width*s,align or 'left') else G.print(value,px,py) end
+local bold,ink=V.UIStyle.textWeight(f:getHeight())
+if bold>0 then G.setColor(color[1],color[2],color[3],(color[4] or 1)*ink);if width then G.printf(value,px+bold,py,width*s,align or 'left') else G.print(value,px+bold,py) end end
 G.pop()
 end
 ctx.finalTextWidth=function(value,size,s) return V.Gen3Screens.font(math.max(4,math.floor(size*s+.5))*1.08):getWidth(text(value))/s end
 ctx.finalTextFitted=function(value,x,y,size,minSize,color,xx,yy,s,align,width,height)
 while size>minSize do
 local f=V.Gen3Screens.font(math.max(4,math.floor(size*s+.5))*1.08)
-if f:getWidth(text(value))<=width*s and f:getHeight()<=height*s then break end
+if f:getWidth(text(value))<=width*s and V.UIStyle.lineHeight(f)<=height*s then break end
 size=size-.1
 end
 ctx.finalText(value,x,y,size,color,xx,yy,s,align,width)
@@ -70,10 +71,13 @@ G.setColor(ratio<.2 and {.9,.18,.14,1} or ratio<.5 and {.96,.72,.15,1} or {.22,.
 ctx.roundedRect('fill',x+1,y+1,math.max(1,(width-2)*ratio),2,1)
 end
 end
-local compat={generation='gen2',setUIColor=function(_,...) G.setColor(...) end,
+local compat={generation='gen2',setUIColor=V.UIStyle.setColor,
 userTextScale=function() return 1 end,humanizeIdentifier=label,
 cleanItemDescription=function(s) return text(s):gsub('\n',' ') end}
 compat.panelText=ctx.partyText
+compat.drawSharedChoices=function(options,index,opts)
+G.push('all');G.origin();V.ServiceKit.choices(w,h,options,index,opts and opts.cols,opts);G.pop()
+end
 compat.drawColosseumPortrait=function(_,mon,x,y,cw,ch)
 if mon.isEgg then
 ctx.partyText('EGG',x,y+ch*.38,2.4,{.9,.9,.8,1},'center',cw);return true
@@ -90,12 +94,9 @@ end
 compat.genderSymbol=function(mon)
 if mon.isEgg then return nil end
 local value=req('src.core.game3.pokemon').gender(mon.species,mon.native.personality or 0)
-return value=='M' and '♂' or value=='F' and '♀' or nil
+return value=='M' and 'male' or value=='F' and 'female' or nil
 end
-compat.drawGenderIcon=function(x,y,size,value)
-G.push('all');G.origin();V.Gen3Screens.text(value,x,y,size*1.2,size*1.2,size,
-value=='♂' and {.35,.65,1,1} or {1,.46,.58,1});G.pop()
-end
+compat.drawGenderIcon=V.UIStyle.genderSign
 compat.drawPartyExpBar=function(_,mon,x,y,width)
 local ratio=mon.expRatio or 0
 G.setColor(.10,.18,.24,1);ctx.roundedRect('fill',x,y,width,4,1.5)
@@ -104,8 +105,6 @@ if ratio>0 then G.setColor(.08,.48,.96,1);ctx.roundedRect('fill',x+1,y+1,(width-
 end
 ctx.compat=compat;return ctx
 end
-
-
 
 function M.nativePass(draw,...)
 local G=g()
@@ -118,10 +117,10 @@ local paintAdapter
 local function paint(draw)
 return V.Gen3Overlay.paint(function(w,h)
 local cached=paintAdapter
-if not cached or cached.w~=w or cached.h~=h or cached.graphics~=g()
+if not cached or cached.w~=w or cached.h~=h or cached.graphics~=g() or cached.epoch~=V.UIStyle.epoch
 or cached.presentation~=V.MenuPresentation then
 local ctx=M.context(w,h)
-cached={w=w,h=h,graphics=g(),presentation=V.MenuPresentation,
+cached={w=w,h=h,graphics=g(),epoch=V.UIStyle.epoch,presentation=V.MenuPresentation,
 ctx=ctx,renderer=V.MenuPresentation.bind(ctx)}
 paintAdapter=cached
 end
@@ -280,7 +279,7 @@ return out
 end
 function M.bag(N,skin)
 return paint(function(renderer,ctx,w,h)
-renderer.bag(M.bagFacade(N,skin),w,h,false)
+renderer.bag(M.bagFacade(N,skin),w,h)
 if skin and N.mode=='action' then
 local rs=N._rsBag
 local grid=skin._st and skin._st.grid or rs and skin.grid(N,N.list()[N.cursor]);local rows={}
@@ -314,19 +313,19 @@ local Scene=V.Gen3MenuScene;Scene.install()
 for _,path in ipairs({'src.ui.game3.option_menu','src.ui.game3.rse.option_menu','src.ui.game3.rs.option_menu'}) do
 local ok,N=pcall(req,path)
 if ok then
-Scene.register(N)
+Scene.register(N,nil,'revampedOptionsUI')
 local draw=N.draw
 N.draw=function(...)
-if not O.available() then return draw(...) end
+if not O.wanted('revampedOptionsUI') then return O.native('revampedOptionsUI',draw,...) end
 M.nativePass(draw,...)
 M.options(N)
 end
 end
 end
 local Start=req('src.ui.game3.start_menu');local sd=Start.draw
-Scene.register(Start)
+Scene.register(Start,nil,'revampedOverworldMenus')
 Start.draw=function(...)
-if not Start.open or not O.available() then return sd(...) end
+if not Start.open or not O.wanted('revampedOverworldMenus') then return O.native('revampedOverworldMenus',sd,...) end
 M.nativePass(sd,...);M.start(Start)
 if Start._confirmExit then
 V.Gen3FieldUI.dialogue({'Return to the main menu?'},{'Return to the main menu?'},false,0)
@@ -337,7 +336,6 @@ local Party=req('src.ui.game3.party_menu');local pd,pi=Party.draw,Party.handleIn
 local nativePartyDraw=pd
 pd=function(...)
 
-
 local actions=Party.ACTIONS;local aliases={}
 for i,label in ipairs(actions) do aliases[i]=label=='REMEMBER MOVES' and 'SUMMARY' or label end
 Party.ACTIONS=aliases
@@ -345,22 +343,23 @@ local result={pcall(nativePartyDraw,...)};Party.ACTIONS=actions
 if not result[1] then error(result[2],0) end
 return unpack(result,2)
 end
-Scene.register(Party,function(N) return N.mode~='oak' and N.mode~='summary' end)
+local partyKey='colosseumPokemonMenu'
+Scene.register(Party,function(N) return N.mode~='oak' and N.mode~='summary' end,partyKey)
 Party.draw=function(...)
 if not Party.open or Party.mode=='summary' or req('src.ui.game3.summary_menu').isOpen()
-or Party.mode=='oak' or not O.available() then return pd(...) end
+or Party.mode=='oak' or not O.wanted(partyKey) then return O.native(partyKey,pd,...) end
 M.nativePass(pd,...);M.party(Party)
 if Party.mode=='message' or Party.mode=='yesno' then
 local value=text(Party._messageText or Party._yesNoPrompt or '')
-V.Gen3FieldUI.dialogue({value},{value},Party.mode=='message',0)
+V.Gen3FieldUI.dialogue({value},{value},Party.mode=='message',0,{opaque=true})
 if Party.mode=='yesno' then V.Gen3FieldUI.choices({'YES','NO'},Party._yesNoCursor,1,{opaque=true}) end
 elseif Party.mode=='forget' then
 local value=text(Party._forgetPrompt or 'Which move?')
-V.Gen3FieldUI.dialogue({value},{value},false,0)
+V.Gen3FieldUI.dialogue({value},{value},false,0,{opaque=true})
 V.Gen3FieldUI.choices(Party._forgetMoves,Party._forgetCursor,1,{opaque=true})
 elseif Party.mode=='stat_growth' then
 local value=text(Party._messageText or 'Level up!')
-V.Gen3FieldUI.dialogue({value},{value},true,0)
+V.Gen3FieldUI.dialogue({value},{value},true,0,{opaque=true})
 local rows={};local keys={'maxHp','atk','def','spa','spd','spe'}
 local names={'HP','ATTACK','DEFENSE','SP. ATK','SP. DEF','SPEED'}
 for i,key in ipairs(keys) do
@@ -372,7 +371,7 @@ V.Gen3FieldUI.choices(rows,0,1,{opaque=true})
 end
 end
 Party.handleInput=function(input,...)
-if req('src.core.game3.display').planesBroken or not gridModes[Party.mode] or Party._hpAnim or Party._pokedude or Party._tutorAutoSlot or not Party.open then return pi(input,...) end
+if req('src.core.game3.display').planesBroken or not V.UIStyle.feature(partyKey) or not gridModes[Party.mode] or Party._hpAnim or Party._pokedude or Party._tutorAutoSlot or not Party.open then return pi(input,...) end
 local dir
 for _,key in ipairs({'up','down','left','right'}) do if input:wasPressed(key) then dir=key;break end end
 if not dir then return pi(input,...) end
@@ -388,9 +387,10 @@ end},{__index=function(_,key) local v=input[key];return type(v)=='function' and 
 return pi(filtered,...)
 end
 local Bag=req('src.ui.game3.bag_menu');local bd=Bag.draw
-Scene.register(Bag,function(N) return N.mode~='sell' and N.mode~='party' end)
+local bagKey='revampedBagUI'
+Scene.register(Bag,function(N) return N.mode~='sell' and N.mode~='party' end,bagKey)
 local function drawBag(native,N,skin,...)
-if not N.open or N.mode=='sell' or N.mode=='party' or not O.available() then return native(...) end
+if not N.open or N.mode=='sell' or N.mode=='party' or not O.wanted(bagKey) then return O.native(bagKey,native,...) end
 M.nativePass(native,...);M.actionGrid=nil;M.bag(N,skin)
 if M.actionGrid then V.Gen3FieldUI.choices(M.actionGrid.rows,M.actionGrid.index,M.actionGrid.cols) end
 end

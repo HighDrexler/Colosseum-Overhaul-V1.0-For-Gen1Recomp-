@@ -1,15 +1,3 @@
-
-
-
-
-
-
-
-
-
-
-
-
 local CB={}
 local function quantity(v)
 if v==nil then return 1 end
@@ -28,9 +16,6 @@ qty=quantity(qty)
 return qty~=nil and CB.remaining(game,SaveState,itemId)>=qty
 end
 
-
-
-
 function CB.consume(game,SaveState,itemId,qty)
 qty=quantity(qty)
 if not qty then return false end
@@ -40,10 +25,6 @@ if have<qty then return false end
 s.bag[itemId]=have-qty
 return true
 end
-
-
-
-
 
 function CB.resetToDefault(game,SaveState,overrides,totalFights)
 local s=SaveState.state(game)
@@ -61,22 +42,11 @@ s.bagSnapshot=SaveState.snapshotBag(game)
 return s.bag
 end
 
-
-
 function CB.snapshot(game,SaveState) return SaveState.snapshotBag(game) end
 function CB.restore(game,SaveState) return SaveState.restoreBag(game) end
 
-
-
-
-
-
-
-
 function CB.totalConsumed(game,SaveState)
 local s=SaveState.state(game)
-
-
 
 local base=type(s.bagInitial)=="table" and s.bagInitial or SaveState.DEFAULT_BAG
 local used=0
@@ -86,17 +56,12 @@ end
 return used
 end
 
-
 local function refreshTeamRow(row)
 local maxHp=math.max(1,math.floor(tonumber(row and row.maxHp) or 1))
 row.hp=math.max(0,math.min(maxHp,math.floor(tonumber(row.hp) or 0)))
 row.maxHp=maxHp;row.fainted=row.hp<=0
 row.hpPercent=math.max(0,math.min(100,math.floor((row.hp/maxHp)*100+.5)))
 end
-
-
-
-
 
 function CB.useIntermissionItem(game,SaveState,itemId,partyIndex,moveIndex)
 if type(SaveState.repairTeamPP)=="function" then SaveState.repairTeamPP(game) end

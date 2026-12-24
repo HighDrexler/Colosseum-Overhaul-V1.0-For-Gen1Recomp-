@@ -1,22 +1,8 @@
-
-
-
-
-
-
-
-
 local V=... or {}
 local SeedManager=V.MtBattleSeedManager
 local SV={VERSION=2,MAX_FIGHTS=100}
 
 local PI=math.pi
-
-
-
-
-
-
 
 local YAW_DEGREES={-12,-9,-6,-3,3,6,9,12}
 local M=2147483647
@@ -29,8 +15,6 @@ local n=math.floor(math.abs(tonumber(seed) or 0))%M
 return n==0 and 1 or n
 end
 
-
-
 local function mix(seed,fight,salt)
 local x=(normalizeSeed(seed)+(math.floor(tonumber(fight) or 0)+1)*104729+(salt or 0)*8191)%M
 x=(x*16807)%M
@@ -40,8 +24,6 @@ end
 
 function SV.forFight(masterSeed,fightIndex)
 local fight=math.max(1,math.min(SV.MAX_FIGHTS,math.floor(tonumber(fightIndex) or 1)))
-
-
 
 local phase=mix(masterSeed,0,17)%#YAW_DEGREES
 local yawIndex=((phase+(fight-1)*3)%#YAW_DEGREES)+1
@@ -67,8 +49,6 @@ return type(plan)=="table" and plan.version==SV.VERSION and plan.battleNumber==f
 and type(plan.yaw)=="number" and type(plan.animationOffset)=="number"
 and plan.rockOffsetX==nil and plan.lavaOffsetX==nil and plan.crowdOffsetX==nil
 end
-
-
 
 function SV.ensure(save,totalFights)
 if type(save)~="table" then return {} end
@@ -101,5 +81,4 @@ return plans[fight]
 end
 
 SV.YAW_DEGREES=YAW_DEGREES
-SV._test={mix=mix,validPlan=validPlan,precomputeCalls=function() return precomputeCalls end}
 return SV

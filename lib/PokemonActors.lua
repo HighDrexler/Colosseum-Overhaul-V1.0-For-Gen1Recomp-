@@ -9,9 +9,6 @@ local PLATFORM_OS=platformOS()
 local ANDROID_RUNTIME=PLATFORM_OS=="Android"
 local MOBILE_RUNTIME=ANDROID_RUNTIME or PLATFORM_OS=="iOS"
 
-
-
-
 local ANDROID_POKEMON_SOFT_LIMIT=9
 local ANDROID_POKEMON_RECENT=3
 local mod,Mat4=V.mod,V.Mat4
@@ -47,28 +44,8 @@ function A._needsShinyFilter(dex,variant)
 if not A._isShinyVariant(variant) then return false end
 local n=dexNumber(dex)
 
-
-
 return not Dex.rare[n] and not (n==351 and Dex.form and Dex.form(dex,variant)>0)
 end
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 local FORMAT={
 {"VertexPosition","float",3},
@@ -123,6 +100,7 @@ attribute vec4 FramePack8;
 attribute vec4 FramePack9;
 varying vec3 worldPos;
 varying vec3 worldNormal;
+varying vec3 restPos;
 varying vec2 sourceTexCoord;
 
 vec4 position(mat4 transform_projection, vec4 vertex_position) {
@@ -145,6 +123,7 @@ vec4 position(mat4 transform_projection, vec4 vertex_position) {
          + f9 * w9 + f10 * w10 + f11 * w11 + f12 * w12;
   vec4 world = model * vec4(p,1.0);
   worldPos = world.xyz;
+  restPos = (model * vec4(vertex_position.xyz,1.0)).xyz;
   worldNormal = normalize((model * vec4(normalize(VertexNormal),0.0)).xyz);
   // LOVE exposes the built-in VertexTexCoord attribute as a vec4 even when the
   // mesh only supplies UV.xy. Assign only the authored UV components to our
@@ -181,8 +160,15 @@ uniform vec4 shinyRouteG;
 uniform vec4 shinyRouteB;
 uniform vec3 shinyGain;
 varying vec3 worldPos;
+uniform vec3 materialAmbient;
+uniform vec4 materialGloss;
+uniform float materialLit;
+uniform float castShadow;
+uniform vec2 coat;
 varying vec3 worldNormal;
+varying vec3 restPos;
 varying vec2 sourceTexCoord;
+]]..V.StageLight.GLSL..V.StageLight.POSED..[[
 
 // Native PKX channel routing + brightness, not a universal hue rotation.
 // Rare-model species use their separate source texture and bypass this filter.
@@ -210,23 +196,40 @@ vec4 effect(vec4 color, Image texture, vec2 uv, vec2 screen) {
   }
   a=clamp(a,0.0,1.0)*tintColor.a*opacity*color.a;
   if (a < 0.08) discard;
+  if (castShadow > 0.5) return vec4(vec3(opacity),1.0);
   base=clamp(base,0.0,1.0);
   if (shinyEnabled > 0.5) {
     vec4 source = vec4(base, mix(materialColor.a, texel.a, useTexture));
     base = clamp(vec3(dot(source,shinyRouteR),dot(source,shinyRouteG),
       dot(source,shinyRouteB))*shinyGain,0.0,1.0);
   }
-  vec3 n = normalize(worldNormal);
-  vec3 lightDir = normalize(vec3(-0.42,0.82,0.38));
-  float key = abs(dot(n,lightDir));
-  float hemi = clamp(n.y*0.5+0.5,0.0,1.0);
-  vec3 viewDir = normalize(cameraEye-worldPos);
-  float rim = pow(1.0-clamp(abs(dot(n,viewDir)),0.0,1.0),2.4);
-  float light = 0.72 + key*0.24 + hemi*0.07;
-  // Neutral, proportional edge lighting preserves the source palette, even
-  // on near-black materials. An additive blue rim tinted Umbreon and others.
-  vec3 rgb = base * (light + 0.08*rim);
-  rgb = clamp((rgb-vec3(0.5))*1.035+vec3(0.5),vec3(0.0),vec3(1.0));
+  vec3 rgb = base;
+  if (materialLit > 0.5) {
+    vec3 viewDir = normalize(cameraEye-worldPos);
+    vec3 n = posedNormal(normalize(worldNormal),restPos,worldPos);
+    // Thin membranes are one skin seen from both sides.
+    n = normalize(n - 2.0*min(dot(n,viewDir),0.0)*viewDir);
+    rgb *= stageChannel(n,worldPos,materialAmbient,vec3(1.0));
+    rgb += materialGloss.rgb*stageGloss(n,worldPos,viewDir,materialGloss.a);
+    // Neutral, proportional edge lighting keeps the source palette on near-black skins.
+    rgb *= 1.0 + 0.10*pow(1.0-clamp(dot(n,viewDir),0.0,1.0),3.0);
+    rgb = min(rgb,vec3(1.0));
+  }
+  if (coat.x > 0.001) {
+    // Metal mirrors a bright horizon over dark ground; glass keeps only its rim.
+    vec3 seen = normalize(cameraEye-worldPos);
+    vec3 face = normalize(worldNormal); face *= dot(face,seen) < 0.0 ? -1.0 : 1.0;
+    vec3 ray = reflect(-seen,face);
+    float up = ray.y*0.5+0.5;
+    float rim = pow(1.0-clamp(dot(face,seen),0.0,1.0),2.5);
+    float band = smoothstep(0.38,0.52,up)*(1.0-0.55*smoothstep(0.55,0.95,up));
+    vec3 steel = mix(vec3(0.13,0.14,0.18),vec3(0.93,0.96,1.0),band)+vec3(0.35)*pow(clamp(ray.y*0.6+ray.x*0.55+ray.z*0.35,0.0,1.0),12.0);
+    float grain = dot(base,vec3(0.299,0.587,0.114));
+    steel *= 0.72+0.45*grain;
+    vec3 clear = vec3(0.55,0.68,0.78)*(0.35+rim*1.6)+vec3(0.5)*pow(band,6.0);
+    rgb = mix(rgb,coat.y > 0.5 ? clear : steel,coat.x*(coat.y > 0.5 ? 0.8 : 0.86));
+    if (coat.y > 0.5) a *= mix(1.0,0.28+0.6*rim,coat.x);
+  }
   rgb = mix(rgb, vec3(1.0), spawnFlash);
   rgb = mix(rgb, vec3(1.0,0.86,0.86), hitFlash);
   return vec4(mix(rgb*tintColor.rgb,vec3(1.0),releaseFlash),a);
@@ -241,29 +244,12 @@ local sessionPrepared={}
 local requiredSessionPrepared={}
 local sessionEpoch=0
 local extractor,discOpener
-local sourceBusy=false
-function A.sourceBusy() return sourceBusy end
-function A.cancelSourceWork() sourceBusy=false end
-local function extractSource(...)
-if sourceBusy then return nil,"source extraction in progress" end
-sourceBusy=true
-local committed=WorkBudget and WorkBudget.onCancel(function() sourceBusy=false end) or function() end
-local ok,value,why=pcall(extractor.extractSpecies,...)
-sourceBusy=false;committed()
-if not ok then return nil,tostring(value) end
-return value,why
-end
-local function extractSourceActions(...)
-if sourceBusy then return nil,"source extraction in progress" end
-if not (extractor and type(extractor.extractActions)=="function") then
-return nil,"selective source-action extractor unavailable"
-end
-sourceBusy=true
-local committed=WorkBudget and WorkBudget.onCancel(function() sourceBusy=false end) or function() end
-local ok,value,why=pcall(extractor.extractActions,...)
-sourceBusy=false;committed()
-if not ok then return nil,tostring(value) end
-return value,why
+local ModelSource=V.ModelSource
+A.sourceBusy=ModelSource.busy
+A.cancelSourceWork=ModelSource.cancel
+function A._sourceOptions(variant,profile,checkpoint)
+return {variant=variant,targetHeight=16,decodeMode=A.decodeMode,skinFix=A.skinFix,renderPassFilter=true,
+actionProfile=profile,progress=checkpoint,checkpoint=checkpoint}
 end
 local metadataReader
 local pendingExtract={}
@@ -275,11 +261,6 @@ pendingExtract[key]={retryAt=retryClock()+2,reason=tostring(reason or "source ex
 end
 local sourceMetadata={}
 local selectiveActionSpecs={}
-
-
-
-
-
 
 A._sourceMoveOrderIndex=setmetatable({}, {__mode="k"})
 local requiredActionNames
@@ -323,13 +304,6 @@ local function runtimeActionManifestPath(dex,name) return runtimeRoot(dex).."/ac
 local function runtimeActionBinPath(dex,name,i) return runtimeRoot(dex).."/action_"..runtimeActionTag(name)..("_%02d.f32"):format(tonumber(i) or 0) end
 local function runtimeActionFloorPath(dex,name) return runtimeRoot(dex).."/action_"..runtimeActionTag(name).."_floor.lua" end
 
-
-
-
-
-
-
-
 local FULL_INVENTORY_PATH="build/pokemon_full_inventory_v1.lua"
 local FULL_INVENTORY_VERSION=1
 local fullInventoryMemo=nil
@@ -358,10 +332,6 @@ if raw~=expected then return false end
 A._sourceIdentityMemo[dex]=expected
 return true
 end
-
-
-
-
 
 local LEGACY_TEXGEN_REPAIR_DEX={
 [13]=true,[64]=true,[65]=true,[81]=true,[82]=true,[120]=true,[121]=true,[132]=true,[140]=true,[148]=true,
@@ -403,9 +373,6 @@ if not (n and n>=1 and n<=386 and type(stamp)=="string" and stamp~="") then retu
 local value=loadFullInventory()
 if value.stamp~=stamp then
 
-
-
-
 if type(value.stamp)=="string" and A._speciesStampCompatible and A._speciesStampCompatible(value.stamp) then
 value.stamp=stamp
 fullInventoryDirty=true
@@ -445,21 +412,11 @@ dex=modelKey(dex)
 if not (dex and extractor) then return false,nil end
 if not A._sourceIdentityReady(dex) then return false,expectedSpeciesStamp() end
 
-
-
-
-
-
 if not materialTexgenReady(dex) and allowLegacyMaterialBody~=true then
 return false,expectedSpeciesStamp()
 end
 local expected=expectedSpeciesStamp()
 if type(expected)=="string" and speciesCacheValidity[dex]==expected then return true,expected end
-
-
-
-
-
 
 if GeneratedAssets and type(GeneratedAssets.info)=="function"
 and type(GeneratedAssets.read)=="function"
@@ -525,11 +482,6 @@ end
 return true
 end
 
-
-
-
-
-
 function A.deleteModelCache(dex,variant)
 local n=dexNumber(dex)
 local key=n and modelKey(n,A._modelVariant(dex,variant or "normal")) or nil
@@ -542,9 +494,6 @@ local paths,seen={},{}
 local function add(path)
 if type(path)=="string" and path~="" and not seen[path] then seen[path]=true;paths[#paths+1]=path end
 end
-
-
-
 
 if type(extractor.manifestShardPath)=="function" and type(GeneratedAssets.read)=="function" then
 local shard=extractor.manifestShardPath(n)
@@ -563,7 +512,6 @@ end
 end
 end
 
-
 if type(extractor.cachePath)=="function" then add(extractor.cachePath(key)) end
 if type(extractor.revPath)=="function" then add(extractor.revPath(key)) end
 if type(extractor.materialTexgenPath)=="function" then add(extractor.materialTexgenPath(key)) end
@@ -571,7 +519,6 @@ if Dex.sourceIdentityPath then add(Dex.sourceIdentityPath(key)) end
 add(cacheRoot(key).."/metadata_v1.lua");add(runtimeBasePath(key))
 
 local deleted=0
-
 
 speciesCacheValidity[key]=nil;A._sourceIdentityMemo[key]=nil;sourceMetadata[tostring(key)]=nil;pendingExtract[key]=nil
 if A._startupPrepared then A._startupPrepared[key]=nil end
@@ -596,7 +543,7 @@ local n=dexNumber(dex);if not n then return false,"invalid species" end
 variant=A._modelVariant(dex,variant or "normal")
 local key=modelKey(n,variant)
 local ready=speciesCacheReady(key)
-local legacyActionRefs=ready and cachedBaseActionRefs(key) or nil
+local legacyActionRefs=ready and A._cachedBaseActionRefs(key) or nil
 if not ready then return true,"uncached" end
 local profile,complete=cachedActionProfile(key)
 if complete then
@@ -604,20 +551,18 @@ if A._compactAction and A._compactAction.inventoryReady and A._compactAction.inv
 return true,"compact-"..tostring(profile)
 end
 
-
-
 elseif profile~="storage" then return false,"incomplete action inventory" end
 if not (extractor and type(extractor.extractSpecies)=="function" and discOpener) then return false,"battle action upgrade source unavailable" end
-local opened,disc=pcall(discOpener)
+local opened,disc=pcall(ModelSource.disc)
 if not opened or not disc then return false,"battle action upgrade disc unavailable" end
-local result,why=extractSource(mod,disc,n,{variant=variant or "normal",targetHeight=16.0,
+local result,why=ModelSource.species(mod,disc,n,{variant=variant or "normal",targetHeight=16.0,
 decodeMode=A.decodeMode,skinFix=A.skinFix,renderPassFilter=true,actionProfile="full",preserveExisting=false,
 progress=progress,checkpoint=progress})
 if not result then return false,why or "battle action upgrade failed" end
 speciesCacheValidity[key]=nil
 if RuntimeMeshCache and type(RuntimeMeshCache.invalidateLua)=="function" then RuntimeMeshCache.invalidateLua(runtimeBasePath(key)) end
 discardResidentForActionUpgrade(key)
-local compactScene=loadScene(key,true,progress or workCheckpoint)
+local compactScene=A._loadScene(key,true,progress or workCheckpoint)
 if compactScene and A._compactAction and A._compactAction.cleanupLegacyRuntime then
 A._compactAction.cleanupLegacyRuntime(key,compactScene,legacyActionRefs)
 end
@@ -635,18 +580,12 @@ if not (type(meta)=="table" and tonumber(meta.runtimeMeshVersion)==1 and type(st
 and type(meta.stamp)=="string") then return false end
 if meta.stamp==stamp then return true end
 
-
-
 return A._speciesStampCompatible and A._speciesStampCompatible(meta.stamp) or false
 end
 local function runtimeBinLooksValid(path,stride,verify)
 if not (path and GeneratedAssets and type(GeneratedAssets.info)=="function") then return false end
 local info
 if verify and GeneratedAssets.registered then
-
-
-
-
 
 info=GeneratedAssets.registered(path)
 if not info and GeneratedAssets.revalidateInfo then info=GeneratedAssets.revalidateInfo(path) end
@@ -671,10 +610,12 @@ end
 
 function A._texturePayloadReady(texture,verify)
 local t=type(texture)=="table" and texture or {}
+if t.offset then
+if generatedInfoValidated(t.path,verify) then return true end
+return false,"texture payload: "..tostring(t.path)
+end
 local expected=(tonumber(t.w) or 0)*(tonumber(t.h) or 0)*4
 local info=t.path and generatedInfoValidated(t.path,verify)
-
-
 
 if info and tonumber(info.size)~=expected and GeneratedAssets and GeneratedAssets.revalidateInfo then
 info=GeneratedAssets.revalidateInfo(t.path)
@@ -685,8 +626,7 @@ end
 return true
 end
 
-
-A._compactAction={version=1,inventoryMemo={}}
+A._compactAction={version=1,inventoryMemo={},fileInfo=generatedInfoValidated}
 function A._compactAction.inventoryReady(key)
 if A._compactAction.inventoryMemo[key] then return true end
 if not (GeneratedAssets and type(GeneratedAssets.read)=="function") then return false end
@@ -708,11 +648,6 @@ if RuntimeMeshCache and type(RuntimeMeshCache.invalidateLua)=="function" and pat
 RuntimeMeshCache.invalidateLua(path)
 end
 end
-
-
-
-
-
 
 local names={}
 for name in pairs(scene and scene.actionSpecs or {}) do names[name]=true end
@@ -749,10 +684,6 @@ local info=generatedInfoValidated(spec.binaryPath,verify)
 if not info then return false,"packed action file missing: "..tostring(spec.binaryPath) end
 local actual=tonumber(info.size)
 
-
-
-
-
 if actual and actual~=storedTotal and GeneratedAssets and GeneratedAssets.revalidateInfo then
 info=GeneratedAssets.revalidateInfo(spec.binaryPath)
 if not info then return false,"packed action file missing: "..tostring(spec.binaryPath) end
@@ -783,10 +714,10 @@ local expectedStored=tonumber(spec.bundleStoredBytes)
 if expectedStored and expectedStored>0 and #body~=expectedStored then return nil,"packed action stored-size mismatch" end
 local compression=tostring(spec.compression or "raw")
 local raw=body
-if compression=="zlib" then
-if not (love and love.data and type(love.data.decompress)=="function") then return nil,"zlib action decoder unavailable" end
-local ok,value=pcall(love.data.decompress,"string","zlib",body)
-if not ok or type(value)~="string" then return nil,tostring(value or "zlib action decode failed") end
+if compression=="zlib" or compression=="lz4" then
+if not (love and love.data and type(love.data.decompress)=="function") then return nil,compression.." action decoder unavailable" end
+local ok,value=pcall(love.data.decompress,"string",compression,body)
+if not ok or type(value)~="string" then return nil,tostring(value or compression.." action decode failed") end
 raw=value
 elseif compression~="raw" then return nil,"unsupported action compression: "..compression end
 local expectedRaw=tonumber(spec.bundleRawBytes)
@@ -794,14 +725,43 @@ if expectedRaw and expectedRaw>0 and #raw~=expectedRaw then return nil,"packed a
 memo[path]=raw
 return raw
 end
+function A._compactAction.jointBlock(joints,groups,memo)
+local offset,count=tonumber(joints and joints.offset),tonumber(joints and joints.count)
+if not (offset and count and count>0) then return nil end
+local bundle=A._compactAction.bundleBytes(groups[1],memo)
+local bytes=bundle and bundle:sub(offset+1,offset+13*count*12)
+return bytes and #bytes==13*count*12 and {bytes=bytes,count=count} or nil
+end
+function A._compactAction.jointPoint(block,slot,bone)
+if bone<0 or bone>=block.count then return nil end
+local x,y,z=love.data.unpack("fff",block.bytes,(slot*block.count+bone)*12+1)
+return x,y,z
+end
+function A._bodyPackSpec(meta)
+local b=meta.bodyPack
+return {binaryPath=b.path,compression=b.compression,bundleRawBytes=b.rawBytes,bundleStoredBytes=b.storedBytes}
+end
+function A._bodyPackUsable(meta,verify)
+local b=meta.bodyPack
+if type(b.path)~="string" or not (tonumber(b.rawBytes) and tonumber(b.storedBytes)) then return false end
+for _,g in ipairs(meta.groups) do
+local offset,bytes,count=tonumber(g.runtimeOffset),tonumber(g.runtimeBytes),tonumber(g.vertexCount)
+if not (offset and bytes and count and count>0 and bytes==RuntimeMeshCache.regionBytes(g,44) and offset+bytes<=b.rawBytes) then return false end
+local t=g.texture
+if t and not (tonumber(t.offset) and t.offset+t.w*t.h*4<=b.rawBytes) then return false end
+end
+local info=A._compactAction.fileInfo(b.path,verify)
+if info and tonumber(info.size)~=tonumber(b.storedBytes) and GeneratedAssets.revalidateInfo then info=GeneratedAssets.revalidateInfo(b.path) end
+return info and tonumber(info.size)==tonumber(b.storedBytes) or false
+end
 function A._compactAction.groupBytes(spec,memo)
 local bundle,why=A._compactAction.bundleBytes(spec,memo);if not bundle then return nil,why end
 local offset,rawBytes=tonumber(spec.offset) or 0,tonumber(spec.rawBytes) or 0
 if rawBytes<=0 or offset<0 or offset+rawBytes>#bundle then return nil,"packed action group range invalid" end
 local raw=bundle:sub(offset+1,offset+rawBytes)
 local stride=tonumber(spec.vertexStride) or 44
-local expectedCount=(tonumber(spec.vertexCount) or 0)*stride*4
-if expectedCount<=0 or #raw~=expectedCount then return nil,"packed action vertex-count mismatch" end
+local expected=RuntimeMeshCache.regionBytes(spec,stride)
+if expected<=0 or #raw~=expected then return nil,"packed action vertex-count mismatch" end
 return raw
 end
 function A._compactAction.payloadReady(scene,payload,verify)
@@ -867,6 +827,7 @@ base=select(1,readLua(extractor.cachePath(key)))
 end
 return type(base)=="table" and type(base.actions)=="table" and base.actions or {}
 end
+A._cachedBaseActionRefs=cachedBaseActionRefs
 
 local function mergeSelectiveActionSpecs(scene,names)
 if type(scene)~="table" then return 0 end
@@ -915,6 +876,7 @@ if not baseActions[name] then
 local ref=memo[name]
 if not selectiveRefCompatible(ref) then ref=readSelectiveActionRef(n,variant,name) end
 if ref then memo[name]=ref else missing[name]=true end
+if progress then progress("Checking battle actions "..key) end
 end
 end
 
@@ -924,9 +886,9 @@ local candidates=candidateMap and candidateMap[name]
 if type(candidates)=="table" and #candidates>0 then missing[name]=candidates end
 end
 if not discOpener then return false,"selective battle action source unavailable" end
-local opened,disc=pcall(discOpener)
+local opened,disc=pcall(ModelSource.disc)
 if not opened or not disc then return false,"selective battle action disc unavailable" end
-local result,why=extractSourceActions(mod,disc,n,missing,{variant=variant,targetHeight=16.0,
+local result,why=ModelSource.actions(mod,disc,n,missing,{variant=variant,targetHeight=16.0,
 decodeMode=A.decodeMode,skinFix=A.skinFix,renderPassFilter=true,progress=progress,checkpoint=progress})
 if not result then return false,why or "selective battle action extraction failed" end
 for name in pairs(missing) do
@@ -956,10 +918,6 @@ local floor=select(1,RuntimeMeshCache.readLua(runtimeActionFloorPath(scene.dex,t
 if not validRuntimeMeta(floor,scene._runtimeStamp) or type(floor.floorMinYSlots)~="table"
 or #floor.floorMinYSlots~=13 then return false end
 
-
-
-
-
 for i=1,count do if not runtimeBinLooksValid(runtimeActionBinPath(scene.dex,tag,i),44,scene._diskOnly) then return false end end
 return true
 end
@@ -970,11 +928,6 @@ end
 return binsReady(name,meta.groupCount)
 end
 
-
-
-
-
-
 function A._reusableActionPayloadReady(scene,name,verify)
 if runtimeActionSidecarReady(scene,name) then return true,"runtime-sidecar" end
 if A._compactAction and type(A._compactAction.specReady)=="function" then
@@ -984,11 +937,6 @@ return false,why
 end
 return false,"action acceleration missing"
 end
-
-
-
-
-
 
 function A._runtimeActionCurrentGuardReady(scene,name,seen)
 if not runtimeActionSidecarReady(scene,name) then return false end
@@ -1015,6 +963,7 @@ end
 
 local function runtimeBaseUsable(meta,stamp,dex,verify)
 if not validRuntimeMeta(meta,stamp) or type(meta.groups)~="table" or #meta.groups==0 then return false end
+if type(meta.bodyPack)=="table" then return A._bodyPackUsable(meta,verify) end
 for i,g in ipairs(meta.groups) do
 local path=type(g)=="table" and (g.runtimeBin or runtimeBaseBinPath(dex,i)) or nil
 if not path or not runtimeBinLooksValid(path,44,verify) then return false end
@@ -1093,9 +1042,6 @@ local function metadataCachePath(dex) return cacheRoot(dex).."/metadata_v1.lua" 
 local function writeMetadataCache(dex,metadata)
 local src=compactMetadataLua(metadata);if not src then return false end
 
-
-
-
 if GeneratedAssets and type(GeneratedAssets.write)=="function" then
 local a=GeneratedAssets.write(metadataCachePath(dex),src)
 return a~=false and a~=nil
@@ -1105,12 +1051,14 @@ local ok,a=pcall(mod.cache.write,mod.cache,metadataCachePath(dex),src)
 return ok and a~=false and a~=nil
 end
 
-local function imageFromRaw(spec)
-local bytes,err=GeneratedAssets.read(spec.path)
+local function imageFromRaw(spec,pack)
+local bytes,err
+if spec.offset then bytes=pack and pack:sub(spec.offset+1,spec.offset+spec.w*spec.h*4)
+else bytes,err=GeneratedAssets.read(spec.path) end
 if not bytes then return nil,err or ("missing "..tostring(spec.path)) end
 local ok,data=pcall(love.image.newImageData,spec.w,spec.h,"rgba8",bytes)
 if not ok then return nil,data end
-local ok2,img=pcall(love.graphics.newImage,data)
+local ok2,img=V.RenderQuality.image(data)
 if not ok2 then return nil,img end
 if img.setFilter then
 if not pcall(img.setFilter,img,"linear","linear",16) then
@@ -1137,11 +1085,6 @@ if not ok or not sh then return nil,tostring(sh or "shader compile failed") end
 shader=sh
 return shader
 end
-
-
-
-
-
 
 local function decodedVertices(group,checkpoint)
 if type(group)~="table" then return nil,"vertex group missing" end
@@ -1174,10 +1117,6 @@ return vertices
 end
 
 A._actionPoseGuardVersion=3
-
-
-
-
 
 function A._inspectActionPoseRows(rawGroups,bounds,name,checkpoint)
 local baseName=tostring(name or ""):match("^([^/]+)") or tostring(name or "")
@@ -1218,16 +1157,7 @@ end
 local takeFlight=baseName=="takeFlight"
 local reaction=baseName=="damage" or baseName=="damageHeavy" or baseName=="faint"
 
-
-
-
-
 local spanLimit=7.0
-
-
-
-
-
 
 local centreLimit=(reaction and 6.0 or 3.5)*height
 local function unsafe(slot)
@@ -1238,9 +1168,6 @@ local diag=math.sqrt(dx*dx+dy*dy+dz*dz)
 if diag<math.max(.01,baseDiag*.08) then return true,("collapsed span %.3fx body"):format(diag/baseDiag) end
 if diag>baseDiag*spanLimit then return true,("span %.3fx body"):format(diag/baseDiag) end
 for axis,value in ipairs({dx,dy,dz}) do
-
-
-
 
 local axisLimit=math.max(spans[axis]*3.10,height*2.25,baseDiag*7.0)
 if value>axisLimit then return true,("axis %d span %.3f > %.3f"):format(axis,value,axisLimit) end
@@ -1265,13 +1192,10 @@ end
 return false,badSlots,nil
 end
 
-
-
-
-local function loadScene(dex,diskOnly,checkpoint)
+local loadScene
+A._loadScene=function(...) return loadScene(...) end
+function loadScene(dex,diskOnly,checkpoint)
 checkpoint=checkpoint or workCheckpoint
-
-
 
 local hit=not diskOnly and scenes[dex]
 if hit then perf.sceneHits=perf.sceneHits+1;return hit end
@@ -1281,8 +1205,6 @@ if not diskOnly and not (love and love.graphics and love.image and love.graphics
 return nil,"LOVE mesh API unavailable"
 end
 local path=extractor and extractor.cachePath(dex) or cacheRoot(dex).."/model_cache.lua"
-
-
 
 local expected=expectedSpeciesStamp()
 local stamp=(type(expected)=="string" and speciesCacheValidity[dex]==expected) and expected or sourceRevision(dex)
@@ -1294,7 +1216,18 @@ local rt=select(1,RuntimeMeshCache.readLua(rtPath))
 preserveRuntimeBase=rt~=nil or (type(RuntimeMeshCache.exists)=="function" and RuntimeMeshCache.exists(rtPath)) or false
 if runtimeBaseUsable(rt,stamp,dex,diskOnly) then cache=rt;fromRuntime=true;perf.runtimeBaseHits=(perf.runtimeBaseHits or 0)+1 end
 end
-if not cache then cache,err=readLua(path) end
+if not cache then
+cache,err=readLua(path)
+if cache and cache.bodyPack then
+if runtimeBaseUsable(cache,stamp,dex,true) then fromRuntime=true
+else cache,err=nil,"model body pack missing" end
+end
+end
+local bodyBytes
+if cache and cache.bodyPack and not diskOnly then
+bodyBytes,err=A._compactAction.bundleBytes(A._bodyPackSpec(cache))
+if not bodyBytes then speciesCacheValidity[dex]=nil;cache=nil end
+end
 if not cache then
 if not diskOnly then sceneErrors[dex]=tostring(err) end
 return nil,tostring(err)
@@ -1305,7 +1238,6 @@ if not sh then sceneErrors[dex]=tostring(serr);return nil,sceneErrors[dex] end
 end
 
 local textures,groups={},{}
-
 
 local bypassActionRuntime={}
 local commitResources=function() end
@@ -1322,17 +1254,22 @@ for i,g in ipairs(cache.groups or {}) do
 checkpoint("Uploading model material "..i)
 local img
 if g.texture and not diskOnly then
-img=textures[g.texture.path]
+local t=g.texture
+local id=("%s@%s:%s:%s"):format(t.path,tostring(t.offset or 0),tostring(t.wrapS or 0),tostring(t.wrapT or 0))
+img=textures[id]
 if not img then
 local ierr
-img,ierr=imageFromRaw(g.texture)
+img,ierr=imageFromRaw(t,bodyBytes)
 if not img then sceneErrors[dex]=tostring(ierr);return nil,sceneErrors[dex] end
-textures[g.texture.path]=img
+textures[id]=img
 end
 end
 local mesh,verr,vertices
 local binPath=g.runtimeBin or runtimeBaseBinPath(dex,i)
-if not diskOnly and fromRuntime and RuntimeMeshCache and type(RuntimeMeshCache.meshFromPath)=="function" then
+if bodyBytes then
+mesh,verr=RuntimeMeshCache.meshFromBundle(FORMAT,bodyBytes,g,44,"static")
+if not mesh then sceneErrors[dex]=("dex %s mesh %d: %s"):format(dex,i,tostring(verr));return nil,sceneErrors[dex] end
+elseif not diskOnly and fromRuntime and RuntimeMeshCache and type(RuntimeMeshCache.meshFromPath)=="function" then
 mesh,verr=RuntimeMeshCache.meshFromPath(FORMAT,binPath,44,"static")
 end
 if not mesh and not (diskOnly and fromRuntime) then
@@ -1373,22 +1310,12 @@ textureSlot=tonumber(g.textureSlot) or -1,
 textureCoordMode=tonumber(g.textureCoordMode) or 0,
 textureTexgen=tonumber(g.textureTexgen) or 0,
 textureColorMap=g.textureColorMap,textureAlphaMap=g.textureAlphaMap,
-textureBlend=g.textureBlend,textureIntensityAlpha=g.textureIntensityAlpha,
+textureBlend=g.textureBlend,textureIntensityAlpha=g.textureIntensityAlpha,surface=A._surface(g),
 sourceTextureAnimation=g.sourceTextureAnimation,
 reflectionTexMtx=type(g.reflectionTexMtx)=="table" and g.reflectionTexMtx or IDENTITY_MAT,
 }
 end
 if #groups==0 then return nil,"cache contained no drawable groups" end
-
-
-
-
-
-
-
-
-
-
 
 local function reactionClass(name)
 name=tostring(name or "")
@@ -1397,7 +1324,6 @@ if name=="damageHeavy" or name:match("^damageHeavy/page%d+$") then return "damag
 if name=="faint" or name:match("^faint/page%d+$") then return "faint" end
 return nil
 end
-
 
 local ACTION_POSE_GUARD_VERSION=A._actionPoseGuardVersion
 local function actionBaseName(name)
@@ -1408,8 +1334,6 @@ local reaction=reactionClass(name)
 local b=cache.bounds or {};local mn,mx=b.min or {0,0,0},b.max or {0,16,0}
 local ref={((mn[1] or 0)+(mx[1] or 0))*.5,((mn[2] or 0)+(mx[2] or 0))*.5,((mn[3] or 0)+(mx[3] or 0))*.5}
 local height=math.max(.001,math.abs((mx[2] or 16)-(mn[2] or 0)))
-
-
 
 if reaction then
 local centers,counts={},{}
@@ -1425,11 +1349,6 @@ end
 end end
 end
 local corr={};local changed=0
-
-
-
-
-
 
 local hlim=(reaction=="faint") and .72*height or .40*height
 local up=(reaction=="faint") and .52*height or .28*height
@@ -1458,13 +1377,6 @@ end
 local baseName=actionBaseName(name)
 if baseName=="idle" then return 0,false end
 
-
-
-
-
-
-
-
 local baseUnsafe,badSlots,reason=A._inspectActionPoseRows(rawGroups,cache.bounds,name,checkpoint)
 if baseUnsafe then
 perf.actionPoseRejects=(perf.actionPoseRejects or 0)+1
@@ -1488,17 +1400,11 @@ local function buildRuntimeActionGroups(name,count,floorSlots)
 if bypassActionRuntime[actionBaseName(name)] then return nil end
 if not (RuntimeMeshCache and type(RuntimeMeshCache.meshFromPath)=="function") then return nil end
 
-
-
-
-
-
 local fm=select(1,RuntimeMeshCache.readLua(runtimeActionFloorPath(dex,name)))
 local guarded=actionBaseName(name)=="idle"
 or tonumber(fm and fm.poseGuardVersion)==ACTION_POSE_GUARD_VERSION
 if not validRuntimeMeta(fm,stamp) or type(fm.floorMinYSlots)~="table" or not guarded then return nil end
 if type(floorSlots)~="table" then floorSlots=fm.floorMinYSlots end
-
 
 if diskOnly then
 count=math.floor(tonumber(count) or 0)
@@ -1525,7 +1431,7 @@ end
 if baseg.image then mesh:setTexture(baseg.image) end
 agroups[i]={mesh=mesh,image=baseg.image,textured=baseg.textured,diffuse=baseg.diffuse,alpha=baseg.alpha,
 xlu=baseg.xlu,noz=baseg.noz,renderFlags=baseg.renderFlags,shadow=baseg.shadow,effect=baseg.effect,textureSlot=baseg.textureSlot,
-textureColorMap=baseg.textureColorMap,textureAlphaMap=baseg.textureAlphaMap,textureBlend=baseg.textureBlend,textureIntensityAlpha=baseg.textureIntensityAlpha,sourceTextureAnimation=baseg.sourceTextureAnimation,
+surface=baseg.surface,textureColorMap=baseg.textureColorMap,textureAlphaMap=baseg.textureAlphaMap,textureBlend=baseg.textureBlend,textureIntensityAlpha=baseg.textureIntensityAlpha,sourceTextureAnimation=baseg.sourceTextureAnimation,
 textureCoordMode=baseg.textureCoordMode,textureTexgen=baseg.textureTexgen,reflectionTexMtx=baseg.reflectionTexMtx}
 end
 agroups._floorMinYSlots=type(floorSlots)=="table" and floorSlots or nil
@@ -1535,11 +1441,7 @@ end
 
 local function buildActionGroups(rawGroups,name,compactMemo)
 
-
 compactMemo=compactMemo or {}
-
-
-
 
 if type(rawGroups)=="table" and tonumber(rawGroups._packedActionVersion)==A._compactAction.version then
 local ready,readyWhy=A._compactAction.groupsReady(rawGroups,#groups,true)
@@ -1551,13 +1453,13 @@ local baseg=groups[i];if not baseg then settle(false);return nil,"packed action/
 local mesh
 if not diskOnly then
 local bytes,why=A._compactAction.groupBytes(spec,compactMemo);if not bytes then settle(false);return nil,why end
-local built,bwhy=RuntimeMeshCache and RuntimeMeshCache.meshFromBytes and RuntimeMeshCache.meshFromBytes(FORMAT,bytes,44,"static") or nil,"runtime mesh upload unavailable"
+local built,bwhy=RuntimeMeshCache and RuntimeMeshCache.meshFromBytes and RuntimeMeshCache.meshFromBytes(FORMAT,bytes,44,"static",spec) or nil,"runtime mesh upload unavailable"
 if not built then settle(false);return nil,bwhy end
 mesh=built;if baseg.image then mesh:setTexture(baseg.image) end
 end
 agroups[i]={mesh=mesh,image=baseg.image,textured=baseg.textured,diffuse=baseg.diffuse,alpha=baseg.alpha,
 xlu=baseg.xlu,noz=baseg.noz,renderFlags=baseg.renderFlags,shadow=baseg.shadow,effect=baseg.effect,textureSlot=baseg.textureSlot,
-textureColorMap=baseg.textureColorMap,textureAlphaMap=baseg.textureAlphaMap,textureBlend=baseg.textureBlend,textureIntensityAlpha=baseg.textureIntensityAlpha,sourceTextureAnimation=baseg.sourceTextureAnimation,
+surface=baseg.surface,textureColorMap=baseg.textureColorMap,textureAlphaMap=baseg.textureAlphaMap,textureBlend=baseg.textureBlend,textureIntensityAlpha=baseg.textureIntensityAlpha,sourceTextureAnimation=baseg.sourceTextureAnimation,
 textureCoordMode=baseg.textureCoordMode,textureTexgen=baseg.textureTexgen,reflectionTexMtx=baseg.reflectionTexMtx}
 end
 agroups._floorMinYSlots=rawGroups._floorMinYSlots
@@ -1589,8 +1491,6 @@ log("warn","dex %s native %s mesh %d vertex cache failed: %s",dex,tostring(name)
 break
 end
 
-
-
 for vi,v in ipairs(vertices) do
 if checkpoint and vi%128==0 then checkpoint() end
 for slot=0,12 do
@@ -1614,13 +1514,12 @@ agroups[i]={
 mesh=mesh,image=baseg.image,textured=baseg.textured,
 diffuse=baseg.diffuse,alpha=baseg.alpha,xlu=baseg.xlu,noz=baseg.noz,
 renderFlags=baseg.renderFlags,shadow=baseg.shadow,effect=baseg.effect,
-textureSlot=baseg.textureSlot,textureColorMap=baseg.textureColorMap,textureAlphaMap=baseg.textureAlphaMap,textureBlend=baseg.textureBlend,textureIntensityAlpha=baseg.textureIntensityAlpha,sourceTextureAnimation=baseg.sourceTextureAnimation,
+textureSlot=baseg.textureSlot,surface=baseg.surface,textureColorMap=baseg.textureColorMap,textureAlphaMap=baseg.textureAlphaMap,textureBlend=baseg.textureBlend,textureIntensityAlpha=baseg.textureIntensityAlpha,sourceTextureAnimation=baseg.sourceTextureAnimation,
 textureCoordMode=baseg.textureCoordMode,
 textureTexgen=baseg.textureTexgen,reflectionTexMtx=baseg.reflectionTexMtx,
 }
 end
 if not valid or #agroups~=#groups then
-
 
 settle(false)
 return nil,failure or ("action/base material count "..#agroups.."/"..#groups)
@@ -1645,14 +1544,6 @@ settle(true)
 return agroups
 end
 
-
-
-
-
-
-
-
-
 local actionSpecs={}
 for key,spec in pairs(cache.actions or {}) do actionSpecs[key]=spec end
 local actions={}
@@ -1670,6 +1561,7 @@ sourceNormalization=type(cache.sourceNormalization)=="table" and cache.sourceNor
 textures=textures,
 floorMinY=(sceneFloorMinY~=math.huge and sceneFloorMinY) or (cache.bounds and cache.bounds.min and tonumber(cache.bounds.min[2])) or 0,
 jointPositions=cache.jointPositions or {},jointFrames=cache.jointFrames or {},
+joints=bodyBytes and A._compactAction.jointBlock(cache.joints,{A._bodyPackSpec(cache)},{[cache.bodyPack.path]=bodyBytes}) or nil,
 clip=tonumber(cache.clip) or 0,
 clipCount=tonumber(cache.clipCount) or 0,
 morphFrames=math.max(0,math.min(12,tonumber(cache.morphFrames) or 0)),
@@ -1707,8 +1599,6 @@ placeholderGroupsRemoved=tonumber(cache.placeholderGroupsRemoved) or 0,
 placeholderVertsRemoved=tonumber(cache.placeholderVertsRemoved) or 0,
 }
 
-
-
 if scene.actionInventoryComplete==false then mergeSelectiveActionSpecs(scene) end
 scene._buildRuntimeActionGroups=buildRuntimeActionGroups
 scene._runtimeStamp=stamp
@@ -1717,7 +1607,6 @@ runtimeBaseComplete=writeRuntimeBase(dex,cache,(sceneFloorMinY~=math.huge and sc
 end
 if diskOnly then
 if not runtimeBaseComplete then return nil,"base sidecar write failed" end
-
 
 if not fromRuntime then
 for _,g in ipairs(cache.groups or {}) do g.vertices=nil;g.verticesPacked=nil end
@@ -1734,8 +1623,6 @@ commitResources()
 return scene
 end
 
-
-
 function A._watchActionBuild(entry)
 local done=false
 local function discard()
@@ -1749,11 +1636,6 @@ if success then done=true else discard() end
 detach()
 end
 end
-
-
-
-
-
 
 local function runtimeActionEntry(scene,name,meta)
 if not (validRuntimeMeta(meta,scene and scene._runtimeStamp) and scene._buildRuntimeActionGroups) then return nil end
@@ -1820,16 +1702,11 @@ return runtimeEntry
 end
 end
 
-
-
 local n=Dex and dexNumber(scene.dex)
 local variant=Dex and type(Dex.variant)=="function" and Dex.variant(scene.dex) or "normal"
 local repaired=n and readSelectiveActionRef(n,variant,name)
 if repaired then a=repaired end
 if type(a)~="table" then return fail("action source reference missing: "..tostring(name)) end
-
-
-
 
 if a.path then
 local payload,perr=readLua(a.path)
@@ -1864,6 +1741,7 @@ startPhase=math.max(0,math.min(1,tonumber(page.startPhase) or 0)),
 endPhase=math.max(0,math.min(1,tonumber(page.endPhase) or 1)),
 morphFrames=math.max(0,math.min(12,tonumber(page.morphFrames) or 0)),
 jointPositions=page.jointPositions or {},jointFrames=page.jointFrames or {},
+joints=page.joints and A._compactAction.jointBlock(page.joints,page.groups,compactMemo) or nil,
 floorMinYSlots=pgroups._floorMinYSlots,validSlots=page.validSlots,dense=true,
 }
 end
@@ -1875,11 +1753,13 @@ end
 settle(valid and entry~=nil)
 else
 local agroups
-if scene._buildActionGroups then agroups,buildWhy=scene._buildActionGroups(a.groups,name) end
+local compactMemo={}
+if scene._buildActionGroups then agroups,buildWhy=scene._buildActionGroups(a.groups,name,compactMemo) end
 if agroups then
 entry={groups=agroups,clip=tonumber(a.clip) or -1,duration=tonumber(a.duration) or 0,
 frameSpacing=tonumber(a.frameSpacing) or 1,morphFrames=math.max(0,math.min(12,tonumber(a.morphFrames) or 0)),
 jointPositions=a.jointPositions or {},jointFrames=a.jointFrames or {},
+joints=a.joints and A._compactAction.jointBlock(a.joints,a.groups,compactMemo) or nil,
 floorMinYSlots=agroups._floorMinYSlots,validSlots=a.validSlots}
 end
 end
@@ -1908,7 +1788,6 @@ local key=PREWARM_ORDER[i]
 if scene.actionSpecs[key] and not (scene.actionFailures and scene.actionFailures[key]) then
 if WorkBudget and type(A.queueSceneAction)=="function" then
 
-
 A.queueSceneAction(scene,key)
 if now>0 then scene._nextPrewarmAt=now+0.10 end
 return true
@@ -1927,17 +1806,10 @@ end
 return false
 end
 
-
-
 local Actor={}
 Actor.__index=Actor
 
 local function clamp(v,a,b) if v<a then return a elseif v>b then return b else return v end end
-
-
-
-
-
 
 local function atan2(y,x)
 y=tonumber(y) or 0;x=tonumber(x) or 0
@@ -1948,9 +1820,6 @@ if y>0 then return math.pi*.5 end
 if y<0 then return -math.pi*.5 end
 return 0
 end
-
-
-
 
 function A.facingYaw(towardX,towardZ)
 return atan2(towardX,towardZ)
@@ -1983,10 +1852,6 @@ local NUMERIC_SPECIAL_TYPES={
 [20]=true,[21]=true,[22]=true,[23]=true,[24]=true,[25]=true,[26]=true,[27]=true,
 }
 local function moveSlot(moveDef)
-
-
-
-
 
 if type(moveDef)=="table" then
 local rawType=moveDef.type
@@ -2046,10 +1911,6 @@ local slot=self.sourceMetadata and self.sourceMetadata.slots and self.sourceMeta
 self.nativeSlot=slot
 self.nativeClip=slot and slot.animationIndex or nil
 
-
-
-
-
 local allowBuild=(name~="idle") or (not self.informationSurface and not WorkBudget)
 or (name=="idle" and self._allowInformationIdleBuild==true)
 local action,resolvedName,duration=resolveSceneAction(self.scene,name,allowBuild,strict==true)
@@ -2063,10 +1924,6 @@ self.clipClock=0
 return self.nativeSlotSampled,slot
 end
 
-
-
-
-
 function Actor:wazaTimingPoints(stateName)
 local slot=stateName and self.sourceMetadata and self.sourceMetadata.slots and self.sourceMetadata.slots[stateName] or self.nativeSlot
 if slot and slot.wazaTimingExact==true then
@@ -2075,7 +1932,6 @@ return out,true
 end
 local src=slot and slot.timing
 local out={}
-
 
 local exact=slot and slot.cameraTimingExact==true
 if exact and slot.cameraTimingFrames and slot.cameraTimingFrames[1]~=nil then
@@ -2091,7 +1947,6 @@ end
 return out,exact==true and count>0
 end
 
-
 function Actor:wazaCameraTiming()
 local slot=self.nativeSlot
 if not (type(slot)=="table" and slot.cameraTimingExact==true) then return nil end
@@ -2102,12 +1957,6 @@ local v=tonumber(slot.cameraTimingFrames and slot.cameraTimingFrames[i])
 if v==nil then return nil end
 frames[i]=v
 end
-
-
-
-
-
-
 
 local durationFrames,durationExact
 if count==0 then
@@ -2124,22 +1973,32 @@ if durationFrames==0 then durationFrames=frames[count] or 0 end
 durationExact=true
 end
 
-
-
-
-
 return {count=count,frames=frames,rate=tonumber(slot.cameraTimingRate) or 60,
 sequenceKind=tonumber(slot.index),motionDurationFrames=durationFrames,
 motionDurationExact=durationExact==true,exact=true}
 end
 
-
-
-
-
-
+-- A few models animate in ways the frame-0 bake refuses to measure; their standing mesh is the same box to within a hair.
+local function standingBound(scene,dex)
+if scene.standingBound~=nil then return scene.standingBound or nil end
+scene.standingBound=false
+local b,scale=scene.bounds,V.PokemonSourceScale
+local per=scale and scale.sourcePerCache(scene,dex,V.ColosseumDex)
+if not (b and b.min and b.max and per and per>0) then return nil end
+local norm=scene.sourceNormalization or {}
+local offset={tonumber(norm.cx) or 0,tonumber(norm.cy) or 0,tonumber(norm.cz) or 0}
+local source,normal={min={},max={},center={},extent={}},{min={},max={},center={},extent={}}
+for i=1,3 do
+local a,z=tonumber(b.min[i]) or 0,tonumber(b.max[i]) or 0
+normal.min[i],normal.max[i],normal.center[i],normal.extent[i]=a,z,(a+z)*.5,z-a
+source.min[i],source.max[i]=a*per+offset[i],z*per+offset[i]
+source.center[i],source.extent[i]=(a+z)*.5*per+offset[i],(z-a)*per
+end
+scene.standingBound={exact=true,selectorExact=true,selector="standing-mesh",source=source,normalized=normal}
+return scene.standingBound
+end
 function Actor:retailWazaOwnerBound()
-local b=self.scene and self.scene.retailWazaOwnerBound
+local b=self.scene and (self.scene.retailWazaOwnerBound or standingBound(self.scene,self.dex))
 if not (type(b)=="table" and b.exact==true and b.selectorExact==true
 and type(b.source)=="table" and type(b.normalized)=="table") then return nil end
 local n=b.normalized
@@ -2155,9 +2014,6 @@ local m=self.worldMatrix
 local scale=tonumber(self.worldScale)
 if type(m)=="table" and tonumber(m[4]) and tonumber(m[8]) and tonumber(m[12]) and scale then
 
-
-
-
 out.centerWorld={m[4]+c[1]*scale,m[8]+c[2]*scale,m[12]+c[3]*scale}
 out.presentationExtent={e[1]*scale,e[2]*scale,e[3]*scale}
 end
@@ -2169,11 +2025,6 @@ local HIT_DURATION=0.46
 local FAINT_DURATION=0.95
 local RECALL_DURATION=0.48
 local FAINT_REMOVAL_TAIL=0.28
-
-
-
-
-
 
 function A._sceneActionDuration(scene,name)
 local seen={};local duration
@@ -2193,7 +2044,6 @@ end
 
 function Actor:stateDuration(kind)
 if kind=="recall" then return RECALL_DURATION end
-
 
 if kind=="faint" and self.state~="faint" then
 local duration=A._sceneActionDuration(self.scene,"faint")
@@ -2229,14 +2079,8 @@ self.clock=self.clock+step
 self.clipClock=(self.clipClock or 0)+step
 self.stateAge=(self.stateAge or 0)+step
 
-
-
-
 if self.faintAge then self.faintAge=self.faintAge+step end
 if self.recallAge then self.recallAge=self.recallAge+step end
-
-
-
 
 if not self.informationSurface then
 local ready=sourceMetadata[tostring(self.cacheKey or (self.scene and self.scene.dex))]
@@ -2253,12 +2097,6 @@ self.clipClock=elapsed
 end
 end
 
-
-
-
-
-
-
 if self.informationSurface and self.informationAnimation and self.state=="idle"
 and not self.nativeAction and not self._informationIdleTried
 and (tonumber(self.clock) or 0)>=0.06
@@ -2266,10 +2104,6 @@ and (not self._informationIdleNextCheck or self.clock>=self._informationIdleNext
 local hasIdle=self.scene and ((self.scene.actionSpecs and self.scene.actionSpecs.idle)
 or (self.scene.actions and self.scene.actions.idle))
 if hasIdle then
-
-
-
-
 
 local prepared=(self.scene.actions and self.scene.actions.idle)~=nil
 or runtimeActionSidecarReady(self.scene,"idle")
@@ -2300,10 +2134,6 @@ self.hitAge=self.hitAge+step
 if self.hitAge>self:stateDuration("hit") then
 self.hitAge=nil
 
-
-
-
-
 if self.pendingHits and #self.pendingHits>0 then
 local nextHit=table.remove(self.pendingHits,1)
 if type(nextHit)=="table" and nextHit.__cbeQueuedHit==true then
@@ -2329,10 +2159,6 @@ end
 end
 end
 
-
-
-
-
 if not self.informationSurface and self.state=="idle"
 and (tonumber(self.spawnScale) or 0)>=0.999 and (tonumber(self.stateAge) or 0)>=0.18 then
 prewarmScene(self.scene)
@@ -2356,12 +2182,7 @@ end
 
 function Actor:idle()
 
-
-
-
 if self.hitAge then return false end
-
-
 
 if self.state=="idle" and self.requestedNativeSlot=="idle" and not self.action then return true end
 if self.state~="faint" and self.state~="recall" and self.state~="removal" then
@@ -2372,13 +2193,6 @@ return false
 end
 
 local FRAME_RATE=11
-
-
-
-
-
-
-
 
 local function addWeight(w,idx,value,n)
 if math.abs(value)<1e-9 then return end
@@ -2417,8 +2231,6 @@ local function loopSeamWeights(w,t,n,mask)
 local last=nearestValid(mask,n,-1,n) or 0
 if t<=last then return nil end
 
-
-
 local f=clamp((t-last)/(n+1-last),0,1)
 w[last+1]=1-f;w[1]=(w[1] or 0)+f
 return w
@@ -2428,7 +2240,6 @@ local function cubicWeights(w,t,n,mask,looping)
 local i=math.floor(t);local f=t-i
 if i>=n then w[n+1]=1;return w end
 local i1=i;local i2=i+1
-
 
 if not slotValid(mask,i1) or not slotValid(mask,i2) then
 return linearValidWeights(w,t,n,mask)
@@ -2446,8 +2257,6 @@ return linearValidWeights(w,t,n,mask)
 end
 local f2,f3=f*f,f*f*f
 
-
-
 local g=.38
 local h00=2*f3-3*f2+1
 local h10=f3-2*f2+f
@@ -2459,8 +2268,6 @@ addWeight(w,i2,h01+h10*g,n)
 addWeight(w,i3,h11*g,n)
 return w
 end
-
-
 
 function A.frameWeights(clock,morphFrames,action,duration,looping,smoothNative,validSlots)
 local w={0,0,0,0,0,0,0,0,0,0,0,0,0}
@@ -2503,9 +2310,6 @@ if type(bank.pages)=="table" and #bank.pages>0 then
 local duration=math.max(.001,tonumber(self.nativeDuration) or tonumber(bank.duration) or 1)
 local clock=math.max(0,tonumber(self.clipClock) or 0)
 
-
-
-
 local phase
 if self.state=="idle" or self.state=="spawn" then phase=(clock%duration)/duration
 else phase=clamp(clock/duration,0,1) end
@@ -2526,9 +2330,6 @@ local bank,clock,duration,dense=self:playbackBank()
 local n=bank and bank.morphFrames or self.scene.morphFrames
 local looping=(self.state=="idle" or self.state=="spawn") and not dense
 
-
-
-
 return A.frameWeights(clock,n,self.action,duration,looping,
 false,bank and bank.validSlots)
 end
@@ -2548,10 +2349,6 @@ end
 return tonumber(actor and actor.scene and actor.scene.floorMinY)
 or tonumber(actor and actor.scene and actor.scene.bounds and actor.scene.bounds.min and actor.scene.bounds.min[2]) or 0
 end
-
-
-
-
 
 local function rotatedFloorMinY(actor,authoredMinY,pitch,roll)
 if math.abs(pitch or 0)<1e-7 and math.abs(roll or 0)<1e-7 then return authoredMinY end
@@ -2575,32 +2372,25 @@ end
 return minY~=math.huge and minY or authoredMinY
 end
 
-
-
-
-
-
 local BURROWED_GROUND_DEPTH={
 [50]=.46,
 [51]=.38,
 }
 
 function Actor:matrix(x,groundY,z,towardX,towardZ)
+local double=self.understudy
+if double then
+double.carried=self.carried;double.spawnScale=self.spawnScale
+local m=double:matrix(x,groundY,z,towardX,towardZ)
+self.worldMatrix,self.rootPosition,self.worldYaw=m,double.rootPosition,double.worldYaw
+return m
+end
 local s=self.worldScale or 1
-
 
 local yaw=A.facingYaw(towardX or 0,towardZ or 1)
 
-
-
-
-
-
 self.worldYaw=yaw
 local lift,pitch,roll=0,0,0
-
-
-
 
 local spawn=clamp(self.spawnScale==nil and 1 or self.spawnScale,0,1)
 s=s*spawn
@@ -2625,10 +2415,7 @@ end
 if self.faintAge then
 local u=clamp(self.faintAge/self:stateDuration("faint"),0,1)
 
-
-
 if self.nativeSlotSampled then
-
 
 else
 roll=roll+u*(math.pi*0.46)
@@ -2640,19 +2427,9 @@ local timerU=clamp(self.recallAge/RECALL_DURATION,0,1)
 local keep=self.recallScale~=nil and clamp(self.recallScale,0,1) or (1-timerU)
 local u=1-keep
 
-
-
-
 s=s*keep
 lift=lift+u*1.25
 end
-
-
-
-
-
-
-
 
 local hover=(tonumber(self.sourceHoverCache) or 0)*s
 if hover>0 then lift=lift+hover end
@@ -2661,19 +2438,10 @@ local authoredMinY=weightedFloorMinY(self)
 local collisionMinY=rotatedFloorMinY(self,authoredMinY,pitch,roll)
 self.forceBasePlayback=false
 
-
-
-
-
-
-
-
-
 local sourceKO=self.faintAge and self.nativeSlotSampled and self.cbeSourceFaintReturn
 if (self.hitAge or self.faintAge) and not sourceKO then
 local baseMin=tonumber(self.scene and self.scene.floorMinY) or 0
 local h=math.max(.001,tonumber(self.height) or 1)
-
 
 if collisionMinY < baseMin-h*.58-math.max(0,tonumber(self.sourceHoverCache) or 0) then
 self.forceBasePlayback=true
@@ -2682,10 +2450,6 @@ collisionMinY=rotatedFloorMinY(self,baseMin,pitch,roll)
 perf.reactionFallbacks=(perf.reactionFallbacks or 0)+1
 end
 end
-
-
-
-
 
 local burrowFactor=BURROWED_GROUND_DEPTH[tonumber(self.dex)] or 0
 local allowedBelow=burrowFactor>0 and math.max(0,(tonumber(self.height) or 0)*s*burrowFactor) or 0
@@ -2700,9 +2464,14 @@ self.authoredMinY=authoredMinY
 local y=(groundY or 0)+lift
 local m
 
-
-
 self.rootPosition={x,(groundY or 0)+lift-(self.hoverLift or 0),z}
+-- A move may be carrying it: up into the air, into the ground, squashed flat.
+local carried=self.carried
+if carried then
+local c,sn=math.cos(yaw),math.sin(yaw)
+local off={c*carried.x+sn*carried.z,carried.y,c*carried.z-sn*carried.x}
+x=x+off[1];y=y+off[2];z=z+off[3];self.carriedBy=off
+end
 if roll==0 and pitch==0 then
 local c,sn=math.cos(yaw),math.sin(yaw)
 m={c*s,0,sn*s,x, 0,s,0,y, -sn*s,0,c*s,z, 0,0,0,1}
@@ -2712,14 +2481,19 @@ if roll~=0 then m=Mat4.mul(m,Mat4.rotateZ(roll)) end
 if pitch~=0 then m=Mat4.mul(m,Mat4.rotateX(pitch)) end
 m=Mat4.mul(m,Mat4.scale(s,s,s))
 end
+local shape=carried and carried.shape
+if shape then
+for r=0,8,4 do
+local a,b,d=m[r+1],m[r+2],m[r+3]
+for k=1,3 do m[r+k]=a*shape[k]+b*shape[k+3]+d*shape[k+6] end
+end
+end
 self.worldMatrix=m
 return m
 end
 
 function Actor:bodyMap()
-
-
-
+if self.understudy then return self.understudy:bodyMap() end
 
 if self.nativeSlot and type(self.nativeSlot.bodyMap)=="table" then return self.nativeSlot.bodyMap end
 return self.sourceMetadata and self.sourceMetadata.bodyMap or nil
@@ -2735,13 +2509,27 @@ return {
 }
 end
 
-
-
-
 function Actor:jointPosition(bone)
+if self.understudy then return self.understudy:jointPosition(bone) end
 bone=tonumber(bone)
 if not bone or bone<0 then return nil,"invalid body-map bone" end
 local bank=self:playbackBank()
+if bank and bank.joints then
+local block,w,point=bank.joints,self:frameWeights(),A._compactAction.jointPoint
+local x,y,z,total=0,0,0,0
+for slot=0,12 do
+local weight=w[slot+1] or 0
+if weight~=0 then
+local jx,jy,jz=point(block,slot,bone)
+if not jx then return nil,("sampled joint %d unavailable"):format(bone) end
+x=x+jx*weight;y=y+jy*weight;z=z+jz*weight;total=total+weight
+end
+end
+if total>1e-9 then return {x/total,y/total,z/total} end
+x,y,z=point(block,0,bone)
+if not x then return nil,("sampled joint %d unavailable"):format(bone) end
+return {x,y,z}
+end
 local base=bank and bank.jointPositions
 local frames=bank and bank.jointFrames
 local j=base and base[bone+1]
@@ -2789,23 +2577,27 @@ end
 
 function Actor:build() return true end
 
-
-
-
 local DRAW_STATE={weights={},rgba={1,1,1,1},white={1,1,1,1},
 textureMaterial={5,3,1,0},uv0={1,0,0,0},uv1={1,0},
 shinyRows={{1,0,0,0},{0,1,0,0},{0,0,1,0}},shinyGain={1,1,1}}
 for i=0,12 do DRAW_STATE.weights[i]="w"..i end
-
-
-
 
 local function setBaseWeights()
 shader:send(DRAW_STATE.weights[0],1)
 for i=1,12 do shader:send(DRAW_STATE.weights[i],0) end
 end
 
+function A._surface(g)
+local flags=tonumber(g.renderFlags) or 0
+local a,s=g.ambient or {},g.specular or {}
+local gloss=math.floor(flags/8)%2==1
+return {lit=math.floor(flags/4)%2,ambient={tonumber(a[1]) or .5,tonumber(a[2]) or .5,tonumber(a[3]) or .5},
+gloss={gloss and tonumber(s[1]) or 0,gloss and tonumber(s[2]) or 0,gloss and tonumber(s[3]) or 0,tonumber(g.shininess) or 50}}
+end
+local PLAIN={lit=1,ambient={.5,.5,.5},gloss={0,0,0,50}}
 local function sendGroupMaterial(grp,clock)
+local surface=grp.surface or PLAIN
+shader:send("materialLit",surface.lit);shader:send("materialAmbient",surface.ambient);shader:send("materialGloss",surface.gloss)
 local d=grp.diffuse
 DRAW_STATE.rgba[1]=(d and d[1]) or 1;DRAW_STATE.rgba[2]=(d and d[2]) or 1
 DRAW_STATE.rgba[3]=(d and d[3]) or 1;DRAW_STATE.rgba[4]=grp.alpha or 1
@@ -2824,17 +2616,51 @@ shader:send("reflectionTexMtx","row",grp.reflectionTexMtx or IDENTITY_MAT)
 if love.graphics.setDepthMode then love.graphics.setDepthMode("lequal",not (grp.noz or grp.xlu)) end
 end
 
+-- Lays down only the solid skin, flattened by the projection it is given.
+function A.castShadows(vp,rows,count)
+if not shader then return 0 end
+local g=love.graphics
+g.setShader(shader)
+shader:send("vp","row",vp);shader:send("castShadow",1)
+local drawn=0
+for i=1,count do
+local actor=rows[i].actor
+local sc=actor and actor.scene
+if sc then
+shader:send("model","row",rows[i].matrix)
+local w=actor:frameWeights()
+for k=0,12 do shader:send(DRAW_STATE.weights[k],w[k+1]) end
+shader:send("opacity",clamp(actor._shownOpacity or 1,0,1))
+local bank=actor:playbackBank()
+local groups=(not actor.forceBasePlayback and bank and bank.groups) or sc.groups
+if actor.forceBasePlayback then setBaseWeights() end
+shader:send("tintColor",DRAW_STATE.white)
+for _,grp in ipairs(groups) do
+if grp.mesh and not grp.xlu then
+sendGroupMaterial(grp,actor.clock)
+g.setDepthMode()
+pcall(g.draw,grp.mesh)
+end
+end
+drawn=drawn+1
+end
+end
+shader:send("castShadow",0)
+g.setShader()
+return drawn
+end
 function Actor:draw(matrix)
+if self.understudy then return self.understudy:draw(matrix) end
 local sc=self.scene
 if not (sc and shader) then return false end
+if not self.informationSurface then V.GroundShadow.note(self,matrix) end
 local w=self:frameWeights()
 love.graphics.setShader(shader)
 shader:send("model","row",matrix)
 for i=0,12 do shader:send(DRAW_STATE.weights[i],w[i+1]) end
-local hitU=self.hitAge and clamp(self.hitAge/self:stateDuration("hit"),0,1) or 1
 local spawn=clamp(self.spawnScale==nil and 1 or self.spawnScale,0,1)
 local spawnFlash=(spawn<1 and not self.recallAge and not self.faintAge) and (1-spawn)*0.68 or 0
-local hitFlash=self.hitAge and (1-hitU)*0.72*clamp(tonumber(self.hitStrength) or 1,0.65,1.45) or 0
+local hitFlash=self.hitAge and clamp(1-self.hitAge/0.24,0,1)*0.5*clamp(tonumber(self.hitStrength) or 1,0.65,1.45) or 0
 shader:send("hitFlash",hitFlash)
 shader:send("spawnFlash",spawnFlash)
 shader:send("shinyEnabled",self.shinyFilter and 1 or 0)
@@ -2854,9 +2680,6 @@ elseif self.faintAge and not self.cbeSourceFaintReturn then
 local clip=self:stateDuration("faint")
 if self.nativeSlotSampled then
 
-
-
-
 local tail=clamp((self.faintAge-clip)/FAINT_REMOVAL_TAIL,0,1)
 opacity=opacity*(1-tail)
 else
@@ -2864,22 +2687,22 @@ local u=clamp(self.faintAge/clip,0,1)
 if u>0.72 then opacity=opacity*(1-(u-0.72)/0.28) end
 end
 end
+self._shownOpacity=opacity
 shader:send("opacity",clamp(opacity,0,1))
-
-
-
 
 local mod=self.sourceModulation
 if type(mod)=="table" and tonumber(mod[1]) then
 DRAW_STATE.rgba[1]=tonumber(mod[1]) or 1;DRAW_STATE.rgba[2]=tonumber(mod[2]) or 1
-DRAW_STATE.rgba[3]=tonumber(mod[3]) or 1;DRAW_STATE.rgba[4]=1
+DRAW_STATE.rgba[3]=tonumber(mod[3]) or 1;DRAW_STATE.rgba[4]=tonumber(mod[4]) or 1
 shader:send("tintColor",DRAW_STATE.rgba)
 else
 shader:send("tintColor",DRAW_STATE.white)
 end
+local coat=DRAW_STATE.coat or {0,0};DRAW_STATE.coat=coat
+coat[1]=type(mod)=="table" and mod.coat or 0;coat[2]=type(mod)=="table" and mod.glass and 1 or 0
+shader:send("coat",coat)
 shader:send("releaseFlash",math.max(0,math.min(1,self.releaseFlash or 0)))
 love.graphics.setColor(1,1,1,1)
-
 
 local only=A.isolateGroup
 local playback=self:playbackBank()
@@ -2889,15 +2712,11 @@ local drawFault=false
 for i,grp in ipairs(drawGroups) do
 if not only or only==i then
 
-
-
 sendGroupMaterial(grp,self.clock)
 local okDraw=grp.mesh and pcall(love.graphics.draw,grp.mesh)
 if not okDraw then drawFault=true;break end
 end
 end
-
-
 
 if drawFault and drawGroups~=sc.groups then
 setBaseWeights()
@@ -2918,9 +2737,6 @@ function Actor:attack(moveId,moveDef,opts)
 if self.state=="faint" or self.state=="recall" or self.state=="removal" then return false end
 opts=type(opts)=="table" and opts or {}
 
-
-
-
 if self.hitAge then
 self.pendingAttack={moveId=moveId,moveDef=moveDef,opts=opts}
 return true,"queued"
@@ -2929,29 +2745,16 @@ self.action="attack";self.actionAge=0;self:transition("attack")
 self.lastMove=moveId;self.lastMoveDef=moveDef
 local requested=opts.nativeSlot or moveSlot(moveDef)
 
-
-
-
-
 local strictNative=opts.sourceSequenceKind~=nil
 local sampled=self:selectNativeSlot(requested,strictNative)
 
-
-
-
-
 self.sourceWazaPoseLock=false
-
-
 
 if type(opts.onStarted)=="function" then pcall(opts.onStarted,self,sampled==true,requested) end
 return true,sampled==true and "started" or "native-action-missing"
 end
 function Actor:hit(payload,opts)
 opts=type(opts)=="table" and opts or {}
-
-
-
 
 if self.state=="faint" or self.state=="recall" or self.state=="removal" then return false end
 local damage=type(payload)=="table" and tonumber(payload.damage) or nil
@@ -2961,9 +2764,6 @@ local hp=tonumber(target and (target.hp or target.currentHP or target.currentHp)
 or tonumber(mon and (mon.hp or mon.currentHP or mon.currentHp))
 if hp and hp<=0 and not opts.deferFaint then self.pendingFaint=self.pendingFaint or "collapse" end
 
-
-
-
 if hp~=nil then
 local sig=tostring(hp).."|"..tostring(damage or "?")
 local now=tonumber(self.clock) or 0
@@ -2972,10 +2772,6 @@ local seenAt=tonumber(self._recentHitSignatures[sig])
 if seenAt and now-seenAt<0.20 then return true,"duplicate" end
 self._recentHitSignatures[sig]=now
 end
-
-
-
-
 
 if self.hitAge then
 self.pendingHits=self.pendingHits or {}
@@ -2990,6 +2786,7 @@ return self:beginHit(payload,opts)
 end
 function Actor:beginHit(payload,opts)
 opts=type(opts)=="table" and opts or {}
+if self.understudy then self.understudy:beginHit(payload,{nativeSlot=opts.nativeSlot}) end
 local damage=type(payload)=="table" and tonumber(payload.damage) or nil
 local target=type(payload)=="table" and payload.target or nil
 local mon=target and target.mon
@@ -3004,9 +2801,6 @@ strength=strength+0.12
 end
 self.hitStrength=clamp(strength,0.65,1.45)
 
-
-
-
 self.action=nil;self.actionAge=0
 self.hitAge=0
 self:transition("hit")
@@ -3014,8 +2808,6 @@ local requested=opts.nativeSlot or "damage"
 self.sourceDamageSequenceKind=opts.sourceSequenceKind
 local sampled=self:selectNativeSlot(requested,opts.sourceSequenceKind~=nil)
 if not sampled then
-
-
 
 self.nativeSlot=nil;self.nativeClip=nil;self.nativeAction=nil
 self.nativeActionName=nil;self.nativeDuration=nil;self.nativeSlotSampled=false
@@ -3026,9 +2818,6 @@ return true,sampled==true and "started" or "native-action-missing"
 end
 function Actor:faint(disposition)
 if self.state=="faint" then return true end
-
-
-
 
 if self.hitAge then
 self.pendingFaint=disposition or "collapse"
@@ -3085,58 +2874,22 @@ self.removeReason=reason or "removed"
 self:transition("removal")
 end
 function Actor:release()
-
+local doll=self.dollState and self.dollState.doll
+if doll then doll:release() end
+self.dollState=nil;self.understudy=nil
 
 self.scene=nil
 end
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 local HUMAN_WORLD_HEIGHT=6.90
 local DEFAULT_FIGURE_SCALE=.38
 local WORLD_HEIGHT=HUMAN_WORLD_HEIGHT/DEFAULT_FIGURE_SCALE
 local HUMAN_REFERENCE_METERS=1.70
 
-
-
-
 local MIN_READABLE_RELATIVE=.18
-
-
-
-
-
 
 local SCALE_CURVE_EXP=.72
 local MAX_READABLE_RELATIVE=1.58
-
-
-
-
-
-
-
-
-
-
 
 local LARGE_SPECIES_CEILING={
 [95]=1.38,
@@ -3148,11 +2901,6 @@ local LARGE_SPECIES_CEILING={
 [249]=1.50,
 [250]=1.50,
 }
-
-
-
-
-
 
 local LENGTH_MEASURED_FACTOR={
 [23]=.50,
@@ -3169,24 +2917,11 @@ local function normalizedPresentationRelative(meters,dex)
 local raw=meters and meters>0 and (meters/HUMAN_REFERENCE_METERS) or .72
 raw=math.max(.04,raw)
 
-
 local curved=raw^((raw<1) and .90 or SCALE_CURVE_EXP)
 local body=LENGTH_MEASURED_FACTOR[tonumber(dex)] or 1
 return curved*body,raw,curved,body
 end
 local scaleTrim=1.0
-
-
-
-
-
-
-
-
-
-
-
-
 
 local function geometryPresentation(scene,bodyFactor)
 local b=scene and scene.bounds
@@ -3196,8 +2931,6 @@ local h=math.max(.001,(tonumber(mx[2]) or 0)-(tonumber(mn[2]) or 0))
 local dx=math.max(0,(tonumber(mx[1]) or 0)-(tonumber(mn[1]) or 0))
 local dz=math.max(0,(tonumber(mx[3]) or 0)-(tonumber(mn[3]) or 0))
 local hr=tonumber(scene.heightRatio) or 1
-
-
 
 local coreCorrection=(hr>1.6) and math.min(math.max(hr,1),1.75) or 1
 local coreH=h/coreCorrection
@@ -3220,8 +2953,6 @@ relative=math.max(floor,relative*stance)
 local footprint=math.max(0,tonumber(aspect) or 0)*relative
 local footprintCompression=1
 
-
-
 local footprintCeiling=(raw<1 and aspect>2.35)
 and math.max(.75,.45+math.sqrt(raw)) or 3.45
 if footprint>footprintCeiling and aspect>0 then
@@ -3239,16 +2970,12 @@ footprintCompression=footprintCompression,
 }
 end
 
-
-
-
 function A.battleScalePolicy(meters,dex,scene)
 local SourceScale=V.PokemonSourceScale
 local source=SourceScale and type(SourceScale.policy)=="function" and SourceScale.policy(scene,dex,Dex) or nil
 local heuristic=A.presentationScalePolicy(meters,dex,scene)
 if not source then heuristic.provenance="pokedex-presentation-curve";heuristic.hoverCache=0;return heuristic end
 local aspect=tonumber(heuristic.aspect) or 0
-
 
 aspect=aspect/math.max(1,tonumber(heuristic.coreCorrection) or 1)
 return {
@@ -3277,18 +3004,9 @@ raw=tonumber(raw)
 if not raw or raw<=0 then return nil end
 local ft=math.floor(raw/100);local inch=raw%100
 
-
 if inch<0 or inch>11 then return nil end
 return (ft*12+inch)*0.0254
 end
-
-
-
-
-
-
-
-
 
 local GEN3_HEIGHT_DM={
 5,9,17,4,9,19,4,7,15,5,10,4,5,3,6,10,7,12,5,12,15,5,10,13,3,7,6,12,4,8,16,5,8,4,
@@ -3312,13 +3030,9 @@ if tonumber(e.heightDm) and tonumber(e.heightDm)>0 then return tonumber(e.height
 local ft,inch=tonumber(e.heightFt),tonumber(e.heightIn)
 if ft then return (ft*12+(inch or 0))*0.0254 end
 
-
-
 local gen2=encodedFeetInchesMeters(e.gen2Height)
 if gen2 then return gen2 end
 end
-
-
 
 if V.GenerationCompat and V.GenerationCompat.current()==3 then
 local ok,P=pcall(V.engineRequire or require,'src.core.game3.pokemon')
@@ -3326,12 +3040,10 @@ if ok and P and type(P.dexEntry)=='function' then
 local internal=species or (dex and P.speciesFromNational and P.speciesFromNational(dex))
 local native=internal and P.dexEntry(internal)
 
-
 local dm=native and tonumber(native.heightDm or native.height)
 if dm and dm>0 then return dm*.1 end
 end
 end
-
 
 local g2=data and data.gen2Pokedex and data.gen2Pokedex.entries
 local raw=g2 and species and g2[species] and tonumber(g2[species].height)
@@ -3351,7 +3063,6 @@ if not (dex and Dex.supported(dex)) then return false end
 if scenes[dex] then return true end
 if speciesCacheReady(dex) then return true end
 
-
 return discOpener~=nil
 end
 
@@ -3365,19 +3076,8 @@ local services=opts and opts.context and opts.context.services
 local informationRequest=services and services.informationSurface==true
 local allowLegacyMaterialBody=opts and opts.allowLegacyMaterialBody==true
 
-
-
-
-
-
 local resident=scenes[cacheKey]
 if resident then perf.residentAcquireHits=perf.residentAcquireHits+1 end
-
-
-
-
-
-
 
 local allowStorageBattleBody=opts and opts.allowStorageBattleBody==true
 if not informationRequest and speciesCacheReady(cacheKey,allowLegacyMaterialBody) then
@@ -3404,20 +3104,11 @@ resident=scenes[cacheKey]
 end
 end
 
-
-
-
-
 if not resident and not speciesCacheReady(cacheKey,allowLegacyMaterialBody) then
-
 
 if opts and opts.noSource==true then
 return nil,"model not cached; pending cooperative preparation"
 end
-
-
-
-
 
 if MOBILE_RUNTIME and services and services.cbeStandalone==true
 and services.prewarm~=true and services.informationSurface~=true then
@@ -3427,15 +3118,13 @@ if scenes[cacheKey] then scenes[cacheKey]=nil;sceneErrors[cacheKey]=nil end
 local failure=pendingExtract[cacheKey]
 if failure and retryClock()<failure.retryAt then return nil,failure.reason end
 pendingExtract[cacheKey]=nil
-if sourceBusy then return nil,"source extraction in progress" end
+if ModelSource.busy() then return nil,"source extraction in progress" end
 if not discOpener then return nil,"source disc unavailable for on-demand extraction" end
-local okDisc,disc=pcall(discOpener)
+local okDisc,disc=pcall(ModelSource.disc)
 if not okDisc or not disc then
 extractionFailed(cacheKey,"source disc could not be opened: "..tostring(disc))
 return nil,pendingExtract[cacheKey].reason
 end
-
-
 
 -- Body/portrait warming only needs idle. A concrete team member needs its
 -- selected actions, not the full 17-bank source inventory on every cold load.
@@ -3443,13 +3132,9 @@ local actionProfile,wantedActions
 if informationRequest or allowStorageBattleBody then
 actionProfile="storage"
 elseif opts and opts.battler then
-actionProfile="required";wantedActions={}
-local names,strict=requiredActionNames(opts.context and opts.context.game,opts.battler)
-for _,name in ipairs(names) do
-wantedActions[name]=(strict and strict[name]) and {name} or (NATIVE_FALLBACKS[name] or {name})
+actionProfile="required";wantedActions=A._wantedActions(opts.context and opts.context.game,opts.battler)
 end
-end
-local ok,result,extractErr=pcall(extractSource,mod,disc,dex,
+local ok,result,extractErr=pcall(ModelSource.species,mod,disc,dex,
 {variant=variant,targetHeight=16.0,decodeMode=A.decodeMode,skinFix=A.skinFix,renderPassFilter=true,
 actionProfile=actionProfile,wantedActions=wantedActions,progress=opts and opts.progress,checkpoint=opts and opts.progress})
 if not ok then
@@ -3477,24 +3162,13 @@ local informationSurface=actor.informationSurface==true
 local metadata=sourceMetadata[metadataKey]
 if metadata==nil then
 
-
-
-
 local cached=select(1,readLua(metadataCachePath(cacheKey)))
 if type(cached)=="table" and tonumber(cached.revision) and tonumber(cached.revision)>=1 then metadata=cached end
 end
 
-
-
-
-
-
-
 local needsFilter=A._needsShinyFilter(dex,variant)
 local needsScaleSelector=not informationSurface and type(metadata)=="table"
 and metadata.scaleSelector==nil and metadata.sequenceKind==nil
-
-
 
 local needsCameraTiming=not informationSurface and type(metadata)=="table"
 and ((tonumber(metadata.revision) or 0)<6)
@@ -3514,7 +3188,6 @@ if metadata~=nil then
 sourceMetadata[metadataKey]=metadata or false
 elseif not informationSurface and not (opts and opts.noSource==true) then
 
-
 sourceMetadata[metadataKey]=false
 end
 if metadata==false then metadata=nil end
@@ -3530,11 +3203,6 @@ actor.sourceMetadata=metadata
 actor:selectNativeSlot("idle")
 A._liveActors=A._liveActors or setmetatable({},{__mode="v"})
 A._liveActors[#A._liveActors+1]=actor
-
-
-
-
-
 
 local h=actor.height
 local meters=dexHeightMeters(opts,dex)
@@ -3565,17 +3233,12 @@ actor.sourceScaleExact=scalePolicy.exact==true
 actor.sourceHeight=scalePolicy.sourceHeight
 actor.pokedexRelative=scalePolicy.pokedexRelative
 
-
 actor.sourceHoverCache=(not informationSurface) and (tonumber(scalePolicy.hoverCache) or 0) or 0
 actor.referenceActorHeight=HUMAN_WORLD_HEIGHT/figureScale
 actor.worldScale=actorWorldScale(actor)
 
-
 return actor
 end
-
-
-
 
 function A.withRenderer(vp,callback,opts)
 local sh,err=ensureShader()
@@ -3591,6 +3254,7 @@ sh:send("vp","row",vp)
 local eye=(opts and opts.eye) or {54,24,13}
 local focus=(opts and opts.focus) or {0,5,0}
 sh:send("cameraEye",eye)
+V.StageLight.send(sh,opts and opts.context and opts.context.services and opts.context.services.informationSurface and V.StageLight.studio() or nil)
 sh:send("reflectionView","row",(Mat4 and Mat4.lookAt and Mat4.lookAt(eye,focus,(opts and opts.up) or {0,1,0})) or IDENTITY_MAT)
 sh:send("textureCoordMode",0)
 sh:send("reflectionTexMtx","row",IDENTITY_MAT)
@@ -3604,89 +3268,21 @@ if not ok then return false,result end
 return result
 end
 
-
-
-
-
-
-
-
-
-
 A.debug=false
 A.drewThisFrame=false
-
-
 
 A.decodeMode="auto"
 local DECODE_MODES={"auto","single","scene"}
 
-
-
-
-
 A.skinFix=true
-
-
 
 A.renderPassFilter=true
 A._sourceVisibilitySafetyLock=true
 A._lastF4Notice=nil
 
-
-
-
-
 A.isolateGroup=nil
 local debugKeyHeld=false
 local csm=nil
-
-
-
-
-
-
-
-
-
-
-local function refreshLiveActors()
-if not (extractor and discOpener) then return 0 end
-local dexes,seen={},{}
-for _,rec in pairs(A._liveActors or {}) do
-local key=rec and (rec.cacheKey or rec.dex)
-if key and not seen[key] then seen[key]=true;dexes[#dexes+1]=key end
-end
-for _,dex in ipairs(dexes) do
-
-
-
-
-
-scenes[dex]=nil;sceneErrors[dex]=nil
-local okDisc,disc=pcall(discOpener)
-if okDisc and disc then
-pcall(extractSource,mod,disc,dex,
-{targetHeight=16.0,decodeMode=A.decodeMode,skinFix=A.skinFix,renderPassFilter=true})
-end
-end
-local refreshed=0
-for _,rec in pairs(A._liveActors or {}) do
-if rec and rec.dex then
-local scene=loadScene(rec.cacheKey or rec.dex)
-if scene then
-rec.scene=scene
-local h=(scene.bounds and scene.bounds.max and scene.bounds.min
-and (scene.bounds.max[2]-scene.bounds.min[2])) or rec.height
-rec.height=h
-rec.worldScale=actorWorldScale(rec)
-refreshed=refreshed+1
-end
-end
-end
-A._lastRefresh={dexes=#dexes,refreshed=refreshed}
-return refreshed
-end
 
 local trimDownHeld,trimUpHeld,modeKeyHeld,skinKeyHeld,isolateKeyHeld,rigidKeyHeld=false,false,false,false,false,false
 local function pollDebugKey()
@@ -3696,18 +3292,11 @@ if not ok then return end
 if down and not debugKeyHeld then A.debug=not A.debug end
 debugKeyHeld=down and true or false
 
-
-
-
-
 local okM,md=pcall(love.keyboard.isDown,"f10")
 if okM and md and not modeKeyHeld then
 local i=1
 for n,name in ipairs(DECODE_MODES) do if name==A.decodeMode then i=n end end
 A.decodeMode=DECODE_MODES[(i % #DECODE_MODES)+1]
-
-
-
 
 A._lastCacheRetentionNotice="F10 decode mode changed; saved Pokemon cache retained (explicit rebuild required to apply)"
 end
@@ -3722,11 +3311,6 @@ skinKeyHeld=okS and sk or false
 
 local okR,rk=pcall(love.keyboard.isDown,"f4")
 if okR and rk and not rigidKeyHeld then
-
-
-
-
-
 
 A.renderPassFilter=true
 A._lastF4Notice="BLOCKED: source-visibility filtering is safety-locked ON; no re-extract performed"
@@ -3756,7 +3340,6 @@ trimDownHeld=okD and dn or false
 trimUpHeld=okU and up or false
 if changed then
 
-
 for _,rec in pairs(A._liveActors or {}) do
 if rec and rec.height and rec.height>0.01 then
 rec.worldScale=actorWorldScale(rec)
@@ -3768,10 +3351,6 @@ end
 local function debugLines()
 local modVer=(mod and mod.exports and mod.exports.version) or "?"
 local out={"CBE POKEMON ACTORS  [F9]   MOD VERSION: "..tostring(modVer)}
-
-
-
-
 
 local mode,modeId,owner,err="?","?","?",nil
 if csm and type(csm.status)=="function" then
@@ -3816,7 +3395,6 @@ out[#out+1]=("dex %s  %s"):format(dex,tostring(sc.stem))
 out[#out+1]=("   verts %d   groups %d   via %s")
 :format(sc.vertexCount or 0,sc.groupCount or 0,tostring(sc.decodePath))
 
-
 local parts={}
 for i,g in ipairs(sc.groups or {}) do
 local n=(g.mesh and g.mesh.getVertexCount) and g.mesh:getVertexCount() or 0
@@ -3844,7 +3422,6 @@ out[#out+1]=("   bounds  x %.2f..%.2f  y %.2f..%.2f  z %.2f..%.2f")
 :format(b.min[1] or 0,b.max[1] or 0,b.min[2] or 0,b.max[2] or 0,b.min[3] or 0,b.max[3] or 0)
 end
 
-
 local hr,wr=sc.heightRatio or 0,sc.widthRatio or 0
 out[#out+1]=("   outlier ratio  height %.2f  width %.2f%s")
 :format(hr,wr,(hr>1.6 or wr>1.6) and "   <-- SCATTERED GEOMETRY" or "")
@@ -3853,7 +3430,6 @@ out[#out+1]=("   skinning  %d envelope matrices (%d multi-bone) across %d envelo
 out[#out+1]=("   joints  %d hidden skipped   %d quaternion%s")
 :format(sc.hiddenJobjs or 0,sc.quatJobjs or 0,
 (sc.quatJobjs or 0)>0 and "  <-- ROTATIONS READ AS EULER" or "")
-
 
 local jn=sc.jointCount or 0
 if jn>0 then
@@ -3919,8 +3495,6 @@ g.push("all")
 g.setShader()
 g.setDepthMode()
 g.setBlendMode("alpha","alphamultiply")
-
-
 
 local pad,lh=10,15
 local w=600
@@ -4001,10 +3575,6 @@ end
 end
 end
 
-
-
-
-
 function A.trimRuntimeMemory(opts)
 opts=type(opts)=="table" and opts or {}
 local keep={}
@@ -4036,12 +3606,6 @@ end
 table.sort(recent,function(a,b)return a.use>b.use end)
 for i=1,math.min(keepRecent,#recent) do keep[recent[i].dex]=true end
 end
-
-
-
-
-
-
 
 local softLimit=math.max(0,math.floor(tonumber(opts.softLimit) or 0))
 if softLimit>0 then
@@ -4080,7 +3644,6 @@ for _,g in ipairs(scene.groups or {}) do
 if g.mesh then shared[g.mesh]=true end;if g.image then shared[g.image]=true end
 end
 
-
 for _,image in pairs(scene.textures or {}) do shared[image]=true end
 for _,entry in pairs(scene.actions or {}) do
 releaseGroups(entry.groups,shared)
@@ -4112,9 +3675,6 @@ end
 end
 perf.residentTrimKept=(perf.residentTrimKept or 0)+kept
 perf.residentTrimReleased=(perf.residentTrimReleased or 0)+released
-
-
-
 
 local q={}
 for _,row in ipairs(actionWarmQueue) do if row.scene and scenes[row.scene.dex]==row.scene then q[#q+1]=row else actionWarmSeen[row.id]=nil end end
@@ -4149,7 +3709,6 @@ if extractor and type(extractor.invalidateManifestMemo)=="function" then
 pcall(extractor.invalidateManifestMemo,mod)
 end
 
-
 fullInventoryMemo=nil;fullInventoryLoaded=false
 fullInventoryDirty=false
 if A._compactAction then A._compactAction.inventoryMemo={} end
@@ -4163,11 +3722,6 @@ if type(collectgarbage)~="function" then return false end
 local ok=pcall(collectgarbage,"step",math.max(16,math.floor(tonumber(k) or 64)))
 return ok
 end
-
-
-
-
-
 
 function A.rebuildSpecies()
 speciesCacheValidity={}
@@ -4203,6 +3757,7 @@ end
 local moves=game and game.data and game.data.moves
 return type(moves)=="table" and id~=nil and (moves[id] or moves[tostring(id)]) or nil
 end
+A._resolveSlotMove=resolveSlotMove
 
 local function sourceMoveNumber(game,id,move)
 local n=tonumber(id)
@@ -4235,13 +3790,6 @@ end
 return out
 end
 
-
-
-
-
-
-
-
 local function sourceActionNames(spec,selectionId,dex,policy,models,sourceModelId)
 local rec=sourceActionSelectors[spec]
 local selectFn=policy and policy.select
@@ -4267,7 +3815,6 @@ local rows=moveRec.names
 local names=rows[dexKey]
 if not names then
 
-
 if rec.count>=32 then rec.rows={[idKey]=moveRec};rec.count=0;rows={};moveRec.names=rows end
 local complete=true
 if type(selectFn)=="function" then
@@ -4291,7 +3838,6 @@ local wanted={idle=true};local strict={}
 if battler then
 for _,key in ipairs(requiredActionKeys(game,battler)) do wanted[key]=true end
 else
-
 
 wanted.damage=true;wanted.faint=true;wanted.physicalA=true;wanted.specialA=true
 end
@@ -4370,7 +3916,6 @@ local entry,why=materializeSceneAction(scene,name)
 if not entry then return false,why,name end
 if not entry.alias then
 
-
 local ready=type(entry.groups)=="table" and #entry.groups>0
 if type(entry.pages)=="table" and #entry.pages>0 then
 ready=true
@@ -4419,8 +3964,6 @@ if #actionWarmQueue==0 and not A._actionWarmTask then return 0,0 end
 local clock=(love and love.timer and love.timer.getTime) or os.clock
 local now=clock and clock() or 0
 
-
-
 if not A._actionWarmTask and now>0 and now<actionWarmNextAt then return 0,#actionWarmQueue end
 if WorkBudget then
 if not A._actionWarmTask then
@@ -4455,33 +3998,32 @@ perf.deferredActionWarms=(perf.deferredActionWarms or 0)+done
 return done,#actionWarmQueue
 end
 
-
-
-
 local prewarmBattler,prewarmBaseBattler
-
+-- The moves of a fighter whose effects are still on disk: reading one takes a few milliseconds.
+function A._unreadMoves(game,battler)
+local extractorRef=V.MoveFXExtractor
+if not (extractorRef and extractorRef.settled) then return nil end
+local mon=type(battler)=="table" and (battler.mon or battler) or nil
+local out
+for _,slot in pairs(mon and type(mon.moves)=="table" and mon.moves or {}) do
+local move=A._resolveSlotMove(game,slot)
+local id=type(slot)=="table" and (slot.id or slot.moveId or (type(slot.move)~="table" and slot.move)) or slot
+if id==nil and type(move)=="table" then id=move.id or move.index or move.number end
+if id~=nil and id~=0 and not extractorRef.settled(id,move) then out=out or {};out[#out+1]={id=id,move=move} end
+end
+return out
+end
 local function queueBattleWarmRow(battle,side,battler,priority)
 local game=battle and battle.game
 local dex=battlerCacheKey(game,battler)
 if not (game and battler and dex and Dex.supported(dex)) then return false end
 local variant=monVariant(battler)
 local key=tostring(modelKey(dex,variant))
-
-
-
-
-if type(A.requiredModelReady)=="function" and A.requiredModelReady(dex,variant,game,battler) then return false end
-
-
-
-
-
+local unread=WorkBudget and A._unreadMoves(game,battler)
+if not unread and type(A.requiredModelReady)=="function" and A.requiredModelReady(dex,variant,game,battler) then return false end
 local failure=pendingExtract[modelKey(dex,variant)]
 if failure and retryClock()<failure.retryAt then return false end
-local id=key..":"..A._requiredModelSignature(game,battler)
-
-
-
+local id=unread and "moves:"..key..":"..tostring(battler.mon or battler) or key..":"..A._requiredModelSignature(game,battler)
 
 if priority and battleWarmCurrent and battleWarmCurrent.id==id then
 battleWarmCurrent.priority=true
@@ -4497,8 +4039,6 @@ perf.battlePreemptions=(perf.battlePreemptions or 0)+1
 end
 if battleWarmSeen[id] then
 
-
-
 if priority then
 for i,row in ipairs(battleWarmQueue) do
 if row and row.id==id then
@@ -4509,7 +4049,7 @@ end
 return false
 end
 battleWarmSeen[id]=true
-local row={battle=battle,game=game,side=side,battler=battler,dex=dex,variant=variant,id=id,priority=priority==true}
+local row={battle=battle,game=game,side=side,battler=battler,dex=dex,variant=variant,id=id,priority=priority==true,unread=unread}
 if priority then table.insert(battleWarmQueue,1,row) else battleWarmQueue[#battleWarmQueue+1]=row end
 return true
 end
@@ -4536,7 +4076,6 @@ end
 function A._knownBattleParty(battle,side)
 if type(battle)~="table" then return nil end
 
-
 battle=battle._model or (type(battle.battle)=='table' and battle.battle) or battle
 if side=="player" then
 return battle.playerParty or battle.party
@@ -4547,16 +4086,8 @@ or (type(battle.trainer)=="table" and battle.trainer.party)
 or (type(battle.enemy)=="table" and battle.enemy.party)
 end
 
-
-
-
-
-
-
-
 function A.queueBattleRosterPrewarm(battle)
 local n=0
-
 
 for _,side in ipairs({"enemy","player"}) do
 local party=A._knownBattleParty(battle,side)
@@ -4569,8 +4100,6 @@ end
 end
 return n
 end
-
-
 
 function A.battlePreparationFailure(dex,variant)
 local row=pendingExtract[modelKey(dex,variant)]
@@ -4601,9 +4130,6 @@ nextSide=nextRow and nextRow.side or nil,
 }
 end
 
-
-
-
 function A._nextBattleWarmRow(criticalOnly)
 local index,score
 for i,row in ipairs(battleWarmQueue) do
@@ -4614,8 +4140,15 @@ end
 return index and table.remove(battleWarmQueue,index) or nil
 end
 
+function A._wantedActions(game,battler)
+local wanted={}
+local names,strict=requiredActionNames(game,battler)
+for _,name in ipairs(names) do
+wanted[name]=(strict and strict[name]) and {name} or (NATIVE_FALLBACKS[name] or {name})
+end
+return wanted
+end
 function A.pumpBattlePrewarm(milliseconds,criticalOnly)
-
 
 if not WorkBudget then return false,#battleWarmQueue end
 if criticalOnly and battleWarmCurrent and not battleWarmCurrent.priority then return false,#battleWarmQueue end
@@ -4624,18 +4157,30 @@ if #battleWarmQueue>0 and A._actionWarmTask then
 WorkBudget.cancel(A._actionWarmTask)
 if A._actionWarmCurrent then
 
-
 table.insert(actionWarmQueue,1,A._actionWarmCurrent)
 end
 A._actionWarmTask=nil;A._actionWarmCurrent=nil
 end
 local row=A._nextBattleWarmRow(criticalOnly)
 if not row then return false,0 end
+row.prefetched=true
 battleWarmCurrent=row
-row.phase=A.peek("battle-prewarm",row.dex,row.variant).resident and "actions" or "body"
+if row.unread then
+row.phase="moves"
+battleWarmTask=WorkBudget.new(function()
+for _,entry in ipairs(row.unread) do
+local X=V.MoveFXExtractor
+if not pcall(X.peek,entry.id,entry.move) then X.missed[entry.id]=X.memory end
+WorkBudget.checkpoint()
+end
+return true
+end,"Battle moves "..tostring(row.dex))
+else
+local resident=A.peek("battle-prewarm",row.dex,row.variant).resident
+-- A model that is not cached yet is decoded once, together with the moves it needs.
+row.phase=not resident and speciesCacheReady(modelKey(row.dex,row.variant)) and "body" or "actions"
 battleWarmTask=WorkBudget.new(function()
 if row.phase=="body" then
-
 
 return prewarmBaseBattler(row.game,row.battler,row.side,true,WorkBudget.checkpoint)
 end
@@ -4646,14 +4191,34 @@ end
 return prewarmBattler(row.game,row.battler,row.side,true,false,true,WorkBudget.checkpoint)
 end,"Battle "..row.phase.." "..tostring(row.dex).." / "..tostring(row.variant))
 end
+end
 local ok,state,result,why=WorkBudget.resume(battleWarmTask,tonumber(milliseconds) or 3)
+if ok and state~="done" then
+-- The next fighter decodes on the second worker while this one finishes.
+for _,row in ipairs(battleWarmQueue) do
+if not row.prefetched and not row.unread then
+local key=modelKey(row.dex,row.variant)
+local ticket,busy=true,nil
+if discOpener and not speciesCacheReady(key) then
+local opts=A._sourceOptions(row.variant,"required");opts.wantedActions=A._wantedActions(row.game,row.battler)
+ticket,busy=ModelSource.request(row.dex,nil,opts)
+end
+if busy=="busy" then break end
+row.prefetched=true
+end
+end
+end
 if not ok or state=="done" then
 local row=battleWarmCurrent
 battleWarmTask=nil;battleWarmCurrent=nil
+if row and row.unread then
+battleWarmSeen[row.id]=nil
+queueBattleWarmRow(row.battle,row.side,row.battler,row.priority)
+return true,#battleWarmQueue
+end
 local success=ok and result~=false and result~=nil
 if success and row then pendingExtract[modelKey(row.dex,row.variant)]=nil end
 if success and row and row.phase=="body" then
-
 
 row.phase="actions";table.insert(battleWarmQueue,row)
 perf.battleBodiesPrepared=(perf.battleBodiesPrepared or 0)+1
@@ -4670,14 +4235,11 @@ end
 return true,#battleWarmQueue+1
 end
 
-
 prewarmBattler=function(game,battler,side,allowExtract,warmActions,queueActions,progress)
 local dex=battlerCacheKey(game,battler)
 if not (dex and Dex.supported(dex)) then return false,"unsupported battler",0 end
 local cached=speciesCacheReady(dex)
 if not cached and not allowExtract then return false,"not cached",0 end
-
-
 
 local ctx={game=game,battle={game=game},arena={figureScale=DEFAULT_FIGURE_SCALE},services={prewarm=true}}
 local actor,err=A.acquire("cbe-prewarm",dex,monVariant(battler),{context=ctx,battler=battler,side=side,progress=progress,noSource=not allowExtract})
@@ -4694,9 +4256,6 @@ if not (dex and Dex.supported(dex)) then return false,"unsupported battler",nil 
 if A.peek("cbe-warm",dex,monVariant(battler)).resident then return true,nil,dex end
 local cached=speciesCacheReady(dex)
 if not cached and not allowExtract then return false,"not cached",dex end
-
-
-
 
 local ctx={game=game,battle={game=game},arena={figureScale=DEFAULT_FIGURE_SCALE},services={prewarm=true,informationSurface=true}}
 local actor,err=A.acquire("cbe-idle-warm",dex,monVariant(battler),{context=ctx,battler=battler,side=side,progress=progress})
@@ -4722,9 +4281,6 @@ return {dex=dexNumber(key),key=key,running=informationTask~=nil and informationT
 phase=(informationTaskDex==dex and WorkBudget and WorkBudget.label(informationTask)) or nil,
 error=failure and failure.error or nil}
 end
-
-
-
 
 function A.informationWarmStatus(game,battler)
 local key=battlerCacheKey(game,battler);local dex=dexNumber(key)
@@ -4753,10 +4309,6 @@ end
 return ok,err,status.dex
 end
 
-
-
-
-
 local function prewarmParty(game)
 if V.Gen3Runtime and V.GenerationCompat and V.GenerationCompat.current()==3 then
 local session=V.Gen3Runtime.session(game)
@@ -4764,22 +4316,6 @@ return session and session.party
 end
 local save=type(game)=="table" and game.save
 return save and (save.party or save.pokemon or save.team)
-end
-function A.prewarmPartyBase(game)
-A.cancelPartyPrewarm()
-idleWarmQueue={};idleWarmSeen={};idleWarmGame=game;idleWarmNextAt=0
-local party=prewarmParty(game)
-if type(party)~="table" then return 0,0 end
-local warmed,failed,seen=0,0,{}
-for _,mon in ipairs(party) do
-local dex=battlerCacheKey(game,mon)
-if dex and Dex.supported(dex) and not seen[dex] then
-seen[dex]=true
-local ok=prewarmBaseBattler(game,mon,"player")
-if ok then warmed=warmed+1 else failed=failed+1 end
-end
-end
-return warmed,failed
 end
 
 function A.queuePartyPrewarm(game)
@@ -4831,8 +4367,6 @@ local t1=clock and clock() or t0
 perf.idleWarmLoads=(perf.idleWarmLoads or 0)+(ok and 1 or 0)
 perf.idleWarmMs=(perf.idleWarmMs or 0)+math.max(0,(t1-t0)*1000)
 
-
-
 idleWarmNextAt=(t1>0 and t1 or now)+(MOBILE_RUNTIME and 0.55 or 0.20)
 if not ok and err then log("warn","Cached-party warm dex %s skipped: %s",tostring(row.dex),tostring(err)) end
 return ok,#idleWarmQueue
@@ -4859,16 +4393,11 @@ if type(g)=="table" then releaseLoveObject(g.mesh,seen) end
 end
 end
 
-
-
 releaseMeshes(entry.groups)
 for _,page in ipairs(entry.pages or {}) do if type(page)=="table" then releaseMeshes(page.groups) end end
 end
 
 A._releaseActionMeshes=releaseActionEntry
-
-
-
 
 local function bakeActionSidecar(scene,key,seen)
 if not (scene and key) then return false,"scene unavailable" end
@@ -4907,7 +4436,20 @@ if scene.actions and scene.actions.idle then return true,"resident" end
 return bakeActionSidecar(scene,"idle")
 end
 
-function A.pumpInformation(game,battler,kind)
+-- Readies a neighbouring entry; true once there is nothing left to do for it.
+function A.pumpAhead(game,battler)
+local key=battlerCacheKey(game,battler)
+if not (key and Dex.supported(key)) then return true end
+local variant=monVariant(battler)
+if A.peek("information",key,variant).resident then return true end
+local identity=tostring(key)..":"..variant
+if informationFailures[identity] then return true end
+if informationTask and informationTaskDex~=identity then return false end
+if not informationTask then A._ahead=identity end
+local _,_,pending=A.pumpInformation(game,battler,"body",A._ahead==identity)
+return not pending
+end
+function A.pumpInformation(game,battler,kind,ahead)
 kind=kind or "body"
 if not WorkBudget then
 local ok,why=A.prewarmInformation(game,battler,true)
@@ -4922,8 +4464,12 @@ end
 local clock=(love and love.timer and love.timer.getTime) or os.clock
 local failure=informationFailures[identity]
 if failure and clock()<failure.retryAt then return false,failure.error,false end
+if not ahead and A._ahead then
+-- What the player is looking at always goes before what they might look at next.
+if informationTask and (informationTaskDex~=identity or informationTaskKind~=kind) then A.cancelInformation() end
+A._ahead=nil
+end
 if informationTask and (informationTaskDex~=identity or informationTaskKind~=kind) then
-
 
 return false,"another model is preparing",true
 end
@@ -4932,14 +4478,13 @@ informationTaskDex=identity;informationTaskKind=kind
 informationTask=WorkBudget.new(function()
 if kind=="body" then return A.prewarmInformation(game,battler,true,workCheckpoint) end
 
-
 local scene,why=loadScene(key,true,workCheckpoint)
 if not scene then return false,why end
 if scene.actionSpecs and scene.actionSpecs.idle then return bakeActionSidecar(scene,"idle") end
 return true,"no source idle"
 end,kind=="idle" and "Preparing source idle" or "Preparing selected model")
 end
-local ok,state,result,why=WorkBudget.resume(informationTask,ANDROID_RUNTIME and 3 or 6)
+local ok,state,result,why=WorkBudget.resume(informationTask,ANDROID_RUNTIME and 3 or ahead and 3 or 6)
 if ok and state=="working" then return false,result,true end
 informationTask=nil;informationTaskDex=nil;informationTaskKind=nil
 if ok and result then informationFailures[identity]=nil;return true,why,false end
@@ -4948,7 +4493,6 @@ informationFailures[identity]={error=err,retryAt=clock()+2}
 log("warn","Information model %s: %s",identity,err)
 return false,err,false
 end
-
 
 local hardCacheTask=nil
 local hardDiskScene=nil
@@ -4968,11 +4512,10 @@ and (profile=="storage" or hardDiskScene.actionInventoryComplete~=false) then re
 hardDiskScene=nil
 if not speciesCacheReady(dex) then
 if not (extractor and extractor.extractSpecies and discOpener) then return nil,"source extractor unavailable" end
-local opened,disc=pcall(discOpener)
+local opened,disc=pcall(ModelSource.disc)
 if not opened or not disc then return nil,"source disc unavailable: "..tostring(disc) end
 
-
-local ok,out,why=pcall(extractSource,mod,disc,dex,
+local ok,out,why=pcall(ModelSource.species,mod,disc,dex,
 {targetHeight=16.0,decodeMode=A.decodeMode,skinFix=A.skinFix,renderPassFilter=true,
 actionProfile=profile,
 checkpoint=hardCheckpoint,progress=function(label) hardCacheState.phase=label;hardCheckpoint() end})
@@ -4994,11 +4537,6 @@ hardDiskScene=scene
 return scene,why
 end
 local function hardPartyMetadata(dex,needsFilter)
-
-
-
-
-
 
 local memoKey=tostring(dex)
 local cached=sourceMetadata[memoKey]
@@ -5024,15 +4562,6 @@ sourceMetadata[tostring(dex)]=value
 return true
 end
 local function runHardRow(row)
-
-
-
-
-
-
-
-
-
 
 if row.kind=="catalog" then
 local prepared,why=A.prepareStorageModel(row.dex,"normal",hardCheckpoint)
@@ -5073,10 +4602,6 @@ if row.kind=="storage" then hardDiskScene=nil end
 return ok,why
 end
 
-
-
-
-
 local function buildHardCacheRows(game,scope)
 local catalogLimits={catalog151=151,catalog251=251,catalog=386}
 scope=(scope=="team" or scope=="full" or catalogLimits[scope]) and scope or "full"
@@ -5092,9 +4617,6 @@ if type(game)~="table" or type(game.save)~="table" then return rows end
 local save=game.save
 local party=save.party or save.pokemon or save.team
 local byDex,partyOrder,storageOrder={}, {}, {}
-
-
-
 
 if type(party)=="table" then
 for _,mon in ipairs(party) do
@@ -5119,13 +4641,6 @@ end
 end
 end
 end
-
-
-
-
-
-
-
 
 local boxes=save.boxes or save.box
 if scope~="team" and type(boxes)=="table" then
@@ -5153,9 +4668,6 @@ rows[#rows+1]={kind="base",dex=row.dex,battler=row.battler,shiny=row.shiny}
 end
 for _,row in ipairs(partyOrder) do
 
-
-
-
 rows[#rows+1]={kind="action",dex=row.dex,key="idle",battler=row.battler,optional=true}
 local actionKeys={};for key in pairs(row.actions) do if key~="idle" then actionKeys[#actionKeys+1]=key end end
 table.sort(actionKeys)
@@ -5175,8 +4687,6 @@ local catalogLimits={catalog151=151,catalog251=251,catalog=386}
 scope=(scope=="team" or scope=="full" or catalogLimits[scope]) and scope or "full"
 local catalogLimit=catalogLimits[scope]
 if catalogLimit then
-
-
 
 local contract="normal:storage"
 return "pokemon-hard-cache-plan-v1|stamp="..tostring(expectedSpeciesStamp())
@@ -5208,18 +4718,15 @@ end
 function A.pumpHardCache(game,maxJobs)
 game=game or hardCacheGame;maxJobs=math.max(1,math.floor(tonumber(maxJobs) or 1))
 
-
-
 hardDeadline=hardClock()+(MOBILE_RUNTIME and 0.003 or 0.006)
 local processed=0
-
-
-
 
 while processed<maxJobs and hardCacheState.head<=hardCacheState.tail do
 local row=hardCacheQueue[hardCacheState.head]
 if not hardCacheTask then hardCacheTask=coroutine.create(function() return runHardRow(row) end) end
+ModelSource.hardTask=hardCacheTask
 local resumed,ok,why=coroutine.resume(hardCacheTask)
+ModelSource.hardTask=nil
 if resumed and coroutine.status(hardCacheTask)~="dead" then break end
 hardCacheTask=nil
 hardCacheQueue[hardCacheState.head]=nil;hardCacheState.head=hardCacheState.head+1
@@ -5231,9 +4738,6 @@ hardDiskScene=nil
 local reason=tostring(resumed and why or ok)
 row._hardCacheRetries=(tonumber(row._hardCacheRetries) or 0)+1
 if row._hardCacheRetries<=1 then
-
-
-
 
 hardCacheState.retried=(hardCacheState.retried or 0)+1
 hardCacheState.lastRetry=hardCacheState.last
@@ -5255,8 +4759,6 @@ hardCacheState.running=pending>0
 if not hardCacheState.running then
 if hardCacheState.scope=="catalog" and not hardCacheState.inventoryFlushed then
 
-
-
 hardCacheState.inventoryFlushed=true
 if type(A.flushInventoryCertificate)=="function" then pcall(A.flushInventoryCertificate) end
 end
@@ -5266,14 +4768,12 @@ return {processed=processed,pending=pending,running=hardCacheState.running,done=
 end
 
 function A.cancelHardCache()
-if hardCacheTask then sourceBusy=false end
+if hardCacheTask then ModelSource.cancel() end
 hardCacheTask=nil;hardDiskScene=nil;hardCacheQueue={};hardCacheGame=nil;hardCacheState.head=1;hardCacheState.tail=0;hardCacheState.running=false
 end
 function A.suspendHardCache()
 
-
-
-if hardCacheTask then sourceBusy=false end
+if hardCacheTask then ModelSource.cancel() end
 hardCacheTask=nil;hardDiskScene=nil
 end
 
@@ -5291,13 +4791,8 @@ end
 
 function A.prewarmParty(game)
 
-
-
 return A.queuePartyPrewarm(game)
 end
-
-
-
 
 function A.prewarmBattle(battle,opts)
 opts=type(opts)=="table" and opts or {}
@@ -5308,7 +4803,6 @@ if type(game)~="table" then return {ready=0,failed=0,actions=0,rosterReady=0,ela
 local clock=(love and love.timer and love.timer.getTime) or os.clock
 local t0=clock and clock() or 0
 local out={ready=0,failed=0,actions=0,rosterReady=0,rosterActions=0,errors={}}
-
 
 for _,side in ipairs({"player","enemy"}) do
 local battler=battle and battle[side]
@@ -5324,7 +4818,6 @@ out.deferred=(out.deferred or 0)+1
 end
 else
 
-
 ok,err,actions=prewarmBattler(game,battler,side,allowExtract,false)
 end
 if ok then
@@ -5338,11 +4831,6 @@ end
 end
 end
 end
-
-
-
-
-
 
 if (MOBILE_RUNTIME or (deferCold and WorkBudget)) and type(A.queueBattleRosterPrewarm)=="function" then
 out.rosterQueued=A.queueBattleRosterPrewarm(battle)
@@ -5372,22 +4860,17 @@ if ok then
 perf.switchPrewarms=(perf.switchPrewarms or 0)+1
 elseif opts.deferCold==true then
 
-
 queueBattleWarmRow(battle,side,battler,true)
 end
 return ok,err,actions
 end
 
-
-
 function A.install(pokemonExtractor,openDisc,currentSpriteModels,pkxMetadataReader)
 extractor=pokemonExtractor
+ModelSource.install(extractor,openDisc)
 discOpener=openDisc
 csm=currentSpriteModels
 metadataReader=pkxMetadataReader
-
-
-
 
 local ok,sh,prewarmErr=pcall(ensureShader)
 if not ok then
@@ -5398,19 +4881,11 @@ end
 return true
 end
 
-
-
-
-
 function A.debugFrame()
 pcall(pollDebugKey)
 pcall(drawDebug)
 A.drewThisFrame=false
 end
-
-
-
-
 
 function A.peek(source,dex,variant)
 local key=modelKey(dex,variant);local n=dexNumber(dex)
@@ -5427,10 +4902,6 @@ if not A.peek(source,dex,variant).resident then return nil,"variant not resident
 return A.acquire(source,dex,variant,opts)
 end
 
-
-
-
-
 function A.sessionCacheIdentity()
 return "session-models-v1|"..tostring(expectedSpeciesStamp()).."|"..tostring(sessionEpoch)
 end
@@ -5438,16 +4909,11 @@ function A.sessionResidentCount()
 local n=0;for _ in pairs(scenes) do n=n+1 end;return n
 end
 
-
-
 function A.sessionModelReady(dex,variant)
 local key=modelKey(dex,variant)
 return key~=nil and sessionPrepared[key]~=nil
 and sessionPrepared[key]==expectedSpeciesStamp() and A.peek('session',dex,variant).resident
 end
-
-
-
 
 function A.persistentModelState(dex,variant,progress)
 local n=dexNumber(dex)
@@ -5464,18 +4930,10 @@ if not materialTexgenReady(key) then return missing("material texgen compatibili
 local stamp=expectedSpeciesStamp()
 if type(stamp)~="string" then return missing("source revision") end
 
-
 if RuntimeMeshCache.invalidateLua then RuntimeMeshCache.invalidateLua(runtimeBasePath(key)) end
 local base=select(1,RuntimeMeshCache.readLua(runtimeBasePath(key)))
 
-
-
-
-
-
 if not runtimeBaseUsable(base,stamp,key,true) then return missing("base sidecars") end
-
-
 
 if base.actionInventoryComplete==false or tostring(base.actionProfile or "full")=="storage" then
 return missing("storage-only action profile")
@@ -5489,7 +4947,6 @@ end
 if type(base.actions)~="table" then return missing("action inventory") end
 local scene={dex=key,_runtimeStamp=stamp,_diskOnly=true,groups=base.groups,actionSpecs=base.actions}
 local names={};for name in pairs(base.actions)do names[#names+1]=name end;table.sort(names)
-
 
 local seen={}
 local function refresh(name)
@@ -5518,18 +4975,11 @@ if not ready then return missing(why) end
 end
 end
 
-
 sourceMetadata[tostring(key)]=metadata;sessionPrepared[key]=stamp
-
 
 if variant=="normal" then pcall(noteFullInventory,n,stamp) end
 return true,"disk-complete"
 end
-
-
-
-
-
 
 function A.storageModelState(dex,variant,progress)
 local n=dexNumber(dex)
@@ -5571,19 +5021,11 @@ if variant=="normal" then pcall(noteFullInventory,n,stamp) end
 return true,"storage-complete"
 end
 
-
-
-
-
-
-
 function A.inventoryModelState(dex,variant,progress)
 local n=dexNumber(dex)
 variant=A._modelVariant(dex,variant or "normal")
 if not (n and Dex.supported(n)) then return false,"unsupported cache" end
 if not A._sourceIdentityReady(modelKey(n,variant)) then return false,"source identity changed" end
-
-
 
 if variant~="normal" then
 inventoryStats.deep=inventoryStats.deep+1
@@ -5592,13 +5034,12 @@ end
 local stamp=expectedSpeciesStamp()
 local value=loadFullInventory()
 
-
-
-
 local materialReady=materialTexgenReady(modelKey(n,variant))
 local certificateCompatible=type(stamp)=="string" and type(value.stamp)=="string"
 and (value.stamp==stamp or (A._speciesStampCompatible and A._speciesStampCompatible(value.stamp)))
-if certificateCompatible and value.complete[n]==true and materialReady then
+local present=not (extractor and type(extractor.cachePath)=="function" and GeneratedAssets and type(GeneratedAssets.info)=="function")
+or type(GeneratedAssets.info(extractor.cachePath(modelKey(n,variant))))=="table"
+if certificateCompatible and value.complete[n]==true and materialReady and present then
 if value.stamp~=stamp then value.stamp=stamp;fullInventoryDirty=true end
 inventoryStats.hits=inventoryStats.hits+1
 return true,"inventory-certified"
@@ -5610,18 +5051,26 @@ if ready and type(stamp)=="string" then pcall(noteFullInventory,n,stamp) end
 return ready,why
 end
 
-
-
-
 function A.flushInventoryCertificate()
 return flushFullInventory()
 end
 
-
-
-
-
-
+function A.forgetSource(dex,variant)
+local key=modelKey(dex,A._modelVariant(dex,variant or "normal"))
+speciesCacheValidity[key]=nil;A._sourceIdentityMemo[key]=nil;pendingExtract[key]=nil
+if A._compactAction then A._compactAction.inventoryMemo[key]=nil end
+if RuntimeMeshCache and RuntimeMeshCache.invalidateLua then RuntimeMeshCache.invalidateLua(runtimeBasePath(key)) end
+end
+-- Starts the next model's decode early; the later prepare call with the same profile joins it.
+-- True once nothing is left to start, false while both workers are taken.
+function A.prefetchSource(dex,variant,profile)
+local n=dexNumber(dex)
+if not (n and Dex.supported(n) and discOpener) then return true end
+variant=A._modelVariant(dex,variant or "normal")
+if speciesCacheReady(modelKey(n,variant)) then return true end
+local ticket,why=ModelSource.request(n,nil,A._sourceOptions(variant,profile))
+return ticket~=nil or why~="busy"
+end
 
 function A.prepareStorageModel(dex,variant,progress)
 local n=dexNumber(dex)
@@ -5635,13 +5084,11 @@ if ready then return true,why end
 local textureRepair=type(why)=="string" and why:find("texture payload",1,true)==1
 if not speciesCacheReady(key) or textureRepair then
 if not discOpener then return false,"source disc unavailable" end
-local opened,disc=pcall(discOpener)
+local opened,disc=pcall(ModelSource.disc)
 if not opened or not disc then return false,"source disc could not be opened" end
 local profile=textureRepair and cachedActionProfile(key) or "storage"
 if profile~="storage" then profile="full" end
-local result,extractWhy=extractSource(mod,disc,n,{variant=variant,targetHeight=16,
-decodeMode=A.decodeMode,skinFix=A.skinFix,renderPassFilter=true,actionProfile=profile,
-progress=checkpoint,checkpoint=checkpoint})
+local result,extractWhy=ModelSource.species(mod,disc,n,A._sourceOptions(variant,profile,checkpoint))
 if not result then return false,extractWhy or "storage extraction failed" end
 speciesCacheValidity[key]=nil
 if A._compactAction then A._compactAction.inventoryMemo[key]=nil end
@@ -5675,12 +5122,6 @@ if not final then return false,finalWhy end
 return true,"storage-saved"
 end
 
-
-
-
-
-
-
 -- Startup needs a reusable body/idle on disk, not six GPU actors and every
 -- current move's animation pages. Runtime/battle readiness uses its separate
 -- per-battler signatures and cooperative preparation queue.
@@ -5707,91 +5148,6 @@ A._startupPrepared[key][variant]=expectedSpeciesStamp()
 return true,"startup-cache-ready"
 end
 
-function A.prepareFullCatalogModel(dex,variant,progress)
-local n=dexNumber(dex)
-if not (n and Dex.supported(n)) then return false,"unsupported species" end
-variant=A._modelVariant(dex,variant or "normal")
-local key=modelKey(n,variant)
-local checkpoint=progress or workCheckpoint
-
-if not speciesCacheReady(key) then
-if not discOpener then return false,"source disc unavailable" end
-local opened,disc=pcall(discOpener)
-if not opened or not disc then return false,"source disc could not be opened" end
-checkpoint("Extracting full battle cache "..n.." / "..variant)
-local result,extractWhy=extractSource(mod,disc,n,{variant=variant,targetHeight=16,
-decodeMode=A.decodeMode,skinFix=A.skinFix,renderPassFilter=true,actionProfile="full",preserveExisting=false,
-progress=checkpoint,checkpoint=checkpoint})
-if not result then return false,extractWhy or "full battle extraction failed" end
-speciesCacheValidity[key]=nil
-if RuntimeMeshCache and RuntimeMeshCache.invalidateLua then RuntimeMeshCache.invalidateLua(runtimeBasePath(key)) end
-if not speciesCacheReady(key) then return false,"generated full source revision did not validate" end
-else
-local _,complete=cachedActionProfile(key)
-if not complete then
-checkpoint("Adding source action inventory "..n.." / "..variant)
-local upgraded,why=ensureFullActionInventory(n,variant,checkpoint)
-if not upgraded then return false,why end
-end
-end
-
-local profile,complete=cachedActionProfile(key)
-if not complete then return false,"full source action inventory is incomplete: "..tostring(profile) end
-if not (A._compactAction and A._compactAction.inventoryReady and A._compactAction.inventoryReady(key)) then
-return false,"compact action inventory certificate missing"
-end
-checkpoint("Validating full battle model "..n.." / "..variant)
-local disk,loadWhy=loadScene(key,true,checkpoint)
-if not disk then return false,loadWhy end
-if disk.actionInventoryComplete==false then return false,"storage-only action inventory survived full battle cache" end
-
-
-
-
-local metadata=select(1,readLua(metadataCachePath(key)))
-local filterRequired=A._needsShinyFilter(n,variant)
-if not (type(metadata)=="table" and (tonumber(metadata.revision) or 0)>=6
-and metadata.scaleSelector~=nil and type(metadata.slots)=="table"
-and (not filterRequired or validFilter(metadata.shinyFilter))) then
-if not (metadataReader and discOpener) then return false,"native model metadata unavailable" end
-local opened,disc=pcall(discOpener)
-if not opened or not disc then return false,"metadata source unavailable" end
-local ok,value,err=pcall(metadataReader.inspectSpecies,disc,n,
-Dex.variant(key),nil,{progress=checkpoint})
-if not ok or not value then return false,tostring(err or value or "metadata failed") end
-if filterRequired and not validFilter(value.shinyFilter) then return false,"source shiny colour parameters missing" end
-if not writeMetadataCache(key,value) then return false,"could not persist source metadata" end
-metadata=value
-end
-sourceMetadata[tostring(key)]=metadata
-
-
-
-
-local baked=0
-local visited={}
-for _,semantic in ipairs({"idle","damage","faint","physicalA","specialA"}) do
-local candidates=NATIVE_FALLBACKS[semantic] or {semantic}
-for _,name in ipairs(candidates) do
-if not visited[name] and disk.actionSpecs and disk.actionSpecs[name] then
-visited[name]=true
-checkpoint("Validating battle action "..n.." / "..variant.." / "..name)
-local ok,why=bakeActionSidecar(disk,name)
-if not ok then return false,"native action "..name..": "..tostring(why) end
-local compactReady=select(1,A._compactAction.specReady(disk,name,true,{}))
-if not compactReady and not A._runtimeActionCurrentGuardReady(disk,name) then
-return false,"native action "..name.." did not certify compact/current pose guard"
-end
-baked=baked+1
-break
-end
-end
-end
-
-if variant=="normal" then pcall(noteFullInventory,n,expectedSpeciesStamp()) end
-return true,"full-battle-cache-ready",baked
-end
-
 function A.prepareSessionModel(dex,variant,progress)
 local n=dexNumber(dex)
 if not (n and Dex.supported(n)) then return false,"unsupported species" end
@@ -5809,19 +5165,15 @@ if not upgraded then return false,why end
 end
 end
 
-
-
 if sessionPrepared[key]~=stamp then A.persistentModelState(n,variant,checkpoint) end
 if sessionPrepared[key]==stamp and A.peek("session",n,variant).resident then return true,"resident" end
 sceneErrors[key]=nil;pendingExtract[key]=nil
 if sessionPrepared[key]~=stamp then
 if not speciesCacheReady(key) then
 if not discOpener then return false,"source disc unavailable" end
-local ok,disc=pcall(discOpener)
+local ok,disc=pcall(ModelSource.disc)
 if not ok or not disc then return false,"source disc could not be opened" end
-local result,why=extractSource(mod,disc,n,{variant=variant,targetHeight=16,
-decodeMode=A.decodeMode,skinFix=A.skinFix,renderPassFilter=true,
-progress=checkpoint,checkpoint=checkpoint})
+local result,why=ModelSource.species(mod,disc,n,A._sourceOptions(variant,nil,checkpoint))
 if not result then return false,why end
 speciesCacheValidity[key]=nil
 if not speciesCacheReady(key) then return false,"generated source revision did not validate" end
@@ -5854,13 +5206,9 @@ end
 local base=select(1,RuntimeMeshCache.readLua(runtimeBasePath(key)))
 for _,g in ipairs(base and base.groups or {}) do
 if g.texture then
-local t=g.texture
-
-
-local info=generatedInfoValidated(t.path,true)
-local expected=(tonumber(t.w) or 0)*(tonumber(t.h) or 0)*4
-if expected<=0 or not info or tonumber(info.size)~=expected then
-return false,"missing or damaged model texture: "..tostring(t.path)
+local ready,why=A._texturePayloadReady(g.texture,true)
+if not ready then
+return false,"missing or damaged model "..tostring(why)
 end
 end
 end
@@ -5877,25 +5225,14 @@ if not A.peek("session",n,variant).resident then return false,"exact colour vari
 return true,"prepared"
 end
 
-
-
-
-
-
-
 function A.requiredModelReady(dex,variant,game,battler)
 local n=dexNumber(dex);variant=A._modelVariant(dex,variant or (battler and monVariant(battler)) or "normal")
 if not (n and Dex.supported(n)) then return false end
 local key=modelKey(n,variant)
 
-
-
-
 return A._requiredSignatureReady(key,A._requiredModelSignature(game,battler))
 and A.peek("required",n,variant).resident
 end
-
-
 
 function A.retryModelPreparation(dex,variant)
 local n=dexNumber(dex)
@@ -5909,10 +5246,6 @@ for name in pairs(scene._bypassActionRuntime or {}) do scene._bypassActionRuntim
 end
 return true,"transient model preparation failures cleared"
 end
-
-
-
-
 
 function A._repairRequiredAction(scene,n,variant,name,checkpoint)
 if not scene then return false,"action scene unavailable" end
@@ -5949,7 +5282,6 @@ local function reload(ref)
 if type(ref)~="table" then return false,"action source reference missing: "..tostring(name) end
 scene.actions=scene.actions or {};scene.actionSpecs=scene.actionSpecs or {};scene.actionFailures=scene.actionFailures or {}
 
-
 if scene.actions[name] then A._releaseActionMeshes(scene.actions[name]) end
 scene.actions[name]=nil;scene.actionSpecs[name]=ref;scene.actionFailures[name]=nil
 scene._bypassActionRuntime=scene._bypassActionRuntime or {}
@@ -5963,15 +5295,12 @@ checkpoint("Revalidating native action "..n.." / "..variant.." / "..name)
 return warmActionKey(scene,name)
 end
 
-
-
 local refs=cachedBaseActionRefs(scene.dex)
 local ref=scene.actionSpecs and scene.actionSpecs[name]
 or (scene.actions and scene.actions[name] and scene.actions[name].alias and scene.actions[name])
 or refs[name]
 local ok,why=reload(ref)
 if ok then return remember(true,"canonical action revalidated",false) end
-
 
 local saved=readSelectiveActionRef(n,variant,name)
 if saved then
@@ -5981,18 +5310,17 @@ end
 if not (extractor and type(extractor.extractActions)=="function" and discOpener) then
 return remember(false,tostring(why).."; selective source repair unavailable",false)
 end
-local opened,disc=pcall(discOpener)
+local opened,disc=pcall(ModelSource.disc)
 if not opened or not disc then
 return remember(false,tostring(why).."; imported source could not be opened",false)
 end
 checkpoint("Repairing native action from source "..n.." / "..variant.." / "..name)
-local result,sourceWhy=extractSourceActions(mod,disc,n,{[name]={name}},
+local result,sourceWhy=ModelSource.actions(mod,disc,n,{[name]={name}},
 {variant=variant,targetHeight=16.0,decodeMode=A.decodeMode,skinFix=A.skinFix,
 renderPassFilter=true,progress=checkpoint,checkpoint=checkpoint})
 if not result then
 return remember(false,tostring(why).."; source repair: "..tostring(sourceWhy),true)
 end
-
 
 local refPath=selectiveActionRefPath(n,name,variant)
 if GeneratedAssets and type(GeneratedAssets.revalidateInfo)=="function" then
@@ -6022,7 +5350,6 @@ checkpoint("Preparing required action "..n.." / "..variant.." / "..name)
 local ready,why,failedName=warmActionKey(scene,name)
 if ready then return true end
 
-
 local repaired,repairWhy=A._repairRequiredAction(scene,n,variant,failedName or name,checkpoint)
 if repaired then
 ready,why=warmActionKey(scene,name)
@@ -6031,7 +5358,6 @@ end
 reasons[#reasons+1]=tostring(name).." -> "..tostring(repairWhy or why)
 end
 end
-
 
 if not exists and not exact then return true end
 return false,table.concat(reasons,"; ")
@@ -6089,11 +5415,6 @@ end
 return true,"required-ready"
 end
 
-
-
-
-
-
 function A.preparePersistentModel(dex,variant,progress)
 local n=dexNumber(dex)
 if not (n and Dex.supported(n)) then return false,"unsupported species" end
@@ -6107,14 +5428,9 @@ if not ok then return false,preparedWhy end
 local key=modelKey(n,variant)
 if key~=nil then sessionPinned[key]=nil end
 
-
-
-
 A.trimRuntimeMemory({keepRecent=2,softLimit=8})
 return true,"saved"
 end
-
-
 
 A.service={
 version=1,
@@ -6139,21 +5455,5 @@ acquire=function(source,dex,variant,opts) return A.acquire(source,dex,variant,op
 withRenderer=function(vp,cb,opts) return A.withRenderer(vp,cb,opts) end,
 status=function() return A.status() end,
 }
-
-
-
-
-A._test={materializeSceneAction=materializeSceneAction,warmActionKey=warmActionKey,refreshLiveActors=refreshLiveActors,moveSlot=moveSlot,Actor=Actor,loadScene=loadScene,bakeActionSidecar=bakeActionSidecar,runtimeActionSidecarReady=runtimeActionSidecarReady,runtimeActionCurrentGuardReady=A._runtimeActionCurrentGuardReady,
-inspectActionPoseRows=A._inspectActionPoseRows,actionPoseGuardVersion=A._actionPoseGuardVersion,
-encodedFeetInchesMeters=encodedFeetInchesMeters,dexHeightMeters=dexHeightMeters,
-normalizedPresentationRelative=normalizedPresentationRelative,geometryPresentation=geometryPresentation,presentationScalePolicy=A.presentationScalePolicy,battleScalePolicy=A.battleScalePolicy,actorWorldScale=actorWorldScale,
-compactMetadataLua=compactMetadataLua,writeMetadataCache=writeMetadataCache,cachedActionProfile=cachedActionProfile,ensureFullActionInventory=ensureFullActionInventory,
-ensureActionSubset=ensureActionSubset,ensureRequiredActionInventory=ensureRequiredActionInventory,mergeSelectiveActionSpecs=mergeSelectiveActionSpecs,
-compactAction=A._compactAction,
-requiredActionKeys=requiredActionKeys,requiredActionNames=requiredActionNames,sourceMoveNumber=sourceMoveNumber,resolveSceneAction=resolveSceneAction,
-fullInventoryPath=FULL_INVENTORY_PATH,noteFullInventory=noteFullInventory,buildHardCacheRows=buildHardCacheRows,
-flushFullInventory=flushFullInventory,materialTexgenReady=materialTexgenReady,speciesCacheReady=speciesCacheReady,legacyTexgenRepairDex=LEGACY_TEXGEN_REPAIR_DEX,
-ensureShader=ensureShader,vertexShader=VERTEX,pixelShader=PIXEL,
-inventoryStats=function() local out={};for k,v in pairs(inventoryStats)do out[k]=v end;return out end}
 
 return A

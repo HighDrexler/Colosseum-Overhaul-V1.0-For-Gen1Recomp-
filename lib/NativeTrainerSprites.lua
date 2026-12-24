@@ -2,13 +2,6 @@ local V = ...
 local Trainer=V.Trainer
 local PlayerTrainer=V.PlayerTrainer
 
-
-
-
-
-
-
-
 local N = {
 installed=false, activeBattle=nil, error=nil,
 picsWrapper=nil,
@@ -36,10 +29,6 @@ local function providerVisible(provider,battle,side)
 if not (provider and type(provider.shouldRender)=="function") then return false end
 local ok,value=pcall(provider.shouldRender,provider,{battle=battle,game=battle and battle.game})
 if not (ok and value==true) then return false end
-
-
-
-
 
 local arena=V and V.Arena
 if arena and type(arena.status)=="function" then
@@ -80,16 +69,12 @@ if not ok or type(BattleState)~="table" then
 N.error=tostring(BattleState); return false,N.error
 end
 
-
-
-
 wrapMethod(BattleState,"drawPicsLayer","picsWrapper",function(inner)
 return function(self,slide,sx,sy,onlySide,skipMenuClip)
 local hidePlayer,hideEnemy=trainerMask(self)
 if not hidePlayer and not hideEnemy then
 return inner(self,slide,sx,sy,onlySide,skipMenuClip)
 end
-
 
 if onlySide=="player" then
 if hidePlayer then return end
@@ -108,12 +93,6 @@ return inner(self,slide,sx,sy,"player",skipMenuClip)
 end
 end)
 
-
-
-
-
-
-
 N.installed=true; N.error=nil; N.installs=N.installs+1
 return true
 end
@@ -123,8 +102,6 @@ local battle=type(ctx)=="table" and (ctx.battle or (ctx.kind and ctx)) or nil
 battle=presentation(battle)
 if battle and not battle.safari and not battle.demo then
 self.activeBattle=battle
-
-
 
 if not self.installed then self.install() end
 end

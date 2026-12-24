@@ -1,10 +1,3 @@
-
-
-
-
-
-
-
 local V=... or {}
 local SaveState=V.MtBattleSaveState
 local RM={}
@@ -44,11 +37,7 @@ totalOpponentPokemonDefeated=0,totalPlayerKnockouts=0,
 fewestContinuesUsed=nil,fewestItemsUsed=nil,
 fastestClearFights=nil,
 
-
-
-
 largestXpBank=0,perfectBattles=0,battle100Victories=0,
-
 
 mostUsedSpecies={},
 opponentSpeciesFaced={},playerSpeciesSelected={},
@@ -56,10 +45,7 @@ naturallyRolledShiniesEncountered=0,
 shinyAreaLeaderAcesDefeated=0,
 perfectClears=0,
 
-
 formatStats={},
-
-
 
 runHistory={},
 hallOfFame={},
@@ -73,12 +59,9 @@ if type(r)~="table" then r=defaults();game.save.mtBattleRecords=r end
 local hadFormatStats=type(r.formatStats)=="table"
 local hadRunHistory=type(r.runHistory)=="table"
 
-
 for k,v in pairs(defaults()) do
 if r[k]==nil then r[k]=v end
 end
-
-
 
 if not hadFormatStats then
 r.formatStats={}
@@ -93,8 +76,6 @@ fewestItemsUsed=r.fewestItemsUsed,largestXpBank=r.largestXpBank or 0,
 end
 end
 
-
-
 if type(r.hallOfFame)~="table" then r.hallOfFame={} end
 for _,entry in ipairs(r.hallOfFame) do
 if type(entry)=="table" then
@@ -103,8 +84,6 @@ if entry.format==nil then entry.format=entry.totalFights end
 if entry.fightsWon==nil then entry.fightsWon=entry.totalFights end
 end
 end
-
-
 
 if not hadRunHistory then
 r.runHistory={}
@@ -119,8 +98,6 @@ end
 end
 return r
 end
-
-
 
 RM.HALL_OF_FAME_CAP=nil
 
@@ -159,7 +136,7 @@ local function playerTeam(save)
 local out={}
 for _,row in ipairs((save and save.rosterSnapshot) or {}) do
 if row and row.species then
-out[#out+1]={species=row.species,rental=row.rental==true,moves=copyMoveList(row.moves)}
+out[#out+1]={species=row.species,nickname=type(row.mon)=="table" and row.mon.nickname or nil,rental=row.rental==true,moves=copyMoveList(row.moves)}
 end
 end
 return out
@@ -180,10 +157,6 @@ end
 end
 return r
 end
-
-
-
-
 
 function RM.recordBattleAttempt(game,encounter,result,opts)
 opts=opts or {}
@@ -269,10 +242,6 @@ playerSpeciesSelected=r.playerSpeciesSelected or {},formatStats=r.formatStats or
 }
 end
 
-
-
-
-
 function RM.recordFightWon(game,defeatedSpecies,shinyFlags,wasAreaLeader,aceSlot)
 local r=RM.state(game)
 for i,species in ipairs(defeatedSpecies or {}) do
@@ -286,9 +255,6 @@ end
 end
 return r
 end
-
-
-
 
 function RM.recordCompletion(game,continuesUsed,itemsUsed,xpBank,team,opts)
 opts=opts or {}
@@ -346,10 +312,6 @@ table.insert(r.runHistory,1,archived)
 
 return r,perfect
 end
-
-
-
-
 
 function RM.recordFailure(game,fightsWon,opts)
 opts=opts or {}

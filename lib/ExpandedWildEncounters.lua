@@ -1,13 +1,3 @@
-
-
-
-
-
-
-
-
-
-
 local E={version=3}
 
 local function set(list)
@@ -20,18 +10,10 @@ return {species=species,dex=dex,weight=weight or 1,ecology=set(affinity),minLeve
 end
 local ADDITIVE_SHARE=50
 
-
-
-
 local function A(_share,rows) return {share=ADDITIVE_SHARE,rows=rows} end
 local function maps(names,area,out)
 for _,name in ipairs(names) do out[name]=area end
 end
-
-
-
-
-
 
 local G1={land={},surf={},fishing={}}
 local function g1(names,share,rows,kind)
@@ -135,16 +117,11 @@ C("TYRANITAR",248,6,{"RHYDON"},50,70),C("SALAMENCE",373,6,{"RHYDON"},50,70),C("M
 C("DUSCLOPS",356,9,{"HAUNTER"},50,70),C("HOUNDOOM",229,8,{"ARBOK"},50,70),C("CROBAT",169,9,{"GOLBAT"},50,70),C("GLALIE",362,8,{"GOLBAT"},50,70),C("WALREIN",365,7,{"RHYDON"},50,70),C("MEDICHAM",308,7,{"MACHOKE"},50,70),C("CLAYDOL",344,7,{"RHYDON"},50,70),C("ABSOL",359,5,{"RHYDON"},50,70),
 })
 
-
-
-
 local fishCoast=A(38,{
 C("REMORAID",223,20,{"GOLDEEN","POLIWAG"},10,40),C("CHINCHOU",170,18,{"GOLDEEN","POLIWAG"},15,40),C("QWILFISH",211,14,{"GOLDEEN","HORSEA"},15,40),
 C("BARBOACH",339,16,{"POLIWAG","GOLDEEN"},15,40),C("CORPHISH",341,16,{"KRABBY","GOLDEEN"},15,40),C("CARVANHA",318,12,{"KRABBY","HORSEA"},20,40),C("FEEBAS",349,2,{"MAGIKARP"},15,40),
 })
 for _,m in ipairs({"ROUTE_12","ROUTE_13","ROUTE_19","ROUTE_20","ROUTE_21","SAFARI_ZONE_CENTER","SAFARI_ZONE_WEST"}) do G1.fishing[m]=fishCoast end
-
-
 
 local G2={land={},surf={},fishing={}}
 local function g2(names,share,rows,kind) maps(names,A(share,rows),G2[kind or "land"]) end
@@ -300,16 +277,9 @@ local function encounterKind(ctx)
 local kind=ctx and ctx.kind
 if kind=="fishing" or kind=="surf" or kind=="land" then return kind end
 
-
 if kind and kind~="wild" then return nil end
 return ctx and ctx.terrain=="water" and "surf" or "land"
 end
-
-
-
-
-
-
 
 local COVERAGE={}
 local function coverage(profile,gen2,gen1)
@@ -341,7 +311,6 @@ local COAST=set({"PALLET_TOWN","VERMILION_CITY","FUCHSIA_CITY","CINNABAR_ISLAND"
 "ROUTE_19","ROUTE_20","ROUTE_21","ROUTE_26","ROUTE_27","ROUTE_34","ROUTE_40","ROUTE_41"})
 local function coverageArea(generation,mapId,kind,ctx)
 
-
 if type(mapId)~="string" or mapId=="" then return nil end
 local data=ctx and ctx.data or {}
 local maps=(tonumber(generation)==2 and data.gen2Maps) or data.maps
@@ -360,7 +329,6 @@ or id:find("MT_MORTAR",1,true) or id:find("ROCK_TUNNEL",1,true) or id:find("VICT
 or id:find("WHIRL_ISLAND",1,true) or env=="CAVE" or env=="DUNGEON" or env=="CAVERN") then profile="cave" end
 return COVERAGE[profile][tonumber(generation) or 1],profile
 end
-
 
 function E.candidateRows(generation,vanilla,ctx,opts,resolvedMode)
 ctx=ctx or {};opts=opts or {}
@@ -408,8 +376,6 @@ out.__cbeEncounterPool=source
 return out,source=="planned" and "expanded-added" or "expanded-added-coverage"
 end
 
-
-
 E.replace=E.augment
 
 function E.replaceFishing(generation,vanilla,rod,mapId,ctx,opts)
@@ -425,13 +391,9 @@ end
 return E.augment(generation,vanilla,ctx,opts)
 end
 
-
-
-
 local installations=setmetatable({}, {__mode="k"})
 local function observed(record,result,why,ctx)
 local observe=record.opts.observe
-
 
 if type(observe)=="function" then pcall(observe,result,why,ctx) end
 return result
@@ -454,7 +416,10 @@ local old=installations[mod.hooks]
 if old then old.mod=mod;old.generation=generation;old.opts=opts;return true,"already-installed" end
 local record={mod=mod,generation=generation,opts=opts}
 mod.hooks:wrap("encounter.species",function(next,enc,ctx)
+local wild,level=enc and enc.species,enc and enc.level
 local native=next(enc,ctx);if not native then return nil end
+-- Another mod has put a Pokémon of its own here; it stays.
+if native~=enc or native.species~=wild or native.level~=level then return native end
 
 local live={};for k,v in pairs(ctx or {}) do live[k]=v end
 if live.data==nil and record.mod.game then live.data=record.mod.game.data end
@@ -478,5 +443,4 @@ for _,bucket in ipairs({p.land,p.surf,p.fishing}) do for map,area in pairs(bucke
 return {version=E.version,generation=tonumber(generation) or 1,maps=mapsCount,rows=rows,installed=E._installed==true,
 policy="native-encounter/additive-route-pool/native-level-preserved",defaultMode="mixed",mixedSplit="50/50",newOnly="native-off-on-all-route-pools",coverage="map/method-basic-species-new-only"}
 end
-E._test={rngInt=rngInt,candidates=candidates,weighted=weighted,methodArea=methodArea,timeAllowed=timeAllowed,spawnMode=spawnMode,coverageArea=coverageArea,coverage=COVERAGE}
 return E

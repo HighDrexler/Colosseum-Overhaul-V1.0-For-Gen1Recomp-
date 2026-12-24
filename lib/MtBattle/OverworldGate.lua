@@ -1,29 +1,9 @@
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 local V=... or {}
 local req=V.engineRequire or require
 local EntryFlow=V.MtBattleEntryFlow
 local OG={}
 
 OG.TAG="mtBattleGate"
-
-
 
 OG.liveGame=nil
 OG.trainerModel="wes"
@@ -42,22 +22,10 @@ target.__mtbWrapped=true
 return true
 end
 
-
-
-
-
 function OG.installTalkHook(onGate)
 local ok,OverworldState=pcall(req,"src.world.OverworldController")
 if ok then wrapTalkTo(OverworldState,onGate) end
 end
-
-
-
-
-
-
-
-
 
 function OG.spawn(mod,mapId,x,y,spriteId,textId)
 if not (mod and mod.world and mod.world.spawnNpc) then return nil,"mod.world unavailable" end
@@ -66,15 +34,6 @@ sprite=spriteId,x=x,y=y,range="ANY_DIR",movement="STILL",
 text=textId,[OG.TAG]=true,
 })
 end
-
-
-
-
-
-
-
-
-
 
 local function defaultOnGateOpened(overworld)
 if not EntryFlow then return false,"Mt. Battle entry flow unavailable" end
@@ -115,35 +74,12 @@ OG.liveGame=game
 end
 end
 
-
-
 if mod.hooks and type(mod.hooks.wrap)=="function" then
 mod.hooks:wrap("input.step",function(next,game,dt,...)
 observeGame(game)
 return next(game,dt,...)
 end,10000)
 end
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 local defaultSprite=opts.spriteId or "SPRITE_SCIENTIST"
 local defaultText=opts.textId or "TEXT_MTBATTLE_VR_OFFER"

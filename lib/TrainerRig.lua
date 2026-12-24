@@ -1,7 +1,5 @@
+local V=...
 local R={version=16}
-
-
-
 
 local PROFILES={
 red={shoulder=0.763,halfWidth=0.95,shoulderRadius=0.191},
@@ -98,4 +96,25 @@ secondaryPose("look",tonumber(motion.look) or 0)
 return {x,y,z}
 end
 
+-- Some move shots film a Pokemon from behind, right where its trainer stands. A trainer whose head
+-- would fill the picture steps out of it. 1 is fully there, 0 is gone.
+function R.clearOfView(pose,x,z,tall)
+local e,f=pose and pose.eye,pose and pose.focus
+local free=V.FreeLookCamera and V.FreeLookCamera.state.active
+if not (e and f and x and z) or free then return 1 end
+local dx,dz=f[1]-e[1],f[3]-e[3]
+local far=math.sqrt(dx*dx+dz*dz)
+if far<1e-3 then return 1 end
+dx,dz=dx/far,dz/far
+local ax,az=x-e[1],z-e[3]
+local along=ax*dx+az*dz
+-- A move's own camera often gives no more than a direction to look in, so a very short aim says nothing.
+if along<-.2*tall or (far>.5*tall and along>far*.8) then return 1 end
+local near=math.max(along,.05*tall)
+if e[2]+(f[2]-e[2])*along/far>tall*1.35 then return 1 end
+local aside=math.max(0,math.abs(ax*dz-az*dx)-.2*tall)/near
+local close=math.max(0,math.min(1,(near/tall-1.15)/.45))
+local beside=math.max(0,math.min(1,(aside-.3)/.15))
+return math.max(close,beside)
+end
 return R

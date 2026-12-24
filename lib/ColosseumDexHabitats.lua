@@ -1,6 +1,3 @@
-
-
-
 local V=... or {}
 local E=assert(V.ExpandedWildEncounters,"ExpandedWildEncounters required")
 local H={version=2}
@@ -40,8 +37,6 @@ local p=game.save and game.save.colosseumBattle
 return p and p.wildSpawnMode=="new_only" and "new_only" or "mixed"
 end
 
-
-
 local function buildNewOnly(game,gen)
 local data=game.data or {}
 local enc=gen==2 and data.gen2Encounters or data.encounters
@@ -60,7 +55,6 @@ local rows,source=E.candidateRows(gen,slot,{mapId=map,kind=kind,daytime=tod,data
 for _,r in ipairs(rows) do
 if (tonumber(r.weight) or 0)>0 then
 local list=out[r.species] or {};out[r.species]=list
-
 
 local fallback=source~="planned"
 local token=map.."|"..label.."|"..tostring(fallback)
@@ -94,7 +88,6 @@ end
 local ok,F=pcall(req,"src.world.FieldDefaults")
 local fishing=ok and F and type(F.field)=="function" and F.field(data,"fishing") or (data.field or {}).fishing
 for map in pairs(E.plan(gen).fishing) do fishMaps[map]=true end
-
 
 for _,rod in ipairs({"GOOD_ROD","SUPER_ROD"}) do
 local f=fishing and fishing[rod]
@@ -143,6 +136,7 @@ for _,r in ipairs(list) do
 local times={};for _,t in ipairs(TIMES) do if r.times[t] then times[#times+1]=t end end
 r.timeLabel=gen==2 and #times<3 and table.concat(times,"/") or nil
 r.levelLabel=r.minLevel==r.maxLevel and ("LV "..r.minLevel) or ("LV "..r.minLevel.."-"..r.maxLevel)
+r.label=r.method
 r.method=r.method.."  "..r.levelLabel..(r.timeLabel and ("  "..r.timeLabel) or "")
 ..(r.coverage and "  DEX ONLY" or "")
 end

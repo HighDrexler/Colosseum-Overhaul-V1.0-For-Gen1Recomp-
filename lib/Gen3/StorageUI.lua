@@ -17,6 +17,7 @@ local box=storage.boxes[storage.currentBox];local party=N._session.party or {}
 local drawer=N.drawerOpen or N.mode=='party_drawer'
 local hover=N.holdingMon or (drawer and party[N.partyCursor] or box.mons[N.cursorSlot])
 c.panel(0,7,75,140);c.text(hover and P.displayMonName(hover) or 'POKéMON STORAGE',5,11,65,11,6)
+if not drawer then V.ModelStage.near(box.mons,N.cursorSlot,function(at) return at>=1 and box.mons[at] or nil end,{1,-1,6,-6}) end
 if hover then
 c.model(hover,2,24,71,81,N)
 c.text(hover.isEgg and 'EGG' or 'Lv. '..tostring(hover.level or ''),6,108,63,10,5,S.accent)
@@ -106,7 +107,6 @@ local nativeHeal=storage.fullHealMon
 storage.fullHealMon=function(mon,session,...)
 local result=nativeHeal(mon,session,...)
 
-
 if type(mon)=='table' and type(mon.moves)=='table' then
 local numeric=false;for _,id in ipairs(mon.moves)do if type(id)=='number'and id>0 then numeric=true;break end end
 if numeric and hasRestorer and restorer.restorePP then restorer.restorePP(mon)
@@ -125,9 +125,7 @@ end
 return result
 end
 
-
 S.wrap(req('src.ui.game3.box_storage_ui'),'POKéMON STORAGE',M.draw,nil,false)
 M.installed=true
 end
 return M
-

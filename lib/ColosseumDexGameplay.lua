@@ -1,4 +1,3 @@
-
 local V=... or {}
 local Species=assert(V.ColosseumDexSpecies,'ColosseumDexSpecies required')
 local Bridge=assert(V.ColosseumDexSaveBridge,'ColosseumDexSaveBridge required')

@@ -1,14 +1,3 @@
-
-
-
-
-
-
-
-
-
-
-
 local P={version=1,root="cache/preserved/"}
 
 local MOD=4294967291
@@ -40,8 +29,6 @@ if not (cache and type(cache.read)=="function") then return nil,"cache read unav
 local ok,bytes=pcall(cache.read,cache,path)
 if not ok then return nil,tostring(bytes) end
 if type(bytes)=="string" then return bytes end
-
-
 
 if type(cache.info)=="function" then
 local infoOK,info=pcall(cache.info,cache,path)
@@ -75,9 +62,6 @@ local ok,v=pcall(cache.read,cache,path);return ok and type(v)=="string"
 end
 return false
 end
-
-
-
 
 function P.preserve(mod,namespace,path,incoming,oldBytes)
 local old=oldBytes

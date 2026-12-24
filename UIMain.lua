@@ -1,7 +1,3 @@
-
-
-
-
 local BattleState = require("src.battle.BattleState")
 local EngineFont = require("src.render.Font")
 local Growth = require("src.pokemon.Growth")
@@ -35,7 +31,6 @@ activeBagMenu = nil,
 activeBagActionMenu = nil,
 activeDialogueBox = nil,
 activeChoiceBox = nil,
-activeGen1SavePanel = nil,
 activePCMenu = nil,
 activePCList = nil,
 activePCActionMenu = nil,
@@ -53,10 +48,8 @@ locationBannerName = nil,
 locationBannerPending = nil,
 locationBannerStarted = nil,
 titleIntroShown = false,
-titleMusicRegistered = false,
 titleMusicSession = false,
 }
-
 
 local modRef = nil
 local GoldCompat = {
@@ -65,10 +58,6 @@ game = nil,
 adapter = nil,
 generation = "gen1",
 }
-
-
-
-
 
 function GoldCompat.monIsShiny(mon)
 if GoldCompat.__shinySupport then return GoldCompat.__shinySupport.isShiny(mon) end
@@ -94,9 +83,6 @@ end
 return false
 end
 
-
-
-
 function GoldCompat.spriteResolutionMon(mon)
 if type(mon)~="table" or not GoldCompat.monIsShiny(mon)
 or mon.shiny==true then return mon end
@@ -106,9 +92,6 @@ proxy.shiny=true
 proxy.isShiny=true
 return proxy
 end
-
-
-
 
 function GoldCompat.resolvedSafariState(battle)
 if not battle then return nil end
@@ -129,10 +112,6 @@ text=text:gsub("%s+"," "):gsub("^%s+",""):gsub("%s+$","")
 return text
 end
 
-
-
-
-
 function GoldCompat.normalizeTypeLabel(value,fallback)
 if type(value)=="table" then
 value=value.name or value.id or value.type
@@ -148,11 +127,6 @@ until label==previous
 if label=="" then return fallback or "—" end
 return label
 end
-
-
-
-
-
 
 function GoldCompat.uiLog(level,message)
 local logger=modRef and modRef.log
@@ -189,9 +163,6 @@ GoldCompat.__gen2MonModule=Mon
 end
 if Mon and type(Mon.experienceForLevel)=="function" then
 
-
-
-
 local growth=type(rate)=="table" and rate or nil
 if not growth and type(Mon.growthFor)=="function" then
 local okGrowth,value=pcall(Mon.growthFor,data,rate)
@@ -218,20 +189,11 @@ if not (cur and nxt and nxt>cur) then return 0 end
 return math.max(0,math.min(1,(total-cur)/(nxt-cur)))
 end
 
-
-
-
 local screenFeatureEnabled
 local goldScreenEnabled
 local callOriginal
 
-
-
-
-
 GoldCompat.ColosseumUI = (function()
-
-
 
 local BattleState = require("src.battle.BattleState")
 local EngineFont = require("src.render.Font")
@@ -251,13 +213,7 @@ local colosseumIconsEnabled = true
 
 local function colosseumIconFrame(game,mon,still)
 
-
-
-
-
 local catalog=State.portraitCatalog
-
-
 
 local dex
 if catalog and type(catalog.dexForMon)=="function" then
@@ -268,19 +224,13 @@ or tonumber(mon.nationalDex or mon.speciesIndex or mon.dexNumber or mon.dex)
 end
 if not (catalog and catalog.supported and catalog.supported(dex)) then return nil end
 
-
-
-
 local count=catalog.frameCount(dex)
 if count<=0 then
-
 
 return nil
 end
 
 local shiny=GoldCompat.monIsShiny(mon)
-
-
 
 local now=love.timer and love.timer.getTime and love.timer.getTime() or 0
 local frame=(not still and dex==44 and count>1) and ((math.floor(now/0.34)%count)+1) or 1
@@ -295,8 +245,6 @@ end
 
 local relative=catalog.assetPath(dex,frame,shiny)
 if not relative then return nil end
-
-
 
 if not (modRef.assets and type(modRef.assets.image)=="function") then
 colosseumIconCache[key]=false
@@ -313,7 +261,6 @@ colosseumIconCache[key]=img
 if State.visualCache then State.visualCache.registerPortrait(img,relative) end
 return img
 end
-
 
 local dramatic = {
 V=nil,
@@ -344,11 +291,7 @@ end
 
 local function supportedBattle(battle)
 
-
-
-
-
-return battle and not resolvedSafariState(battle) and not battle.demo
+return battle and not resolvedSafariState(battle)
 end
 
 local function shownHP(b)
@@ -360,42 +303,6 @@ local function maxHP(b)
 return math.max(1,math.floor(
 (b and b.mon and b.mon.stats and b.mon.stats.hp) or 1
 ))
-end
-
-
-
-
-
-local function expProgress(game,b)
-local mon=b and b.mon
-if not (game and game.data and mon and mon.species) then return 0 end
-
-
-
-
-if activeBattle and activeBattle.__gen2 and b==activeBattle.player
-and type(activeBattle.shownExp)=="number" then
-return clamp(activeBattle.shownExp/64,0,1)
-end
-return GoldCompat.experienceRatio(game.data,mon,GoldCompat.generation)
-end
-
-local function expBar(game,b,x,y,w,h,u)
-local g=love.graphics
-local ratio=expProgress(game,b)
-
-
-g.setColor(0.055,0.075,0.080,0.98)
-g.rectangle("fill",x,y,w,h)
-
-g.setColor(0.31,0.34,0.31,0.95)
-g.setLineWidth(math.max(1,0.8*u))
-g.rectangle("line",x,y,w,h)
-
-if ratio>0 then
-g.setColor(0.20,0.52,0.92,1)
-g.rectangle("fill",x+u,y+u,math.max(0,(w-2*u)*ratio),math.max(1,h-2*u))
-end
 end
 
 local function displayName(b)
@@ -411,11 +318,7 @@ end
 local function font(size)
 local profile=GoldCompat.activeTextProfile()
 
-
-
 size=math.max(7,math.floor(size*GoldCompat.userTextScale()+0.5))
-
-
 
 local filter=(profile.filterMode=="context") and "nearest" or profile.filterMode
 local cacheKey=profile.id..":"..filter..":"..size
@@ -428,11 +331,10 @@ if service and type(service.font)=="function" then
 ok,f=pcall(service.font,size,filter)
 end
 
-
-
 if not ok or not f then ok,f=pcall(love.graphics.newFont,EngineFont.PLAINPIXEL,size,"normal") end
 elseif profile.fontPath then
 ok,f=pcall(love.graphics.newFont,profile.fontPath,size,"normal")
+if ok then GoldCompat.borrowSigns(f,size) end
 else
 
 ok,f=pcall(love.graphics.newFont,size)
@@ -448,8 +350,6 @@ local g=love.graphics
 g.setFont(font(size))
 local s=tostring(str or "")
 local retailText=GoldCompat.activeTextProfile().sourceFont=="colosseum"
-
-
 
 if color and (color[1]+color[2]+color[3])>1.55 then
 g.setColor(0,0,0,retailText and ((color[4] or 1)*(0xC0/0xFF)) or 0.44)
@@ -467,56 +367,11 @@ if align and width then g.printf(s,x,y,width,align)
 else g.print(s,x,y) end
 end
 
-local function fitUiTextSize(str,desired,maxW,maxH,minSize)
-desired=tonumber(desired) or 10
-minSize=tonumber(minSize) or desired*0.48
-local f=font(desired)
-if not f then return desired end
-local w=GoldCompat.measureFontWidth(f,str)
-local h=f:getHeight()
-local factor=1
-if tonumber(maxW) and maxW>0 and w>maxW then factor=math.min(factor,maxW/w) end
-if tonumber(maxH) and maxH>0 and h>maxH then factor=math.min(factor,maxH/h) end
-if factor>=0.999 then return desired end
-return math.max(minSize,desired*factor)
-end
-
-local function scaleForWindow()
-local sw,sh=love.graphics.getDimensions()
-return clamp(math.min(sw/1280,sh/720),0.72,1.75)
-end
-
-
-
-
-
 local function mobileBattleUIEnabled()
 local read=GoldCompat and GoldCompat.optionValue
 if type(read)=="function" then return read("mobileBattleUI")==true end
 return false
 end
-
-
-
-
-
-local function mobileBattleConsoleBottom(sw,sh,u)
-local portrait=sh>sw
-
-
-
-
-local reserve=clamp(
-sh*(portrait and 0.19 or 0.12),
-portrait and 170 or 80,
-portrait and 300 or 170
-)
-return sh-reserve
-end
-
-
-
-
 
 local function paletteKey(data,species)
 local colors=PaletteFX.monPal(data,species)
@@ -536,8 +391,6 @@ local vanillaPath=def and def.spriteFront
 local path,trueColor=PokemonSprites.path(
 game.data,mon.species,"front",{mon=GoldCompat.spriteResolutionMon(mon),kind="battle"}
 )
-
-
 
 path=path or vanillaPath
 if not path then return nil end
@@ -601,7 +454,6 @@ dramatic.Voxel3D=(okV and Voxel3D) or nil
 return true
 end
 
-
 local function drawStadiumPortrait(game,mon,x,y,w,h)
 if not colosseumIconsEnabled then return false,false end
 local img=colosseumIconFrame(game,mon)
@@ -635,9 +487,6 @@ local portraitBounds={}
 
 local function drawSpritePortrait(game,mon,x,y,w,h)
 
-
-
-
 local img=enginePortrait(game,mon)
 if not img then return false end
 
@@ -664,115 +513,8 @@ love.graphics.draw(img,quad,dx,dy,0,scale,scale)
 return true
 end
 
-
-
-
-
-local function polygon(...)
-love.graphics.polygon("fill",...)
-end
-
-local function statusPlateShape(x,y,w,h,side,u)
-local g=love.graphics
-local cut=12*u
-local x0,x1=x,x+w
-local y0,y1=y,y+h
-
-
-g.setColor(0,0,0,0.40)
-polygon(
-x0+cut+4*u,y0+6*u,
-x1-cut+4*u,y0+6*u,
-x1+4*u,y0+cut+6*u,
-x1-cut+4*u,y1+6*u,
-x0+cut+4*u,y1+6*u,
-x0+4*u,y1-cut+6*u,
-x0+4*u,y0+cut+6*u
-)
-
-
-GoldCompat.setUIColor("surface",0.10,0.115,0.115,0.98)
-polygon(
-x0+cut,y0,
-x1-cut,y0,
-x1,y0+cut,
-x1-cut,y1,
-x0+cut,y1,
-x0,y1-cut,
-x0,y0+cut
-)
-
-
-local inset=3*u
-GoldCompat.setUIColor("surface",0.17,0.185,0.18,0.98)
-polygon(
-x0+cut+inset,y0+inset,
-x1-cut-inset,y0+inset,
-x1-inset,y0+cut,
-x1-cut-inset,y1-inset,
-x0+cut+inset,y1-inset,
-x0+inset,y1-cut,
-x0+inset,y0+cut
-)
-
-
-GoldCompat.setUIColor("trim",0.28,0.30,0.285,1)
-polygon(
-x0+18*u,y0+6*u,
-x1-18*u,y0+6*u,
-x1-12*u,y0+13*u,
-x0+12*u,y0+13*u
-)
-
-
-GoldCompat.setUIColor("trim",0.77,0.69,0.39,0.95)
-g.setLineWidth(math.max(1,1.4*u))
-g.line(x0+18*u,y0+4*u,x1-19*u,y0+4*u)
-end
-
-local function portraitPod(x,y,size,u)
-return modRef.exports.uiPresentation.portraitPod({g=love.graphics,setUIColor=GoldCompat.setUIColor},x,y,size,u)
-end
-
-
-local function portraitPodOverlay(x,y,size,u)
-return modRef.exports.uiPresentation.portraitPodOverlay({g=love.graphics,setUIColor=GoldCompat.setUIColor},x,y,size,u)
-end
-
-local function hpColor(ratio)
-if ratio<=0.20 then return 0.89,0.19,0.12 end
-if ratio<=0.50 then return 0.95,0.69,0.13 end
-return 0.16,0.78,0.30
-end
-
-local function hpBar(x,y,w,h,b,u)
-local g=love.graphics
-local cur,max=shownHP(b),maxHP(b)
-local ratio=clamp(cur/max,0,1)
-
-g.setColor(0.02,0.03,0.03,1)
-g.rectangle("fill",x,y,w,h)
-
-g.setColor(0.38,0.40,0.35,1)
-g.rectangle("fill",x+1*u,y+1*u,w-2*u,h-2*u)
-
-local r,gg,bb=hpColor(ratio)
-g.setColor(r,gg,bb,1)
-local fill=math.max(0,(w-4*u)*ratio)
-if fill>0 then
-g.rectangle("fill",x+2*u,y+2*u,fill,h-4*u)
-end
-
-g.setColor(0.88,0.86,0.62,0.9)
-g.rectangle("fill",x,y,2*u,h)
-end
-
-
 local function battleParty(battle,side)
 if not battle then return nil end
-
-
-
 
 local source=battle.__gen3Source or battle
 local core=(source and source.battle) or battle.battle or battle
@@ -784,8 +526,6 @@ end
 end
 
 if side=="enemy" then
-
-
 
 local kind=battle.kind or (source and source.kind) or (core and core.kind)
 if kind=="wild" or kind=="safari"
@@ -803,9 +543,6 @@ source and source.enemyTrainer and source.enemyTrainer.party,
 core and core.enemyTrainer and core.enemyTrainer.party)
 if enemyParty then return enemyParty end
 
-
-
-
 return nil
 end
 
@@ -822,61 +559,6 @@ end
 return nil
 end
 
-local function drawPartyBall(cx,cy,r,mon)
-local g=love.graphics
-if type(mon)=="table" and mon.mon then mon=mon.mon end
-
-if mon then
-local alive=(tonumber(mon.hp) or 0)>0
-if alive then
-g.setColor(0.90,0.18,0.14,1)
-g.arc("fill","pie",cx,cy,r,math.pi,math.pi*2)
-g.setColor(0.97,0.97,0.92,1)
-g.arc("fill","pie",cx,cy,r,0,math.pi)
-else
-g.setColor(0.34,0.35,0.33,0.90)
-g.circle("fill",cx,cy,r)
-end
-
-g.setColor(0.035,0.04,0.04,1)
-g.setLineWidth(math.max(1,r*0.22))
-g.circle("line",cx,cy,r)
-g.line(cx-r,cy,cx+r,cy)
-
-if alive then
-g.setColor(0.97,0.97,0.92,1)
-g.circle("fill",cx,cy,r*0.28)
-g.setColor(0.035,0.04,0.04,1)
-g.circle("line",cx,cy,r*0.28)
-end
-else
-g.setColor(0.34,0.35,0.33,0.52)
-g.setLineWidth(math.max(1,r*0.20))
-g.circle("line",cx,cy,r)
-g.line(cx-r,cy,cx+r,cy)
-end
-end
-
-local function drawPartyCounter(battle,side,x,y,u)
-local party=battleParty(battle,side)
-
-
-if not party then return end
-
-local r=3.0*u
-local gap=8.2*u
-local width=gap*5+2*r
-
-
-
-love.graphics.setColor(0.06,0.07,0.065,0.82)
-love.graphics.rectangle("fill",x-3*u,y-1.2*u,width+6*u,2.4*u)
-
-for i=1,6 do
-drawPartyBall(x+(i-1)*gap,y,r,party[i])
-end
-end
-
 local function statusText(b)
 local s=b and (b.shownStatus or (b.mon and b.mon.status))
 if not s or s=="" or s=="OK" then return nil end
@@ -887,9 +569,6 @@ local function colosseumBattleIsWild(battle)
 if not battle then return false end
 local src=battle.__gen3Source or battle
 local core=(src and src.battle) or battle.battle or battle
-
-
-
 
 local kind=battle.kind or (src and src.kind) or (core and core.kind)
 if kind=="wild" or kind=="safari" then return true end
@@ -906,45 +585,10 @@ local species=mon and (mon.species or mon.id)
 local dex=game and game.save and game.save.pokedex
 if species==nil or type(dex)~="table" then return false end
 
-
-
-
 local owned=type(dex.owned)=="table" and dex.owned or nil
 local caught=type(dex.caught)=="table" and dex.caught or nil
 return (owned and owned[species]) or (caught and caught[species]) or false
 end
-
-local function drawColosseumCaughtBall(cx,cy,r)
-local G=love.graphics
-r=math.max(3,r or 5)
-G.push("all")
-G.setColor(0.91,0.19,0.14,1)
-G.arc("fill","pie",cx,cy,r,math.pi,math.pi*2)
-G.setColor(0.98,0.98,0.94,1)
-G.arc("fill","pie",cx,cy,r,0,math.pi)
-G.setColor(0.055,0.065,0.060,1)
-G.setLineWidth(math.max(1,r*0.18))
-G.circle("line",cx,cy,r)
-G.line(cx-r,cy,cx+r,cy)
-G.setColor(0.98,0.98,0.94,1)
-G.circle("fill",cx,cy,r*0.30)
-G.setColor(0.055,0.065,0.060,1)
-G.circle("line",cx,cy,r*0.30)
-G.pop()
-end
-
-local function drawColosseumGenderGlyph(x,y,size,gender)
-return modRef.exports.uiPresentation.genderGlyph({g=love.graphics,setUIColor=GoldCompat.setUIColor},x,y,size,gender)
-end
-
-local COLOSSEUM_TYPE_COLORS={
-NORMAL={0.56,0.56,0.48}, FIRE={0.88,0.28,0.16}, WATER={0.20,0.48,0.88},
-ELECTRIC={0.92,0.72,0.12}, GRASS={0.30,0.68,0.22}, ICE={0.32,0.72,0.76},
-FIGHTING={0.70,0.20,0.17}, POISON={0.56,0.28,0.62}, GROUND={0.72,0.57,0.28},
-FLYING={0.45,0.55,0.82}, PSYCHIC={0.86,0.27,0.49}, BUG={0.57,0.64,0.16},
-ROCK={0.62,0.53,0.25}, GHOST={0.38,0.32,0.56}, DRAGON={0.39,0.27,0.77},
-DARK={0.36,0.29,0.25}, STEEL={0.56,0.58,0.66}, FAIRY={0.80,0.46,0.63},
-}
 
 local function colosseumBattlerTypeNames(game,b)
 local mon=b and (b.mon or b) or nil
@@ -975,416 +619,6 @@ end
 return out
 end
 
-local function colosseumTypeChipMetrics(label,maxW,h,u)
-if not label or maxW<=10*u then return nil end
-label=tostring(label):upper()
-local desired=8.5*u
-local size=fitUiTextSize(label,desired,math.max(8*u,maxW-8*u),h-2*u,5*u)
-local f=font(size)
-local textW=f:getWidth(label)
-local chipW=math.min(maxW,textW+10*u)
-if chipW<=8*u then return nil end
-return {
-label=label,
-size=size,
-font=f,
-textW=textW,
-chipW=chipW,
-rgb=COLOSSEUM_TYPE_COLORS[label] or {0.38,0.50,0.47},
-}
-end
-
-local function drawColosseumTypeChip(label,x,y,maxW,h,u,metrics)
-local m=metrics or colosseumTypeChipMetrics(label,maxW,h,u)
-if not m then return 0 end
-local G=love.graphics
-G.push("all")
-G.setColor(m.rgb[1]*0.46,m.rgb[2]*0.46,m.rgb[3]*0.46,0.98)
-G.rectangle("fill",x,y,m.chipW,h,3*u,3*u)
-G.setColor(m.rgb[1],m.rgb[2],m.rgb[3],0.95)
-G.setLineWidth(math.max(1,0.7*u))
-G.rectangle("line",x,y,m.chipW,h,3*u,3*u)
-G.pop()
-local textH=m.font:getHeight()
-text(m.label,x+(m.chipW-m.textW)*0.5,y+math.max(0,(h-textH)*0.5),m.size,
-{0.96,0.98,0.94,1})
-return m.chipW
-end
-
-local function drawStatusCard(game,battle,b,side)
-if not b then return end
-
-local sw,sh=love.graphics.getDimensions()
-local u=scaleForWindow()
-local mobile=mobileBattleUIEnabled()
-
-
-
-
-local readOption=GoldCompat and GoldCompat.optionValue
-local widthMode=type(readOption)=="function"
-and tostring(readOption("battleHudWidth") or "normal") or "normal"
-local heightMode=type(readOption)=="function"
-and tostring(readOption("battleHudHeight") or "normal") or "normal"
-local portraitMode=type(readOption)=="function"
-and tostring(readOption("battleHudPortrait") or "normal") or "normal"
-local widthMul=(widthMode=="compact" and 0.80)
-or (widthMode=="wide" and 1.10)
-or (widthMode=="x-wide" and 1.20) or 1.00
-local heightMul=(heightMode=="compact" and 0.84)
-or (heightMode=="tall" and 1.08)
-or (heightMode=="x-tall" and 1.18) or 1.00
-local portraitMul=(portraitMode=="small" and 0.82)
-or (portraitMode=="large" and 1.08)
-or (portraitMode=="x-large" and 1.18) or 1.00
-if GoldCompat and GoldCompat.generation=="gen2" then
-if widthMode=="normal" then widthMul=0.94 end
-if heightMode=="normal" then heightMul=0.92 end
-if portraitMode=="normal" then portraitMul=0.90 end
-end
-
-local cardW=430*u*widthMul
-local cardH=78*u*heightMul
-local portrait=78*u*portraitMul
-local gap=4*u
-local margin=34*u
-local y=24*u
-local mobileStacked=false
-local expH=16*u
-
-if mobile then
-margin=clamp(sw*0.024,12,30)
-gap=clamp(4*u,3,7)
-local centerGutter=clamp(14*u,9,20)
-local maxSideCard=(sw-margin*2-portrait*2-gap*2-centerGutter)/2
-local minimumReadable=clamp(250*u,190,310)
-
-if maxSideCard>=minimumReadable then
-cardW=math.min(cardW,maxSideCard)
-else
-mobileStacked=true
-cardW=math.min(cardW,sw-margin*2-portrait-gap)
-end
-
-y=margin
-if mobileStacked and side=="enemy" then
-y=y+cardH+math.max(clamp(27*u,20,38),expH+8*u)
-end
-end
-
-local cardX,podX
-if side=="player" then
-cardX=margin
-podX=cardX+cardW+gap
-else
-cardX=sw-margin-cardW
-podX=cardX-portrait-gap
-end
-local podY=y
-
-statusPlateShape(cardX,y,cardW,cardH,side,u)
-
-local showBattlePortraits=true
-if type(readOption)=="function" then
-showBattlePortraits=(readOption("battlePortraits") ~= false)
-end
-local portraitBattlerVisible=shownHP(b)>0 and not b.fainted
-if showBattlePortraits and portraitBattlerVisible then
-portraitPod(podX,podY,portrait,u)
-local portraitPad=1.8*u
-local px=podX+portraitPad
-local py=podY+portraitPad
-local pw=portrait-portraitPad*2
-local ph=portrait-portraitPad*2
-local stadiumDrawn,stadiumOwns=drawStadiumPortrait(game,b.mon,px,py,pw,ph)
-if not stadiumDrawn and not stadiumOwns then
-drawSpritePortrait(game,b.mon,px,py,pw,ph)
-end
-portraitPodOverlay(podX,podY,portrait,u)
-end
-
-local textLeft=cardX+18*u
-local textRight=cardX+cardW-18*u
-local name=tostring(displayName(b) or "")
-local levelText="Lv "..tostring((b.mon and b.mon.level) or "?")
-local gender=(b and b.gender) or (b and b.mon and b.mon.gender)
-local hasGender=(gender=="male" or gender=="female")
-
-
-
-local headerTop=y+5*u*heightMul
-local headerBottom=y+29*u*heightMul
-local headerH=math.max(8*u,headerBottom-headerTop)
-local desiredLevelSize=16*u*clamp(heightMul,0.88,1.08)
-local levelSize=fitUiTextSize(levelText,desiredLevelSize,104*u,headerH,8*u)
-local levelFont=font(levelSize)
-local levelW=levelFont:getWidth(levelText)
-local genderSize=11*u*clamp(heightMul,0.90,1.08)
-local genderReserve=hasGender and (genderSize+7*u) or 0
-local maxNameW=math.max(36*u,textRight-textLeft-levelW-genderReserve-12*u)
-local desiredNameSize=18*u*clamp(heightMul,0.88,1.08)
-local nameSize=fitUiTextSize(name,desiredNameSize,maxNameW,headerH,8*u)
-local nameFont=font(nameSize)
-local nameW=nameFont:getWidth(name)
-local nameH=nameFont:getHeight()
-local levelH=levelFont:getHeight()
-local nameY=headerTop+math.max(0,(headerH-nameH)*0.5)
-local levelY=headerTop+math.max(0,(headerH-levelH)*0.5)
-
-text(name,textLeft,nameY,nameSize,{0.94,0.94,0.86,1})
-if hasGender then
-local genderX=math.min(textLeft+nameW+5*u,
-textRight-levelW-genderSize-6*u)
-local genderY=headerTop+math.max(0,(headerH-genderSize)*0.5)
-drawColosseumGenderGlyph(genderX,genderY,genderSize,gender)
-end
-text(levelText,textRight-levelW,levelY,levelSize,{0.94,0.94,0.86,1})
-
-
-
-local desiredHpLabelSize=12*u*clamp(heightMul,0.90,1.08)
-local hpBandTop=y+31*u*heightMul
-local hpBandH=17*u*heightMul
-local hpLabelSize=fitUiTextSize("HP",desiredHpLabelSize,30*u,hpBandH,6*u)
-local hpLabelFont=font(hpLabelSize)
-local hpLabelW=hpLabelFont:getWidth("HP")
-local hpLabelH=hpLabelFont:getHeight()
-local hpBarH=11*u*clamp(heightMul,0.86,1.08)
-local hpBarY=y+35*u*heightMul
-local hpLabelY=hpBandTop+math.max(0,(hpBandH-hpLabelH)*0.5)
-text("HP",textLeft,hpLabelY,hpLabelSize,{0.84,0.75,0.40,1})
-
-local caughtWild=(side=="enemy") and colosseumSpeciesCaught(game,battle,b)
-local caughtReserve=caughtWild and 18*u or 0
-local hpBarX=math.max(textLeft+34*u,textLeft+hpLabelW+7*u)
-local hpBarRight=textRight-caughtReserve
-hpBar(hpBarX,hpBarY,math.max(36*u,hpBarRight-hpBarX),hpBarH,b,u)
-if caughtWild then
-drawColosseumCaughtBall(textRight-5*u,hpBarY+hpBarH*0.5,5.2*u)
-end
-
-
-
-local detailTop=y+51*u*heightMul
-local detailBottom=y+cardH-5*u
-local detailH=math.max(7*u,detailBottom-detailTop)
-local hpReadout=("%d / %d"):format(shownHP(b),maxHP(b))
-local desiredDetailSize=11*u*clamp(heightMul,0.90,1.08)
-local readoutSize=fitUiTextSize(hpReadout,desiredDetailSize,122*u,detailH,5.5*u)
-local readoutFont=font(readoutSize)
-local hpReadoutW=readoutFont:getWidth(hpReadout)
-local readoutH=readoutFont:getHeight()
-local detailY=detailTop+math.max(0,(detailH-readoutH)*0.5)
-
-local st=statusText(b)
-local detailRight=math.max(textLeft,textRight-hpReadoutW-10*u)
-local detailWidth=math.max(0,detailRight-textLeft)
-
-
-
-
-
-
-local typeNames=colosseumBattlerTypeNames(game,b)
-local chipH=math.max(7*u,math.min(detailH,12*u*clamp(heightMul,0.90,1.08)))
-local chipY=detailTop+math.max(0,(detailH-chipH)*0.5)
-
-local statusReserve=0
-local statusSize,statusW,statusY=nil,nil,nil
-if st and detailWidth>=22*u then
-statusSize=fitUiTextSize(st,desiredDetailSize,math.min(54*u,detailWidth),detailH,5.5*u)
-local sf=font(statusSize)
-statusW=sf:getWidth(st)
-statusY=detailTop+math.max(0,(detailH-sf:getHeight())*0.5)
-statusReserve=math.min(detailWidth,statusW+8*u)
-end
-
-local typeAreaLeft=textLeft+statusReserve
-local typeAreaW=math.max(0,detailRight-typeAreaLeft)
-local typeMetrics={}
-local chipGap=4*u
-local typeCount=math.min(2,#typeNames)
-if typeCount>0 and typeAreaW>18*u then
-local perChipMax=math.min(58*u,
-math.max(12*u,(typeAreaW-chipGap*math.max(0,typeCount-1))/typeCount))
-local groupW=0
-for i=1,typeCount do
-local m=colosseumTypeChipMetrics(typeNames[i],perChipMax,chipH,u)
-if m then
-typeMetrics[#typeMetrics+1]=m
-groupW=groupW+m.chipW
-end
-end
-if #typeMetrics>1 then groupW=groupW+chipGap*(#typeMetrics-1) end
-local typeX=typeAreaLeft+math.max(0,(typeAreaW-groupW)*0.5)
-for i,m in ipairs(typeMetrics) do
-drawColosseumTypeChip(m.label,typeX,chipY,m.chipW,chipH,u,m)
-typeX=typeX+m.chipW+(i<#typeMetrics and chipGap or 0)
-end
-end
-
-if st and statusSize and statusW and statusY then
-text(st,textLeft,statusY,statusSize,{0.95,0.76,0.28,1})
-end
-text(hpReadout,textRight-hpReadoutW,detailY,readoutSize,{0.80,0.82,0.75,1})
-
-if side=="player" then
-local expX=cardX+18*u
-local expY=y+cardH-2*u
-local expW=cardW-54*u
-
-love.graphics.setColor(0.055,0.070,0.068,0.97)
-love.graphics.rectangle("fill",expX,expY,expW,expH)
-love.graphics.polygon("fill",
-expX-8*u,expY,
-expX,expY,
-expX,expY+expH,
-expX-5*u,expY+expH-4*u
-)
-love.graphics.setColor(0.23,0.26,0.24,1)
-love.graphics.setLineWidth(math.max(1,0.8*u))
-love.graphics.line(expX,expY,expX+expW,expY)
-love.graphics.line(expX,expY+expH,expX+expW-5*u,expY+expH)
-
-local expDesired=8*u
-local expSize=fitUiTextSize("EXP",expDesired,30*u,expH-3*u,4*u)
-local expFont=font(expSize)
-local expLabelW=expFont:getWidth("EXP")
-local expLabelY=expY+math.max(1*u,(expH-expFont:getHeight())*0.5)
-text("EXP",expX+8*u,expLabelY,expSize,{0.52,0.69,0.92,1})
-local expBarX=expX+8*u+expLabelW+8*u
-local expBarH=5*u
-local expBarY=expY+(expH-expBarH)*0.5
-local expBarW=math.max(18*u,expX+expW-10*u-expBarX)
-expBar(game,b,expBarX,expBarY,expBarW,expBarH,u)
-end
-
-local partyX
-if side=="player" then
-partyX=cardX+20*u
-else
-partyX=cardX+cardW-20*u-(8.2*u*5+6*u)
-end
-drawPartyCounter(battle,side,partyX,y-8*u,u)
-end
-
-
-local function consolePanel(x,y,w,h,u)
-return modRef.exports.uiPresentation.consolePanel({g=love.graphics,
-setUIColor=GoldCompat.setUIColor},x,y,w,h,u)
-end
-
-local function selector(x,y,h,u)
-GoldCompat.setUIColor("accent",0.90,0.23,0.13,1)
-love.graphics.polygon("fill",
-x+8*u,y+h*0.50,
-x,y+h*0.28,
-x,y+h*0.72)
-end
-
-local function commandRect()
-local sw,sh=love.graphics.getDimensions()
-local u=scaleForWindow()
-
-if mobileBattleUIEnabled() then
-local portrait=sh>sw
-
-
-
-
-local sideInset=clamp(sw*0.035,12,28)
-local w=math.min(sw-sideInset*2,
-clamp(sw*(portrait and 0.76 or 0.52),320,portrait and 820 or 960))
-local h=clamp(sh*(portrait and 0.085 or 0.12),84,portrait and 140 or 138)
-local dockBottom=mobileBattleConsoleBottom(sw,sh,u)
-local x=(sw-w)/2
-
-
-
-local y=clamp(dockBottom-h,
-clamp(sh*0.55,190,760),sh-h-clamp(12*u,10,22))
-return {x=x,y=y,w=w,h=h,u=u,mobile=true}
-end
-
-local w=clamp(690*u,500,1010)
-local h=clamp(100*u,76,155)
-return {x=(sw-w)/2,y=sh-h-24*u,w=w,h=h,u=u}
-end
-
-local function drawCommandMenu(battle)
-if battle.phase~="menu" then return end
-
-local r=commandRect()
-local u=r.u
-consolePanel(r.x,r.y,r.w,r.h,u)
-
-local labels=resolvedSafariState(battle)
-and {"SNAG","BAIT","ROCK","RUN"}
-or {"FIGHT","POKéMON","BAG","RUN"}
-local padX=26*u
-local padY=12*u
-local gapX=16*u
-local cellW=(r.w-padX*2-gapX)/2
-local cellH=(r.h-padY*2)/2
-
-for i,label in ipairs(labels) do
-local col=(i-1)%2
-local row=math.floor((i-1)/2)
-local x=r.x+padX+col*(cellW+gapX)
-local y=r.y+padY+row*cellH
-local selected=battle.menuIndex==i
-
-local labelSize=17*u
-local labelFont=font(labelSize)
-local labelH=labelFont and labelFont:getHeight() or labelSize
-local baseLabelY=y+cellH*0.18
-local labelY=clamp(baseLabelY,y+2*u,y+math.max(2*u,cellH-labelH-2*u))
-
-if selected then
-GoldCompat.setUIColor("selection",0.33,0.35,0.32,0.80)
-love.graphics.polygon("fill",
-x+8*u,y+2*u,x+cellW-5*u,y+2*u,
-x+cellW,y+cellH-2*u,x+8*u,y+cellH-2*u)
-
-
-
-
-local indicatorH=clamp(labelH*0.62,8*u,cellH*0.48)
-local indicatorY=clamp(labelY+(labelH-indicatorH)*0.5,
-y+2*u,y+cellH-indicatorH-2*u)
-selector(x-4*u,indicatorY,indicatorH,u)
-end
-
-text(label,x+14*u,labelY,labelSize,
-selected and {0.97,0.94,0.76,1} or {0.76,0.79,0.72,1})
-end
-end
-
-local function drawSafariBattleStatus(battle)
-local state=resolvedSafariState(battle)
-if not state then return end
-local r=commandRect()
-local u=r.u
-local h=clamp(28*u,24,44)
-local y=r.y-h-5*u
-local x=r.x
-local w=r.w
-
-love.graphics.setColor(0,0,0,0.30)
-roundedRect("fill",x+4*u,y+4*u,w,h,6*u)
-GoldCompat.setUIColor("surface",0.025,0.075,0.074,0.94)
-roundedRect("fill",x,y,w,h,6*u)
-GoldCompat.setUIColor("trim",0.25,0.55,0.52,0.96)
-love.graphics.setLineWidth(math.max(1,1.1*u))
-roundedRect("line",x,y,w,h,6*u)
-
-text("SAFARI ZONE",x+16*u,y+5*u,12*u,{0.46,1.00,0.66,1})
-local balls=math.max(0,tonumber(state.balls) or 0)
-local steps=math.max(0,tonumber(state.steps) or 0)
-text("SAFARI BALLS  "..tostring(balls).."     STEPS  "..tostring(steps),
-x+w-16*u,y+5*u,11*u,{0.78,0.88,0.83,1},"right",w*0.55)
-end
-
 local function moveDef(battle,mv)
 return battle and battle.data and battle.data.moves and mv
 and battle.data.moves[mv.id] or nil
@@ -1404,112 +638,13 @@ end
 
 local function movePP(battle,mv)
 local d=moveDef(battle,mv)
-return tonumber(mv and mv.pp) or 0,
-tonumber(d and d.pp) or tonumber(mv and mv.pp) or 0
+local pp=tonumber(mv and mv.pp) or 0
+local max=tonumber(mv and (mv.maxPp or mv.maxPP))
+if not max then
+local base=tonumber(d and d.pp) or pp
+max=base+(tonumber(mv and mv.ppUps) or 0)*math.min(7,math.floor(base/5))
 end
-
-local function drawMoveMenu(battle)
-if battle.phase~="moveSelect"
-or not (battle.player and battle.player.curMoves) then
-return
-end
-
-local sw,sh=love.graphics.getDimensions()
-local u=scaleForWindow()
-local mobile=mobileBattleUIEnabled()
-local w,h,x,y
-
-if mobile then
-local portrait=sh>sw
-local sideInset=clamp(sw*0.035,12,28)
-w=math.min(sw-sideInset*2,
-clamp(sw*(portrait and 0.84 or 0.62),360,portrait and 940 or 1180))
-h=clamp(sh*(portrait and 0.105 or 0.16),100,175)
-local dockBottom=mobileBattleConsoleBottom(sw,sh,u)
-x=(sw-w)/2
-
-
-
-y=clamp(dockBottom-h,
-clamp(sh*0.54,185,750),sh-h-clamp(12*u,10,22))
-else
-w=clamp(820*u,590,1180)
-h=clamp(132*u,100,200)
-x=(sw-w)/2
-y=sh-h-22*u
-end
-
-consolePanel(x,y,w,h,u)
-
-
-
-
-local tabRise=(mobile and 9 or 17)*u
-love.graphics.setColor(0.19,0.21,0.20,0.95)
-love.graphics.polygon("fill",
-x+25*u,y-tabRise,x+205*u,y-tabRise,
-x+218*u,y,x+18*u,y)
-
-
-
-local tabName=displayName(battle.player)
-local tabNameSize=13*u
-local tabPadY=2*u
-local tabMaxW=158*u
-local tabFont=font(tabNameSize)
-while tabNameSize>8*u and tabFont and
-(tabFont:getHeight()>math.max(1,tabRise-tabPadY*2)
-or tabFont:getWidth(tabName)>tabMaxW) do
-tabNameSize=math.max(8*u,tabNameSize-0.5*u)
-tabFont=font(tabNameSize)
-end
-local tabNameH=tabFont and tabFont:getHeight() or tabNameSize
-local tabNameY=(y-tabRise)+math.max(0,(tabRise-tabNameH)*0.5)
-text(tabName,x+37*u,tabNameY,tabNameSize,
-{0.85,0.86,0.78,1},"left",tabMaxW)
-
-local moves=battle.player.curMoves
-local padX=25*u
-local top=y+12*u
-local gapX=14*u
-local cellW=(w-padX*2-gapX)/2
-local cellH=(h-24*u)/2
-
-for i=1,4 do
-local mv=moves[i]
-local col=(i-1)%2
-local row=math.floor((i-1)/2)
-local cx=x+padX+col*(cellW+gapX)
-local cy=top+row*cellH
-local selected=battle.moveIndex==i
-
-local moveNameSize=14*u
-local moveNameFont=font(moveNameSize)
-local moveNameH=moveNameFont and moveNameFont:getHeight() or moveNameSize
-local moveNameY=clamp(cy+4*u,cy+2*u,cy+math.max(2*u,cellH-moveNameH-2*u))
-
-if selected then
-GoldCompat.setUIColor("selection",0.32,0.34,0.31,0.82)
-love.graphics.polygon("fill",
-cx+7*u,cy+2*u,cx+cellW-5*u,cy+2*u,
-cx+cellW,cy+cellH-3*u,cx+7*u,cy+cellH-3*u)
-local indicatorH=clamp(moveNameH*0.62,8*u,cellH*0.46)
-local indicatorY=clamp(moveNameY+(moveNameH-indicatorH)*0.5,
-cy+2*u,cy+cellH-indicatorH-2*u)
-selector(cx-4*u,indicatorY,indicatorH,u)
-end
-
-if mv then
-local pp,maxpp=movePP(battle,mv)
-text(moveName(battle,mv),cx+14*u,moveNameY,moveNameSize,
-selected and {0.98,0.94,0.73,1} or {0.79,0.81,0.74,1})
-text(moveType(battle,mv),cx+14*u,cy+24*u,10*u,{0.52,0.55,0.50,1})
-text(("PP %d/%d"):format(pp,maxpp),
-cx+cellW-101*u,cy+23*u,10*u,{0.63,0.65,0.59,1},"right",91*u)
-else
-text("—",cx+14*u,moveNameY,moveNameSize,{0.46,0.48,0.44,1})
-end
-end
+return pp,math.max(pp,max)
 end
 
 function GoldCompat.cleanBattleText(value)
@@ -1519,9 +654,6 @@ end
 local function messageLinesForBattle(battle)
 if not battle then return {} end
 
-
-
-
 if GoldCompat and type(GoldCompat.messagePageFullLines)=="function" then
 local ok,lines=pcall(GoldCompat.messagePageFullLines,battle)
 if ok and type(lines)=="table" and #lines>0 then
@@ -1529,7 +661,6 @@ local clean={} for i,line in ipairs(lines)do clean[i]=GoldCompat.cleanBattleText
 return clean
 end
 end
-
 
 local direct=battle.message
 or (battle.current and battle.current.text)
@@ -1548,7 +679,6 @@ if #out==0 then out[1]=clean end
 return out
 end
 
-
 local out={}
 for _,line in ipairs(battle.shown or {}) do
 if type(line)=="string" then
@@ -1564,145 +694,72 @@ end
 return out
 end
 
+-- Every painter below goes through the shared battle HUD, so a line of battle
+-- text, a card or a command box is identical in all three generations.
+local function hudContext(game)
+return modRef.exports.uiStyle.battleContext(function(mon,x,y,size)
+local drawn,owned=drawStadiumPortrait(game,mon,x,y,size,size)
+if not drawn and not owned then drawSpritePortrait(game,mon,x,y,size,size) end
+end)
+end
+local function joinLines(lines)
+local out={}
+for i,line in ipairs(lines or {}) do out[i]=GoldCompat.cleanBattleText(line):gsub("\v","") end
+return table.concat(out,"\n")
+end
 local function drawConsoleMessageLines(lines,waiting,frame,sourceLines)
 if type(lines)~="table" or #lines==0 then return false end
-sourceLines=type(sourceLines)=="table" and sourceLines or lines
-
-local sw,sh=love.graphics.getDimensions()
-local baseU=scaleForWindow()
-local boxScale=GoldCompat.userBoxScale()
-local u=baseU*boxScale
-local readOption=GoldCompat and GoldCompat.optionValue
-local mobile=type(readOption)=="function"
-and readOption("mobileBattleUI")==true or false
-local portrait=sh>sw
-
-
-
-
-local baseSize=clamp(19*baseU,16,30)
-local f=font(baseSize)
-local glyphH=math.max(1,f:getHeight())
-local lineGap=math.max(glyphH+clamp(4*baseU,3,8),math.ceil(glyphH*1.16))
-
-local cleanSource={}
-local cleanDraw={}
-for i=1,math.min(2,math.max(#sourceLines,#lines)) do
-cleanSource[i]=tostring(sourceLines[i] or ""):gsub("","")
-cleanDraw[i]=tostring(lines[i] or ""):gsub("","")
-end
-if #cleanSource==0 then cleanSource[1]="" end
-if #cleanDraw==0 then cleanDraw[1]="" end
-
-local padX=mobile and clamp(25*u,18,40) or clamp(34*u,24,52)
-local padY=mobile and clamp(14*u,10,23) or clamp(19*u,14,30)
-local cursorSpace=clamp(30*u,22,48)
-local margin=clamp(18*u,12,38)
-local maxW=math.max(220,sw-margin*2)
-if mobile then
-maxW=math.min(maxW,sw*(portrait and 0.92 or 0.82))
-else
-maxW=math.min(maxW,math.max(820,sw*0.90))
-end
-
-local maxLineW=0
-for i=1,math.min(2,#cleanSource) do
-maxLineW=math.max(maxLineW,GoldCompat.measureFontWidth(f,cleanSource[i]))
-end
-
-local standardW=mobile
-and clamp(sw*(portrait and 0.84 or 0.66),280,900)
-or clamp(980*u,650,1350)
-local minW=math.min(maxW,mobile and clamp(330*u,280,500) or clamp(670*u,550,950))
-local desiredW=math.max(standardW,maxLineW+padX*2+cursorSpace)
-local w=clamp(desiredW,minW,maxW)
-
-
-
-
-local contentW=math.max(1,w-padX*2-cursorSpace)
-local drawSize=baseSize
-while maxLineW>contentW and drawSize>9 do
-drawSize=drawSize-1
-f=font(drawSize)
-glyphH=math.max(1,f:getHeight())
-lineGap=math.max(glyphH+clamp(4*baseU,3,8),math.ceil(glyphH*1.16))
-maxLineW=0
-for i=1,math.min(2,#cleanSource) do
-maxLineW=math.max(maxLineW,GoldCompat.measureFontWidth(f,cleanSource[i]))
-end
-end
-
-local rows=math.max(1,math.min(2,#cleanSource))
-local blockH=glyphH+math.max(0,rows-1)*lineGap
-local standardH=mobile and clamp(76*u,64,140) or clamp(128*u,100,205)
-local maxH=math.max(standardH,sh-margin*2)
-if mobile then maxH=math.min(maxH,sh*0.30) else maxH=math.min(maxH,sh*0.34) end
-local h=clamp(math.max(standardH,blockH+padY*2),standardH,maxH)
-
-local x=(sw-w)*0.5
-local y
-if mobile then
-y=mobileBattleConsoleBottom(sw,sh,baseU)-h
-else
-y=sh-h-clamp(22*u,14,44)
-end
-
-love.graphics.push("all")
-love.graphics.origin()
-consolePanel(x,y,w,h,u)
-
-local textY=y+math.max(padY,(h-blockH)*0.5)
-local color={0.88,0.90,0.82,1}
-local clipX=x+padX-2
-local clipY=y+math.max(4,padY*0.45)
-local clipW=math.max(1,w-padX*2-cursorSpace+4)
-local clipH=math.max(1,h-math.max(8,padY*0.9))
-love.graphics.setScissor(
-math.floor(clipX),math.floor(clipY),math.floor(clipW),math.floor(clipH))
-
-for i=1,math.min(2,#cleanDraw) do
-text(cleanDraw[i],x+padX,textY+(i-1)*lineGap,drawSize,
-color,"left",contentW)
-end
-love.graphics.setScissor()
-
-if waiting and ((tonumber(frame) or 0)%60)<30 then
-GoldCompat.setUIColor("accent",0.90,0.23,0.13,1)
-local cx=x+w-clamp(28*u,20,42)
-local cy=y+h-clamp(19*u,14,30)
-love.graphics.polygon("fill",cx,cy,cx+10*u,cy,cx+5*u,cy+7*u)
-end
-love.graphics.setColor(1,1,1,1)
+local HUD=modRef.exports.battleHUD
+local ctx=hudContext(GoldCompat.game)
+love.graphics.push("all");love.graphics.origin()
+local w,h=love.graphics.getDimensions()
+GoldCompat.dialogueRect=HUD.message(ctx,w,h,{text=joinLines(lines),
+source=joinLines(type(sourceLines)=="table" and #sourceLines>0 and sourceLines or lines),
+waiting=waiting and true or false},ctx.bottomPad(w,h,math.min(w/1280,h/720)))
 love.graphics.pop()
 return true
 end
-
-
-
-
-
-
 function GoldCompat.drawCompactGen2DialogueStable(lines,sourceLines,waiting,frame)
-return modRef.exports.uiPresentation.compactDialogue({g=love.graphics,
-dimensions=love.graphics.getDimensions,scale=scaleForWindow,
-boxScale=GoldCompat.userBoxScale,font=font,text=text,
-measure=GoldCompat.measureFontWidth,setUIColor=GoldCompat.setUIColor},
-lines,sourceLines,waiting,frame) and true or false
+love.graphics.push("all");love.graphics.origin()
+local w,h=love.graphics.getDimensions()
+local ok,rect=pcall(modRef.exports.serviceKit.dialogue,w,h,lines,sourceLines,waiting,frame)
+love.graphics.pop()
+if not ok then error(rect,0) end
+GoldCompat.dialogueRect=type(rect)=="table" and rect or nil
+return rect and true or false
+end
+-- YES/NO and every other short choice docks to the dialogue that asked it.
+function GoldCompat.drawSharedChoices(options,index,opts)
+opts=opts or {}
+if opts.anchor==nil then opts.anchor=GoldCompat.dialogueRect end
+love.graphics.push("all");love.graphics.origin()
+local w,h=love.graphics.getDimensions()
+local ok,rect=pcall(modRef.exports.serviceKit.choices,w,h,options,index,opts.cols,opts)
+love.graphics.pop()
+if not ok then error(rect,0) end
+return rect and true or false
+end
+function GoldCompat.drawSharedLevelUp(info)
+love.graphics.push("all");love.graphics.origin()
+local kit=modRef.exports.serviceKit
+local w,h=love.graphics.getDimensions()
+local ok,err=pcall(kit.levelUp,kit.canvas(w,h),info)
+love.graphics.pop()
+if not ok then error(err,0) end
+return true
 end
 
-local function drawMessage(battle)
-if battle.phase~="messages" then return end
-
-local lines=messageLinesForBattle(battle)
-if #lines==0 then return end
-
-return drawConsoleMessageLines(lines,
-battle.msgWaiting or battle.msgPrompt
-or (battle.current and battle.current.done),
-battle.frame)
+local function drawBattleView(game,battle,source)
+local HUD,view=modRef.exports.battleHUD,GoldCompat.battleView.build(game,battle)
+love.graphics.push("all");love.graphics.origin()
+local w,h=love.graphics.getDimensions()
+local ok,out=pcall(HUD.draw,hudContext(game),w,h,view)
+love.graphics.pop()
+if not ok then error(out,0) end
+GoldCompat.dialogueRect=out.message
+GoldCompat.battleView.owned(source,view.mode=="menu")
+return true
 end
-
 local function drawBattlePresentation(game)
 local battle=activeBattle
 local source=activeSourceBattle or battle
@@ -1711,83 +768,11 @@ activeBattle=nil
 activeSourceBattle=nil
 return false
 end
-
-love.graphics.push("all")
-
-if battle.player and not battle.showPlayerBack then
-drawStatusCard(game,battle,battle.player,"player")
+return drawBattleView(game,battle,source)
 end
-if battle.enemy and not battle.showEnemyTrainer
-and not battle.enemySendingOut then
-drawStatusCard(game,battle,battle.enemy,"enemy")
-end
-
-drawMessage(battle)
-drawSafariBattleStatus(battle)
-drawCommandMenu(battle)
-drawMoveMenu(battle)
-
-love.graphics.pop()
-return true
-end
-
-
 local function drawSafariPresentation(game,battle,source)
-
-
-
-
-if not battle or not resolvedSafariState(battle) then
-return false
-end
-
-
-
-
-
-battle.__colosseumSafariRenderErrors=
-battle.__colosseumSafariRenderErrors or {}
-
-
-
-
-
-local function component(name,draw)
-local depthBefore=nil
-if type(love.graphics.getStackDepth)=="function" then
-local okDepth,value=pcall(love.graphics.getStackDepth)
-if okDepth then depthBefore=value end
-end
-love.graphics.push("all")
-local ok,err=pcall(draw)
-if depthBefore~=nil then
-
-
-while love.graphics.getStackDepth()>depthBefore do
-love.graphics.pop()
-end
-else
-love.graphics.pop()
-end
-if not ok and not battle.__colosseumSafariRenderErrors[name] then
-battle.__colosseumSafariRenderErrors[name]=tostring(err)
-if modRef and modRef.log then
-GoldCompat.uiLog("error","Colosseum Safari "..name.." failed: "..tostring(err))
-end
-end
-return ok
-end
-
-component("enemy HUD",function()
-if battle.enemy and not battle.showEnemyTrainer
-and not battle.enemySendingOut then
-drawStatusCard(game,battle,battle.enemy,"enemy")
-end
-end)
-component("message",function() drawMessage(battle) end)
-component("status rail",function() drawSafariBattleStatus(battle) end)
-component("command menu",function() drawCommandMenu(battle) end)
-return true
+if not battle or not resolvedSafariState(battle) then return false end
+return drawBattleView(game,battle,source)
 end
 
 local ColosseumUI = {}
@@ -1795,28 +780,37 @@ ColosseumUI.portraitFrame=colosseumIconFrame
 
 function ColosseumUI.install(mod)
 modRef=mod
+GoldCompat.battleView=assert(load(assert(mod:read("lib/UI/HandheldBattleView.lua"),
+"Missing battle view module"),"@ColosseumUI/lib/UI/HandheldBattleView.lua"))({
+name=displayName,status=statusText,shownHP=shownHP,maxHP=maxHP,
+exp=function(game,b,battle)
+if battle.__gen2 and type(battle.shownExp)=="number" then return clamp(battle.shownExp/64,0,1) end
+return GoldCompat.experienceRatio(game and game.data,b.mon,GoldCompat.generation)
+end,
+types=colosseumBattlerTypeNames,caught=colosseumSpeciesCaught,party=battleParty,
+moveName=moveName,moveType=moveType,movePP=movePP,safari=resolvedSafariState,
+clean=function(line) return GoldCompat.cleanBattleText(line) end,
+fullLines=messageLinesForBattle,
+shownLines=function(battle) return GoldCompat.messageLines(battle) end,
+})
+mod.exports.battleView=GoldCompat.battleView
+GoldCompat.installServiceViews(mod)
 local doublesSource=assert(mod:read("lib/DoublesUI.lua"),"Missing doubles UI module")
 ColosseumUI.doubles=assert(load(doublesSource,"@ColosseumUI/lib/DoublesUI.lua"))({
 mod=mod,findCBE=function() return GoldCompat.findLoadedMod("COLOSSEUM_BATTLE_ENVIRONMENTS") end,
-font=font,panel=consolePanel,selector=selector,plate=statusPlateShape,
+font=font,hud=function() return mod.exports.battleHUD end,context=hudContext,
 setUIColor=GoldCompat.setUIColor,
 displayCompat=assert(load(assert(mod:read("lib/DoublesDisplayCompat.lua"),
 "Missing doubles display compatibility module"),"@ColosseumUI/lib/DoublesDisplayCompat.lua"))(),
-pod=portraitPod,podOverlay=portraitPodOverlay,portrait=drawStadiumPortrait,
-spritePortrait=drawSpritePortrait,mobile=mobileBattleUIEnabled,
-typeColors=COLOSSEUM_TYPE_COLORS,
+mobile=mobileBattleUIEnabled,
 typeLabel=GoldCompat.normalizeTypeLabel,
 types=function(game,row) return colosseumBattlerTypeNames(game,{mon=row.portrait or row,types=row.types}) end,
 experience=function(game,mon,generation)
 return GoldCompat.experienceRatio(game and game.data,mon,generation or GoldCompat.generation)
 end,
 
-
-
 party=function(game,state) return GoldCompat.drawColosseumParty(game,state) end,
 inkMetrics=function(f,str)
-
-
 
 if GoldCompat.activeTextProfile().fontPath==EngineFont.PLAINPIXEL and f.getAscent then
 local cap=f:getHeight()*(1501/3822)
@@ -1862,7 +856,6 @@ end
 
 function ColosseumUI.drawPortrait(game,mon,x,y,w,h)
 
-
 return drawStadiumPortrait(game,mon,x,y,w,h)
 end
 
@@ -1906,7 +899,6 @@ if phase=="moves" or phase=="choose-forget" then return "moveSelect" end
 if phase=="menu" then return "menu" end
 if phase=="done" or phase=="submenu" then return phase end
 
-
 return "messages"
 end
 
@@ -1929,9 +921,6 @@ local core=state.battle or {}
 local data=state.game and state.game.data or {}
 local shown=state.shownMon or {}
 local shownHp=state.shownHp or {}
-
-
-
 
 state.__gen3uiExpDisplayPixels=state.__gen3uiKoExpHold~=nil
 and state.__gen3uiKoExpHold or (state.shownExp or 0)
@@ -1983,6 +972,7 @@ enemyParty=core.enemyParty or state.enemyParty,
 wild=core.wild==true,
 phase=phase,
 menuIndex=state.menuIndex or 1,
+choosingForget=state.phase=="choose-forget",
 moveIndex=(state.phase=="choose-forget" and state.forgetIndex)
 or state.moveIndex or 1,
 moveSwapIndex=state.moveSwapIndex,
@@ -2050,7 +1040,6 @@ end
 
 function state:draw()
 
-
 return
 end
 
@@ -2061,7 +1050,6 @@ function state:drawWidescreen() return end
 game.stack:push(state)
 end
 local spritePortraitResolver = (function()
-
 
 local PokemonSprites_ = require("src.pokemon.Sprites")
 local Assets_ = require("src.render.Assets")
@@ -2078,11 +1066,6 @@ baV = nil,
 baSets = {},
 settingCache = setmetatable({}, {__mode="k"}),
 }
-
-
-
-
-
 
 local function cacheGet(key)
 local value=R.cache[key]
@@ -2136,10 +1119,6 @@ R.displayModeValue=displayMode
 return displayMode
 end
 
-
-
-
-
 local BATTLE_ART_IDS = {
 "BATTLE_ART_VOXEL_GEN2",
 "BATTLE_ART_VOXEL_FORK",
@@ -2174,8 +1153,6 @@ if okBA and type(value)=="table" then BA=value end
 end
 if type(BA) ~= "table" then return nil end
 
-
-
 if type(V) ~= "table" then V={} end
 
 R.ba, R.baV, R.baId = BA, V, foundId
@@ -2193,7 +1170,6 @@ end
 local dataName="animated_battle_sprites_"..tostring(generation)
 ..(shiny and "_shiny" or "")
 local ok, data = pcall(V.data, dataName)
-
 
 R.baSets[setKey] = (ok and data) or false
 return ok and data or nil
@@ -2216,8 +1192,6 @@ local owner = V and V.mod
 if not (owner and owner.assets and type(owner.assets.path) == "function") then
 return nil
 end
-
-
 
 local okPath, full = pcall(owner.assets.path, owner.assets, relative)
 if not (okPath and type(full) == "string") then return nil end
@@ -2251,8 +1225,6 @@ end
 
 local image
 local ok = pcall(function()
-
-
 
 local sheet = battleArtsImageData(V, def.image)
 if not sheet then return end
@@ -2296,10 +1268,6 @@ if not (BA and mon and mon.species) then return nil end
 local mode = settingValue(BA.setting)
 if mode == "rom" then return nil end
 
-
-
-
-
 local owns=true
 if type(BA.ownsSpeciesArt)=="function" then
 local ok,value=pcall(BA.ownsSpeciesArt)
@@ -2339,7 +1307,6 @@ end
 
 if mode == "static" then
 
-
 if type(BA.image)=="function" then
 local ok,image=pcall(BA.image,species,"front",mon)
 if ok and image then return image end
@@ -2351,10 +1318,6 @@ if mode ~= "animated" then return nil end
 local generation = settingValue(BA.frontAnimationSetting)
 if not tostring(generation or ""):match("^gen[1-5]$") then return nil end
 
-
-
-
-
 if generation == "gen1" and type(BA.generationFrontImage)=="function" then
 local ok,image=pcall(BA.generationFrontImage,species,generation,mon)
 if ok and image then return image end
@@ -2362,9 +1325,6 @@ end
 
 local animated=battleArtsAnimatedFrame(BA,V,alias,generation,mon)
 if animated then return animated end
-
-
-
 
 if generation=="gen1" then
 return preparedRelative("assets/battle/front-animated/gen1/" .. name .. ".png")
@@ -2374,8 +1334,6 @@ end
 
 local function enginePalette(data, species, mon)
 
-
-
 if GoldCompat.generation=="gen2" then
 local Palettes=GoldCompat.__gen2PalettesModule
 if Palettes==nil then
@@ -2383,8 +1341,6 @@ local okPal,value=pcall(require,"src.world.gen2.Palettes")
 Palettes=(okPal and value) or false
 GoldCompat.__gen2PalettesModule=Palettes
 end
-
-
 
 local paletteData=data and data.gen2Palettes
 local colors=Palettes and type(Palettes.monColors)=="function"
@@ -2402,12 +1358,6 @@ if PaletteFX_.usesGbcPack() then name = "redpp:" .. name end
 return name, colors
 end
 
-
-
-
-
-
-
 local function stripGen2NativeMatte(imageData)
 if GoldCompat.generation ~= "gen2" or not imageData then return imageData end
 local iw, ih = imageData:getDimensions()
@@ -2421,7 +1371,6 @@ a = a or 0
 if a < 0.08 then return true end
 local hi = math.max(r or 0,g or 0,b or 0)
 local lo = math.min(r or 0,g or 0,b or 0)
-
 
 return a > 0.70 and lo > 0.82 and hi - lo < 0.12
 end
@@ -2455,9 +1404,6 @@ local path, trueColor = PokemonSprites_.path(
 data, mon.species, "front", { mon=GoldCompat.spriteResolutionMon(mon), kind=kind or "battle" })
 if not path then return nil end
 
-
-
-
 if vanillaPath and path ~= vanillaPath then
 trueColor = true
 end
@@ -2474,7 +1420,6 @@ local nativeGold = GoldCompat.generation == "gen2"
 and vanillaPath and path == vanillaPath
 and love.image and love.image.newImageData
 if nativeGold then
-
 
 local frame = Assets_.imageData(path)
 if frame then
@@ -2522,18 +1467,9 @@ end
 function R.resolve(game, mon, kind)
 if not (game and game.data and mon and mon.species) then return nil end
 
-
-
-
-
-
 local BA = R.ba
 local image = battleArtsPortrait(mon)
 if image then
-
-
-
-
 
 local meta
 local mode = BA and settingValue(BA.setting)
@@ -2550,8 +1486,6 @@ y0 = metrics.y0, y1 = metrics.y1,
 end
 end
 meta = meta or {}
-
-
 
 meta.trueColor = true
 return image, meta
@@ -2591,162 +1525,52 @@ State.activeBagActionMenu=nil
 end
 
 local function clearPCUIState()
-State.activePCAccessMenu=nil
-State.activePCMenu=nil
-State.activePCList=nil
-State.activePCActionMenu=nil
 if GoldCompat and type(GoldCompat.releaseStadiumUiActor)=="function" then
 GoldCompat.releaseStadiumUiActor("pc")
 end
 end
 
-local function clearShopUIState()
-State.activeShopMenu=nil
-State.activeShopList=nil
-State.activeShopQuantity=nil
-end
-
-
 local UI_TEXT_SCALE = 1.08
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 local TEXT_PROFILES = {
 colosseum = {
 id="colosseum", label="COLOSSEUM (GC6E01)",
 sourceFont="colosseum", filterMode="linear",
-sizeMul=1.00, weightOverride=0.00,
+sizeMul=1.00,
 },
 og = {
 id="og", label="OG STYLE",
 fontPath=EngineFont.PLAINPIXEL, filterMode="context",
-sizeMul=1.00, weightOverride=nil,
+sizeMul=1.00,
 },
 crisp_large = {
 id="crisp_large", label="CRISP & LARGE",
 fontPath=EngineFont.PLAINPIXEL, filterMode="nearest",
-sizeMul=1.20, weightOverride=nil,
+sizeMul=1.20,
 },
 smooth_reader = {
 id="smooth_reader", label="SMOOTH READER",
 fontPath=EngineFont.PLAINPIXEL, filterMode="linear",
-sizeMul=1.10, weightOverride=nil,
+sizeMul=1.10,
 },
 bold_contrast = {
 id="bold_contrast", label="BOLD HIGH-CONTRAST",
 fontPath=EngineFont.PLAINPIXEL, filterMode="linear",
-sizeMul=1.30, weightOverride=1.35,
+sizeMul=1.30,
 },
 system_sans = {
 id="system_sans", label="SYSTEM SANS",
 fontPath=false, filterMode="linear",
-sizeMul=1.05, weightOverride=nil,
+sizeMul=1.05,
 },
 }
-local TEXT_PROFILE_ORDER={
-"colosseum","og","crisp_large","smooth_reader","bold_contrast","system_sans",
-}
-local TEXT_PROFILE_DISPLAY={}
-for id,profile in pairs(TEXT_PROFILES) do
-TEXT_PROFILE_DISPLAY[id]=profile.label
-end
+local SCREEN_TOGGLE_SPECS = (...).exports.uiOptions.SCREENS
 
-local SCREEN_TOGGLE_SPECS = {
-{key="revampedTrainerCardUI", label="TRAINER CARD UI"},
-{key="revampedSaveUI", label="SAVE SCREEN UI"},
-{key="revampedOptionsUI", label="OPTIONS SCREEN UI"},
-{key="revampedModsUI", label="MOD MANAGER UI"},
-{key="revampedPokegearUI", label="POKéGEAR UI", gen="gen2"},
-{key="revampedLevelUpUI", label="LEVEL-UP STATS UI"},
-{key="revampedBagUI", label="BAG UI"},
-{key="revampedItemPCUI", label="ITEM STORAGE PC UI"},
-{key="revampedMoveManagerUI", label="MOVE MANAGER UI"},
-{key="revampedStarterUI", label="STARTER SELECTION UI"},
-{key="revampedNamingUI", label="NAMING SCREEN UI"},
-{key="revampedSafariUI", label="SAFARI ZONE UI"},
-{key="revampedEvolutionUI", label="EVOLUTION / EGG UI"},
-{key="revampedHeldItemUI", label="HELD ITEM UI"},
-{key="revampedLocationBannerUI", label="AREA BANNER UI"},
-{key="revampedClockUI", label="CLOCK SETUP UI", gen="gen2"},
-{key="revampedServiceMenusUI", label="SERVICE / EVENT MENUS", gen="gen2"},
-{key="revampedMailUI", label="MAIL UI", gen="gen2"},
-{key="revampedBankUI", label="MOM'S BANK UI", gen="gen2"},
-{key="revampedDayCareUI", label="DAY CARE UI", gen="gen2"},
-{key="revampedElevatorUI", label="ELEVATOR UI", gen="gen2"},
-{key="revampedDecorationUI", label="DECORATION UI", gen="gen2"},
-{key="revampedPrizeUI", label="PRIZE MENU UI", gen="gen2"},
-{key="revampedContestUI", label="CONTEST UI", gen="gen2"},
-{key="revampedMoveDeleterUI", label="MOVE DELETER UI", gen="gen2"},
-{key="revampedScriptMenuUI", label="SCRIPT CHOICE UI", gen="gen2"},
-{key="revampedTradeUI", label="TRADE UI", gen="gen2"},
-{key="revampedPhotoStudioUI", label="PHOTO STUDIO UI", gen="gen2"},
-{key="revampedUnownPrinterUI", label="UNOWN PRINTER UI", gen="gen2"},
-{key="revampedHallOfFameUI", label="HALL OF FAME UI", gen="gen2"},
-{key="revampedDiplomaUI", label="DIPLOMA UI", gen="gen2"},
-{key="revampedMapRadioUI", label="MAP / RADIO UI", gen="gen2"},
-}
-
-
-GoldCompat.UI_COLOR_VALUES={"default","gold","red","orange","yellow","green",
-"cyan","blue","purple","pink","brown","gray","white","black"}
-function GoldCompat.uiColorChoices()
-local choices={}
-for _,name in ipairs(GoldCompat.UI_COLOR_VALUES) do
-choices[#choices+1]={name:upper(),name}
-end
-return choices
-end
 function GoldCompat.isUiPaletteOption(key)
-return key=="uiPrimaryColor" or key=="uiSecondaryColor"
+return key=="uiPrimaryColor" or key=="uiSecondaryColor" or key=="uiBorderColor" or key=="uiBorderStyle"
 end
 
-local OPTION_DEFAULTS = {
-colosseumBattleUI = true,
-battlePortraits = true,
-colosseumPokemonMenu = true,
-colosseumIcons = true,
-colosseumTitleIntro = true,
-colosseumPokemonCenterMusic = true,
-revampedOverworldMenus = true,
-revampedPokeMartUI = true,
-revampedPokemonPC = true,
-revampedPokedex = true,
-revampedDialogueBoxes = true,
-hideNativeBattleUI = false,
-mobileBattleUI = false,
-battleHudWidth = "normal",
-battleHudHeight = "normal",
-battleHudPortrait = "normal",
-uiTextSize = "normal",
-uiTextWeight = "normal",
-uiTextProfile = "og",
-uiBoxScale = "normal",
-uiPrimaryColor = "default",
-uiSecondaryColor = "default",
-uiBorderColor = "cyan",
-uiBorderStyle = "rounded",
-}
-for _,spec in ipairs(SCREEN_TOGGLE_SPECS) do
-OPTION_DEFAULTS[spec.key]=true
-end
-
-
-
+local OPTION_DEFAULTS = (...).exports.uiOptions.defaults
 
 GoldCompat.__strictUiFeatures=GoldCompat.__strictUiFeatures or {
 colosseumPokemonMenu=true,
@@ -2759,11 +1583,6 @@ revampedDialogueBoxes=true,
 for _,spec in ipairs(SCREEN_TOGGLE_SPECS) do
 GoldCompat.__strictUiFeatures[spec.key]=true
 end
-
-
-
-
-
 
 GoldCompat.__optionValueCache=GoldCompat.__optionValueCache or {}
 GoldCompat.__optionValueKnown=GoldCompat.__optionValueKnown or {}
@@ -2778,6 +1597,7 @@ GoldCompat.__optionValueCache={}
 GoldCompat.__optionValueKnown={}
 end
 GoldCompat.__optionValueEpoch=(GoldCompat.__optionValueEpoch or 0)+1
+if modRef and modRef.exports and modRef.exports.uiStyle then modRef.exports.uiStyle.invalidate() end
 GoldCompat.__uiMetricCache=nil
 GoldCompat.__finalCanvasCache=nil
 GoldCompat.__safeFullCanvasCache=nil
@@ -2807,16 +1627,7 @@ end
 return optionValue(key) ~= false
 end
 
-
-
-
-
 GoldCompat.optionValue=optionValue
-
-
-
-
-
 
 GoldCompat.__fontWidthCache=GoldCompat.__fontWidthCache
 or setmetatable({}, {__mode="k"})
@@ -2840,63 +1651,6 @@ bucket.count=(bucket.count or 0)+1
 return width
 end
 
-
-
-
-
-function GoldCompat.colosseumColor(r,g,b,a)
-a=a==nil and 1 or a
-local function near(x,y) return math.abs(x-y)<0.022 end
-
-
-if (r>=0.985 or (r>=0.925 and r<=0.955))
-and g>0.88 and b<0.985 then
-return 0.025,0.060,0.065,math.min(a,0.92)
-end
-
-
-
-if r>=0.96 and r<0.985 and g>0.93 and b<0.95 then
-if r>=0.972 and b<0.915 then
-return 0.48,0.075,0.045,math.min(a,0.94)
-end
-return 0.035,0.080,0.082,math.min(a,0.80)
-end
-
-
-
-if near(r,g) and near(g,b) and r>=0.052 and r<=0.088 then
-return 0.012,0.030,0.034,math.min(a,0.84)
-end
-
-
-if r<=0.095 and g<=0.095 and b<g then
-return 0.018,0.040,0.044,math.min(a,0.84)
-end
-
-
-if near(r,g) and near(g,b) and r>0.088 and r<0.115 then
-return 0.62,0.10,0.065,math.min(a,0.90)
-end
-
-
-if math.abs(r-g)<0.035 and math.abs(g-b)<0.045
-and r>=0.105 and r<=0.48 then
-if r<0.18 then return 0.20,0.34,0.34,math.min(a,0.96) end
-if r<0.32 then return 0.55,0.67,0.65,a end
-return 0.42,0.66,0.67,a
-end
-
-
-if r>0.42 and g>0.30 and g<0.72 and b<0.32 then
-return 0.96,0.25,0.12,a
-end
-
-return r,g,b,a
-end
-
-
-
 function GoldCompat.uiColor(role,r,g,b,a)
 if type(r)=="table" then a=r[4];b=r[3];g=r[2];r=r[1] end
 if State.uiTheme then return State.uiTheme.color(role,r,g,b,a) end
@@ -2904,74 +1658,10 @@ return r,g,b,a==nil and 1 or a
 end
 function GoldCompat.setUIColor(role,r,g,b,a)
 if type(r)=="table" then a=r[4];b=r[3];g=r[2];r=r[1] end
-local setColor=GoldCompat.__skinNativeSetColor or love.graphics.setColor
-if GoldCompat.__skinNativeSetColor then
-r,g,b,a=GoldCompat.colosseumColor(r,g,b,a)
-end
-
-
-return setColor(GoldCompat.uiColor(role,r,g,b,a))
-end
-
-function GoldCompat.withColosseumSkin(fn,...)
-if type(fn)~="function" then return end
-if GoldCompat.colosseumSkinDepth and GoldCompat.colosseumSkinDepth>0 then
-return fn(...)
-end
-
-local graphics=love and love.graphics
-if not (graphics and graphics.setColor) then return fn(...) end
-local nativeSetColor=graphics.setColor
-local nativeRectangle=graphics.rectangle
-GoldCompat.colosseumSkinDepth=1
-GoldCompat.__skinNativeSetColor=nativeSetColor
-graphics.setColor=function(r,g,b,a)
-if type(r)=="table" then
-a=r[4]; b=r[3]; g=r[2]; r=r[1]
-end
-if type(r)~="number" or type(g)~="number" or type(b)~="number" then
-return nativeSetColor(r,g,b,a)
-end
-local nr,ng,nb,na=GoldCompat.colosseumColor(r,g,b,a)
-return nativeSetColor(nr,ng,nb,na)
-end
-
-
-
-if nativeRectangle then
-graphics.rectangle=function(mode,x,y,w,h,...)
-if mode=="fill" and x==0 and y==0 then
-local sw,sh=graphics.getDimensions()
-local logicalFrame=(w==160 and h==144)
-local windowFrame=(math.abs((w or 0)-sw)<1
-and math.abs((h or 0)-sh)<1)
-if logicalFrame or windowFrame then return end
-end
-return nativeRectangle(mode,x,y,w,h,...)
-end
-end
-
-local ok,a,b,c=pcall(fn,...)
-graphics.setColor=nativeSetColor
-GoldCompat.__skinNativeSetColor=nil
-if nativeRectangle then graphics.rectangle=nativeRectangle end
-GoldCompat.colosseumSkinDepth=0
-if not ok then error(a) end
-return a,b,c
+return love.graphics.setColor(GoldCompat.uiColor(role,r,g,b,a))
 end
 
 function GoldCompat.battlePresentationEnabled()
-
-
-
-
-
-
-
-
-
-
-
 
 return featureEnabled("colosseumBattleUI")
 or featureEnabled("hideNativeBattleUI")
@@ -2983,7 +1673,6 @@ end
 
 function GoldCompat.pokemonPresentationEnabled()
 
-
 return featureEnabled("colosseumPokemonMenu")
 end
 
@@ -2994,10 +1683,18 @@ end
 
 function GoldCompat.strictNativeUiEnabled()
 
-
-
-
 return featureEnabled("hideNativeBattleUI")
+end
+
+-- Any plain menu or list a script opens. The title screen keeps its own.
+function GoldCompat.genericMenusEnabled(state)
+if not (featureEnabled("revampedOverworldMenus") or GoldCompat.strictNativeUiEnabled()) then return false end
+local ok,Title=pcall(require,"src.ui.TitleState")
+local states=state.game and state.game.stack and state.game.stack.states or {}
+for _,open in ipairs(states) do
+if ok and getmetatable(open)==Title then return false end
+end
+return true
 end
 
 function GoldCompat.itemPcPresentationEnabled()
@@ -3053,6 +1750,7 @@ and featureEnabled("revampedLocationBannerUI")
 end
 
 function GoldCompat.battlePresentationEnabledFor(battle)
+if battle and battle.__colosseumRenderFailed then return false end
 local safari=battle and GoldCompat.resolvedSafariState(battle) or nil
 if not safari then
 local game=(battle and battle.game) or GoldCompat.game
@@ -3066,6 +1764,18 @@ end
 return GoldCompat.battlePresentationEnabled()
 end
 
+local function battleStateInStack(game)
+if not (game and game.stack and game.stack.states) then return nil end
+for i=#game.stack.states,1,-1 do
+local state=game.stack.states[i]
+if getmetatable(state)==BattleState
+or state==State.activeBattle
+or GoldCompat.isGen2BattleState(state) then
+return state
+end
+end
+return nil
+end
 function GoldCompat.ownsNativeBattleLayer(state)
 if not state then return false end
 local battle=state
@@ -3073,20 +1783,14 @@ if not (battle.player or battle.enemy or battle.phase) then
 local game=state.game or (modRef and modRef.game) or GoldCompat.game
 battle=game and battleStateInStack(game) or nil
 end
-return battle and (GoldCompat.battlePresentationEnabledFor(battle)
-or featureEnabled("hideNativeBattleUI")) or false
+if not battle or battle.__colosseumRenderFailed then return false end
+return GoldCompat.battlePresentationEnabledFor(battle) or featureEnabled("hideNativeBattleUI") or false
 end
 
 GoldCompat.__shapeHudCompatCache=GoldCompat.__shapeHudCompatCache or {}
 GoldCompat.__shapeHudCompatEpoch=GoldCompat.__shapeHudCompatEpoch or {}
 function GoldCompat.patchShapeHudCompat(modId,patchFlag,logLabel)
 if GoldCompat.generation~="gen1" then return end
-
-
-
-
-
-
 
 local epoch=GoldCompat.__presentationProviderEpoch or 0
 local cache=GoldCompat.__shapeHudCompatCache
@@ -3106,9 +1810,6 @@ end
 cache[patchFlag]=OverworldBattle
 end
 if not OverworldBattle then return end
-
-
-
 
 local slot="__colosseumUiCompat_"..tostring(patchFlag)
 local compat=OverworldBattle[slot]
@@ -3167,8 +1868,6 @@ local inner=current
 local wrapper=function(self,...)
 if GoldCompat.ownsNativeBattleLayer(self) then
 
-
-
 local g=love.graphics
 g.push("all")
 g.setScissor(0,0,0,0)
@@ -3186,18 +1885,12 @@ end
 
 function GoldCompat.installBattleUiFirewall()
 
-
-
-
 if GoldCompat.generation=="gen1" then
 GoldCompat.installBattlePredicateGuard(BattleState,"bottomUIVisible",
 "__colosseumGen1BottomPredicate")
 GoldCompat.installBattlePredicateGuard(BattleState,"statusHUDVisible",
 "__colosseumGen1StatusPredicate")
 GoldCompat.installGen1HudDrawGuard()
-
-
-
 
 GoldCompat.patchShapeHudCompat(
 "DRAMALESS_SHAPE","dramaless","Dramaless Shape")
@@ -3240,27 +1933,16 @@ local epoch=GoldCompat.__optionValueEpoch or 0
 local cached=GoldCompat.__uiMetricCache
 if cached and cached.epoch==epoch then return cached end
 
-local profileId=tostring(optionValue("uiTextProfile") or "og")
-local profile=TEXT_PROFILES[profileId] or TEXT_PROFILES.og
+local profileId=tostring(optionValue("uiTextProfile") or "colosseum")
+local profile=TEXT_PROFILES[profileId] or TEXT_PROFILES.colosseum
 local textSize=tostring(optionValue("uiTextSize") or "normal")
 local textBase=1.00
 if textSize=="small" then textBase=0.90
 elseif textSize=="large" then textBase=1.12
 elseif textSize=="x-large" then textBase=1.24 end
 
-local weight=profile.weightOverride
-if weight==nil then
-local weightMode=tostring(optionValue("uiTextWeight") or "normal")
-if weightMode=="thin" then weight=0.00
-elseif weightMode=="bold" then weight=0.90
-else weight=0.45 end
-end
-
-local boxMode=tostring(optionValue("uiBoxScale") or "normal")
-local boxScale=1.00
-if boxMode=="compact" then boxScale=0.86
-elseif boxMode=="large" then boxScale=1.08
-elseif boxMode=="x-large" then boxScale=1.14 end
+local style=modRef.exports.uiStyle
+local weight,boxScale=style.textWeight(),style.boxScale()
 
 cached={epoch=epoch,profile=profile,textScale=textBase*profile.sizeMul,
 textWeight=weight,boxScale=boxScale}
@@ -3289,81 +1971,14 @@ local textScale=GoldCompat.userTextScale()
 local boxScale=GoldCompat.userBoxScale()
 local textGrowth=math.max(0,textScale-1)
 
-
-
 local heightScale=math.max(boxScale,1+textGrowth*1.85)
 local widthScale=math.max(1,boxScale)*(1+textGrowth*0.28)
 return widthScale,heightScale
 end
 
-
-DexUI.uiRows={
-{key="colosseumBattleUI",label="BATTLE UI",kind="toggle"},
-{key="battlePortraits",label="BATTLE PORTRAITS",kind="toggle"},
-{key="colosseumPokemonMenu",label="POKéMON MENU",kind="toggle"},
-{key="colosseumIcons",label="COLOSSEUM ICONS",kind="toggle"},
-{key="colosseumTitleIntro",label="MENU INTRO",kind="toggle"},
-{key="colosseumPokemonCenterMusic",label="POKéMON CENTER MUSIC",kind="toggle"},
-{key="uiPrimaryColor",label="PRIMARY COLOR",kind="choice",values=GoldCompat.UI_COLOR_VALUES},
-{key="uiSecondaryColor",label="SECONDARY COLOR",kind="choice",values=GoldCompat.UI_COLOR_VALUES},
-{key="revampedOverworldMenus",label="OVERWORLD MENUS",kind="toggle"},
-{key="revampedPokeMartUI",label="POKéMART UI",kind="toggle"},
-{key="revampedPokemonPC",label="POKéMON PC",kind="toggle"},
-{key="revampedPokedex",label="POKéDEX",kind="toggle"},
-{key="revampedDialogueBoxes",label="DIALOGUE",kind="toggle"},
-{key="hideNativeBattleUI",label="STRICT NATIVE UI BLOCK",kind="toggle"},
-{key="mobileBattleUI",label="MOBILE BATTLE UI",kind="toggle"},
-{key="battleHudWidth",label="BATTLE HUD WIDTH",kind="choice",
-values={"compact","normal","wide","x-wide"}},
-{key="battleHudHeight",label="BATTLE HUD HEIGHT",kind="choice",
-values={"compact","normal","tall","x-tall"}},
-{key="battleHudPortrait",label="BATTLE PORTRAIT SIZE",kind="choice",
-values={"small","normal","large","x-large"}},
-{key="uiTextProfile",label="TEXT PROFILE",kind="choice",
-values=TEXT_PROFILE_ORDER,display=TEXT_PROFILE_DISPLAY},
-{key="uiTextSize",label="TEXT SIZE",kind="choice",
-values={"small","normal","large","x-large"}},
-{key="uiTextWeight",label="TEXT THICKNESS",kind="choice",
-values={"thin","normal","bold"}},
-{key="uiBoxScale",label="UI BOX SIZE",kind="choice",
-values={"compact","normal","large","x-large"}},
-{key="uiBorderColor",label="BORDER COLOR",kind="choice",
-values={"gold","red","orange","yellow","green","cyan","blue","purple",
-"pink","brown","gray","white","black"}},
-{key="uiBorderStyle",label="BORDER STYLE",kind="choice",
-values={"classic","rounded","sharp"}},
-}
-for _,spec in ipairs(SCREEN_TOGGLE_SPECS) do
-table.insert(DexUI.uiRows,{
-key=spec.key,
-label=spec.label,
-kind="toggle",
-gen=spec.gen,
-})
+function DexUI.rowsForGame()
+return modRef.exports.uiOptions.rows(GoldCompat.generation=="gen2" and 2 or 1)
 end
-
-function DexUI.rowsForGame(game)
-local generation=GoldCompat.generation
-local rows={}
-for _,row in ipairs(DexUI.uiRows) do
-if not row.gen or row.gen==generation then
-rows[#rows+1]=row
-end
-end
-return rows
-end
-
-
-
-
-
-
-
-
-
-
-
-
 
 local LEGACY_UI_MOD_ID="colosseum_ui_overhaul"
 function GoldCompat.migrateLegacyModOptions(game)
@@ -3409,9 +2024,6 @@ end
 bucket[key]=value
 GoldCompat.invalidateOptionValue(key,value,true)
 
-
-
-
 local okSave=pcall(function()
 local SaveData=require("src.core.SaveData")
 local fs=loader.fs
@@ -3422,7 +2034,6 @@ opts.modOptions[modId]=opts.modOptions[modId] or {}
 opts.modOptions[modId][key]=value
 SaveData.saveOptions(opts,fs)
 end)
-
 
 pcall(function()
 if loader.events and loader.events.emit then
@@ -3435,35 +2046,13 @@ return okSave or true
 end
 
 function DexUI.optionDisplay(row)
-local value=optionValue(row.key)
-if row.kind=="toggle" then
-return value~=false and "ON" or "OFF"
-end
-if row.display then
-local mapped=row.display[value]
-if mapped then return tostring(mapped) end
-end
-return tostring(value or ""):upper()
+return modRef.exports.uiOptions.show(row,optionValue(row.key))
 end
 
 function DexUI.activateUIRow(game,row)
 if not row then return end
-if row.kind=="toggle" then
-DexUI.setOption(game,row.key,not featureEnabled(row.key))
-return
+DexUI.setOption(game,row.key,modRef.exports.uiOptions.next(row,optionValue(row.key)))
 end
-
-if row.kind=="choice" and row.values and #row.values>0 then
-local current=optionValue(row.key)
-local index=1
-for i,value in ipairs(row.values) do
-if value==current then index=i break end
-end
-index=index<#row.values and index+1 or 1
-DexUI.setOption(game,row.key,row.values[index])
-end
-end
-
 
 local function bagStateForMenu(game)
 if not (game and game.stack and game.stack.states) then return nil end
@@ -3476,7 +2065,6 @@ end
 return nil
 end
 
-
 local function stateExistsInStack(game, target)
 if not (game and game.stack and game.stack.states and target) then return false end
 for _,state in ipairs(game.stack.states) do
@@ -3485,39 +2073,8 @@ end
 return false
 end
 
-function GoldCompat.colosseumPartyFlowActive(game)
-if not featureEnabled("colosseumPokemonMenu") then return false end
-if not (game and game.stack and game.stack.states) then return false end
-for _,state in ipairs(game.stack.states) do
-if state and (state.__gen3uiColosseumParty
-or state==State.activeParty
-or state==State.activeTMParty
-or state==State.activeItemTargetParty) then
-return true
-end
-end
-return State.activeBattleMoveParty~=nil
-and State.activeBattleMoveLearn~=nil
-and stateExistsInStack(game,State.activeBattleMoveLearn)
-end
-
-local function battleStateInStack(game)
-if not (game and game.stack and game.stack.states) then return nil end
-for i=#game.stack.states,1,-1 do
-local state=game.stack.states[i]
-if getmetatable(state)==BattleState
-or state==State.activeBattle
-or GoldCompat.isGen2BattleState(state) then
-return state
-end
-end
-return nil
-end
-
-
-
-
 function GoldCompat.dialoguePresentationEnabled(state)
+if state and state.__colosseumRenderFailed then return false end
 if featureEnabled("revampedDialogueBoxes") then return true end
 local game=state and state.game
 local battle=game and battleStateInStack(game)
@@ -3534,23 +2091,9 @@ local ok,value=pcall(fn,battle)
 if ok then return value==true end
 end
 
-
-
-
 if GoldCompat.isGen2BattleState(battle) then return true end
 return nil
 end
-
-
-
-
-
-
-
-
-
-
-
 
 function GoldCompat.drawBattleWidescreenUnderOverlay(state,winW,winH)
 if GoldCompat.generation~="gen2" then return false end
@@ -3574,9 +2117,6 @@ end
 
 function GoldCompat.uiOwnsBattleOverlayState(state)
 if not state or state.__gen3uiDisableBattleSurfaceProxy then return false end
-
-
-
 
 if state.__gen3uiBattleOverlay or state.__gen3uiGoldOverlayKind
 or state.__colosseumFlowKind then return true end
@@ -3610,10 +2150,6 @@ local game=state.game or (modRef and modRef.game) or GoldCompat.game
 local battle=battleStateInStack(game)
 if not battle or battle==state then return false end
 
-
-
-
-
 return state.isOpaque~=true and GoldCompat.uiOwnsBattleOverlayState(state)
 end
 
@@ -3634,17 +2170,6 @@ end
 end
 return battleIndex~=nil and stateIndex~=nil and stateIndex>battleIndex,battle
 end
-
-
-
-
-
-
-
-
-
-
-
 
 function GoldCompat.installBattleSurfaceProxy(state)
 if GoldCompat.generation~="gen2" or type(state)~="table"
@@ -3708,17 +2233,12 @@ keepOpen=true,
 __gen3uiBattleMoveParty=true,
 }
 
-
 function state:bottomMessage()
 return "Choose a move to replace."
 end
 
 return state
 end
-
-
-
-
 
 local function makeGoldBattleMovePartyState(game,battleState)
 local learn=battleState and battleState.pendingLearn
@@ -3749,25 +2269,12 @@ function state:bottomMessage() return "Choose a move to replace." end
 return state,adapter
 end
 
-
-
-
-
-
-
-
-
-
-
-
-
 local function drawBattleMoveLearnFinal(battle,moveMenu)
 local partyState=State.activeBattleMoveParty
 if not (partyState and partyState.game) then return false end
 return GoldCompat.drawGoldPartyMenu(partyState,
 love.graphics.getWidth(),love.graphics.getHeight())
 end
-
 
 local function shopMenuLabel(item)
 return tostring(item and item.label or ""):upper()
@@ -3778,18 +2285,6 @@ if type(items)~="table" or #items~=3 then return false end
 return shopMenuLabel(items[1])=="BUY"
 and shopMenuLabel(items[2])=="SELL"
 and shopMenuLabel(items[3])=="QUIT"
-end
-
-
-local function shopStateInStack(game)
-if not (game and game.stack and game.stack.states) then return nil end
-for i=#game.stack.states,1,-1 do
-local state=game.stack.states[i]
-if state and (state.__gen3uiShopList or state.__gen3uiShopMain) then
-return state
-end
-end
-return nil
 end
 
 local function pcMenuLabel(item)
@@ -3824,9 +2319,6 @@ and pcMenuLabel(items[2])=="STATS"
 and pcMenuLabel(items[3])=="CANCEL"
 end
 
-
-
-
 local function pcItemRootItems(items)
 if type(items)~="table" or #items<4 then return false end
 local labels={}
@@ -3842,15 +2334,6 @@ local t=tostring(title or ""):upper()
 return t=="WITHDRAW ITEM" or t=="DEPOSIT ITEM" or t=="TOSS ITEM"
 end
 
-local function pcItemListStateInStack(game)
-if not (game and game.stack and game.stack.states) then return nil end
-for i=#game.stack.states,1,-1 do
-local state=game.stack.states[i]
-if state and state.__gen3uiPCItemList then return state end
-end
-return nil
-end
-
 function GoldCompat.pcListTitle(title)
 local t=tostring(title or ""):upper()
 if t=="PARTY (DEPOSIT)" or t=="CHANGE BOX" then return true end
@@ -3861,13 +2344,6 @@ end
 
 local function isPCOwnedState(state)
 if not state then return false end
-
-
-
-
-
-
-
 
 local goldKind=tostring(state.__gen3uiGoldOverlayKind or "")
 return state.__gen3uiPCAccess
@@ -3882,20 +2358,8 @@ or goldKind=="pc-item"
 or goldKind=="centerpc"
 end
 
-local function pcStateInStack(game)
-if not (game and game.stack and game.stack.states) then return nil end
-for i=#game.stack.states,1,-1 do
-local state=game.stack.states[i]
-if isPCOwnedState(state) then return state end
-end
-return nil
-end
-
-
 function GoldCompat.supportedOverworldMenuState(state)
 if not state then return false end
-
-
 
 if state.__gen3uiStart then return true end
 if state.__gen3uiHangingOptions then return true end
@@ -3908,7 +2372,6 @@ if state.__gen3uiPokedex then return true end
 if state.__gen3uiPokedexAction then return true end
 if state.__gen3uiDexEntry then return true end
 
-
 if state.__gen3uiBagAction or state.__gen3uiBag then return true end
 if isPCOwnedState(state) then return true end
 if state.__gen3uiShopMain or state.__gen3uiShopList
@@ -3916,7 +2379,6 @@ or state.__gen3uiShopQuantity then return true end
 
 return false
 end
-
 
 local function canIntegrateMoveLearn(game, moveMenu)
 if not GoldCompat.pokemonPresentationEnabled() then return false end
@@ -3931,249 +2393,18 @@ end
 local function installVerifiedOptions(mod)
 modRef = mod
 
-
-
-local optionDefs={
-{
-key = "colosseumBattleUI",
-type = "toggle",
-label = "BATTLE UI",
-default = true,
-},
-{
-key = "battlePortraits",
-type = "toggle",
-label = "BATTLE PORTRAITS",
-default = true,
-},
-{
-key = "colosseumPokemonMenu",
-type = "toggle",
-label = "POKéMON MENU",
-default = true,
-},
-{
-key = "colosseumIcons",
-type = "toggle",
-label = "COLOSSEUM ICONS",
-default = true,
-},
-{
-key = "colosseumTitleIntro",
-type = "toggle",
-label = "MENU INTRO",
-default = true,
-},
-{
-key = "colosseumPokemonCenterMusic",
-type = "toggle",
-label = "COLOSSEUM POKéMON CENTER MUSIC",
-default = true,
-},
-{
-key = "revampedOverworldMenus",
-type = "toggle",
-label = "OVERWORLD MENUS",
-default = true,
-},
-{
-key = "revampedPokeMartUI",
-type = "toggle",
-label = "POKéMART UI",
-default = true,
-},
-{
-key = "revampedPokemonPC",
-type = "toggle",
-label = "POKéMON PC UI",
-default = true,
-},
-{
-key = "revampedPokedex",
-type = "toggle",
-label = "POKéDEX UI",
-default = true,
-},
-{
-key = "revampedDialogueBoxes",
-type = "toggle",
-label = "DIALOGUE / TEXT BOXES",
-default = true,
-},
-{
-key = "hideNativeBattleUI",
-type = "toggle",
-label = "STRICT NATIVE BATTLE UI BLOCK",
-default = false,
-},
-{
-key = "mobileBattleUI",
-type = "toggle",
-label = "MOBILE BATTLE UI",
-default = false,
-},
-{
-key = "battleHudWidth",
-type = "choice",
-label = "BATTLE HUD WIDTH",
-default = "normal",
-choices = {
-{"COMPACT","compact"},
-{"NORMAL","normal"},
-{"WIDE","wide"},
-{"X-WIDE","x-wide"},
-},
-},
-{
-key = "battleHudHeight",
-type = "choice",
-label = "BATTLE HUD HEIGHT",
-default = "normal",
-choices = {
-{"COMPACT","compact"},
-{"NORMAL","normal"},
-{"TALL","tall"},
-{"X-TALL","x-tall"},
-},
-},
-{
-key = "battleHudPortrait",
-type = "choice",
-label = "BATTLE PORTRAIT SIZE",
-default = "normal",
-choices = {
-{"SMALL","small"},
-{"NORMAL","normal"},
-{"LARGE","large"},
-{"X-LARGE","x-large"},
-},
-},
-{
-key = "uiTextProfile",
-type = "choice",
-label = "TEXT PROFILE",
-default = "og",
-choices = {
-{"COLOSSEUM (GC6E01)","colosseum"},
-{"OG STYLE","og"},
-{"CRISP & LARGE","crisp_large"},
-{"SMOOTH READER","smooth_reader"},
-{"BOLD HIGH-CONTRAST","bold_contrast"},
-{"SYSTEM SANS","system_sans"},
-},
-},
-{
-key = "uiTextSize",
-type = "choice",
-label = "TEXT SIZE",
-default = "normal",
-choices = {
-{"SMALL","small"},
-{"NORMAL","normal"},
-{"LARGE","large"},
-{"X-LARGE","x-large"},
-},
-},
-{
-key = "uiTextWeight",
-type = "choice",
-label = "TEXT THICKNESS",
-default = "normal",
-choices = {
-{"THIN","thin"},
-{"NORMAL","normal"},
-{"BOLD","bold"},
-},
-},
-{
-key = "uiBoxScale",
-type = "choice",
-label = "UI BOX SIZE",
-default = "normal",
-choices = {
-{"COMPACT","compact"},
-{"NORMAL","normal"},
-{"LARGE","large"},
-{"X-LARGE","x-large"},
-},
-},
-{
-key = "uiPrimaryColor",
-type = "choice",
-label = "PRIMARY COLOR",
-default = "default",
-choices = GoldCompat.uiColorChoices(),
-},
-{
-key = "uiSecondaryColor",
-type = "choice",
-label = "SECONDARY COLOR",
-default = "default",
-choices = GoldCompat.uiColorChoices(),
-},
-{
-key = "uiBorderColor",
-type = "choice",
-label = "BORDER COLOR",
-default = "gold",
-choices = {
-{"GOLD", "gold"},
-{"RED", "red"},
-{"ORANGE", "orange"},
-{"YELLOW", "yellow"},
-{"GREEN", "green"},
-{"CYAN", "cyan"},
-{"BLUE", "blue"},
-{"PURPLE", "purple"},
-{"PINK", "pink"},
-{"BROWN", "brown"},
-{"GRAY", "gray"},
-{"WHITE", "white"},
-{"BLACK", "black"},
-},
-},
-{
-key = "uiBorderStyle",
-type = "choice",
-label = "BORDER STYLE",
-default = "classic",
-choices = {
-{"CLASSIC", "classic"},
-{"DOUBLE", "double"},
-{"BOLD", "bold"},
-{"DASHED", "dashed"},
-{"DOTTED", "dotted"},
-{"STRIPED", "striped"},
-{"CHECKER", "checker"},
-{"MINIMAL", "minimal"},
-},
-},
-}
-for _,spec in ipairs(SCREEN_TOGGLE_SPECS) do
-optionDefs[#optionDefs+1]={
-key=spec.key,
-type="toggle",
-label=spec.label,
-default=true,
-}
-end
-mod.options:define(optionDefs)
+mod.options:define(mod.exports.uiOptions.schema())
 
 if mod.log then
 mod.log:info("Colosseum Inspired UI Overhaul: options registered")
 end
 end
 
-
 local fonts = {}
 local vanillaTextPatched = false
 local overworldUIPatched = false
 local overworldFonts = {}
 local partyRenderOX, partyRenderOY, partyRenderScale = 0, 0, 1
-
-
-
-
 
 local function clamp(v, lo, hi)
 if v < lo then return lo end
@@ -4197,24 +2428,12 @@ local function expRatio(battle, battler)
 local mon = battler and battler.mon
 if not (battle and battle.data and mon) then return 0 end
 
-
-
-
-
 if battle.__gen2 and battler==battle.player
 and type(battle.shownExp)=="number" then
 return battle.shownExp/64
 end
 return GoldCompat.experienceRatio(battle.data,mon,
 (battle.__gen2 or GoldCompat.generation=="gen2") and "gen2" or "gen1")
-end
-
-function GoldCompat.safeExpRatio(battle, battler)
-local ok, value = pcall(expRatio, battle, battler)
-if not ok or type(value) ~= "number" or value ~= value then
-return 0
-end
-return clamp(value, 0, 1)
 end
 
 local function battleInStack(game, battle)
@@ -4240,8 +2459,6 @@ function GoldCompat.namingScreenOwnsForeground(game)
 local top=topState(game)
 if not top then return false end
 
-
-
 return getmetatable(top)==NamingScreen
 or top.screenId=="NamingScreen"
 or top.screenId=="naming"
@@ -4255,44 +2472,6 @@ or (game.stack.states and game.stack.states[#game.stack.states])
 return top == battle
 end
 
-local function shouldDrawStatusHUD(game, battle)
-
-
-if not battleOwnsForeground(game, battle) then return false end
-
-
-
-if battle.phase == "moveSelect" or battle.phase == "mimicSelect" then
-return false
-end
-
-return true
-end
-
-local function enemyVisible(battle)
-if not battle or not battle.enemy then return false end
-if battle.__gen2 then
-local src=battle.__gen3Source
-return src and src.showEnemyHud and not battle.showEnemyTrainer
-and not battle.enemy.fainted
-end
-if battle.showEnemyTrainer or battle.enemySendingOut then return false end
-if battle.enemy.fainted or battle.introBalls then return false end
-if battle.growInScale and battle:growInScale(battle.enemy) then return false end
-return (battle.introSlide or 0) == 0
-end
-
-local function playerVisible(battle)
-if not battle or not battle.player then return false end
-if battle.__gen2 then
-local src=battle.__gen3Source
-return src and src.showPlayerHud and not battle.showPlayerBack
-and not battle.player.fainted
-end
-if GoldCompat.resolvedSafariState(battle) or battle.demo or battle.showPlayerBack then return false end
-return (battle.introSlide or 0) == 0
-end
-
 local function statusText(battle, battler)
 if not battler or not battler.shownStatus then return nil end
 if battle and battle.statusLabel then
@@ -4303,36 +2482,13 @@ end
 return tostring(battler.shownStatus):upper()
 end
 
-local function statusColor(label)
-label = tostring(label or ""):upper()
-if label:find("PSN", 1, true) or label:find("TOX", 1, true) then
-return 0.54, 0.18, 0.67, 1
-elseif label:find("PAR", 1, true) then
-return 0.84, 0.59, 0.04, 1
-elseif label:find("BRN", 1, true) then
-return 0.84, 0.26, 0.09, 1
-elseif label:find("FRZ", 1, true) then
-return 0.13, 0.52, 0.76, 1
-elseif label:find("SLP", 1, true) then
-return 0.34, 0.37, 0.42, 1
-end
-return 0.26, 0.26, 0.24, 1
-end
-
 local function hpColor(ratio)
 if ratio > 0.50 then return 0.24, 0.79, 0.42, 1 end
 if ratio > 0.20 then return 0.94, 0.68, 0.09, 1 end
 return 0.88, 0.17, 0.12, 1
 end
 
-
-
-
-
 local function runDrawInvisible(fn, self, ...)
-
-
-
 
 local g=love.graphics
 g.push("all")
@@ -4345,21 +2501,14 @@ end
 
 local function patchVanillaTextDrawing()
 
-
-
 if vanillaTextPatched then return end
 vanillaTextPatched=true
 GoldCompat.installBattleUiFirewall()
 end
 
-
-
-
-
 local function font(size)
 local profile=GoldCompat.activeTextProfile()
 size = math.max(4, math.floor(size + 0.5))
-
 
 local filter=(profile.filterMode=="context") and "linear" or profile.filterMode
 local cacheKey=profile.id..":"..filter..":"..size
@@ -4376,6 +2525,7 @@ ok, f = pcall(love.graphics.newFont, EngineFont.PLAINPIXEL, size, "normal")
 end
 elseif profile.fontPath then
 ok, f = pcall(love.graphics.newFont, profile.fontPath, size, "normal")
+if ok then GoldCompat.borrowSigns(f,size) end
 else
 
 ok, f = pcall(love.graphics.newFont, size)
@@ -4387,6 +2537,7 @@ return fallback
 end
 
 if f.setFilter then pcall(f.setFilter, f, filter, filter) end
+if not (profile.sourceFont=="colosseum" and ok and modRef.exports.colosseumFont) then modRef.exports.uiStyle.adopt(f,size) end
 fonts[cacheKey] = f
 return f
 end
@@ -4402,24 +2553,8 @@ text = tostring(text or "")
 color = color or {0.11,0.12,0.11,1}
 local retailText=GoldCompat.activeTextProfile().sourceFont=="colosseum"
 local shadow = {0.14,0.16,0.13,0.24}
+local bold,ink=modRef.exports.uiStyle.textWeight(scaledSize)
 
-if GoldCompat.colosseumSkinDepth and GoldCompat.colosseumSkinDepth>0
-and type(color)=="table" then
-local r,gc,b=color[1] or 0,color[2] or 0,color[3] or 0
-local hi=math.max(r,gc,b)
-local lo=math.min(r,gc,b)
-if hi>0.88 and hi-lo<0.12 then
-color={0.98,0.99,0.97,color[4] or 1}
-shadow={0.005,0.012,0.014,0.58}
-elseif hi-lo<0.085 and hi<0.56 then
-if hi<0.20 then
-color={0.97,0.98,0.95,color[4] or 1}
-else
-color={0.63,0.78,0.76,color[4] or 1}
-end
-shadow={0.005,0.012,0.014,0.58}
-end
-end
 if retailText then
 shadow={0,0,0,(color[4] or 1)*(0xC0/0xFF)}
 end
@@ -4429,21 +2564,18 @@ g.setColor(shadow)
 g.printf(text, x+1, y+1, width, align or "left")
 g.setColor(color)
 g.printf(text, x, y, width, align or "left")
-
-
-if not retailText then g.printf(text, x+GoldCompat.userTextWeight(), y, width, align or "left") end
+if bold>0 then g.setColor(color[1],color[2],color[3],(color[4] or 1)*ink);g.printf(text, x+bold, y, width, align or "left") end
 else
 g.setColor(shadow)
 g.print(text, x+1, y+1)
 g.setColor(color)
 g.print(text, x, y)
-if not retailText then g.print(text, x+GoldCompat.userTextWeight(), y) end
+if bold>0 then g.setColor(color[1],color[2],color[3],(color[4] or 1)*ink);g.print(text, x+bold, y) end
 end
 
 if old then g.setFont(old) end
 g.setColor(1,1,1,1)
 end
-
 
 local function fittedDialogueMetrics(lines, preferred, minimum, maxWidth, maxHeight)
 local size=math.max(minimum or 4,preferred or 4)
@@ -4459,7 +2591,6 @@ fitsWidth=false
 break
 end
 end
-
 
 local glyphH=f:getHeight()
 local lineH=math.ceil(glyphH*1.10)
@@ -4478,13 +2609,8 @@ local blockH=glyphH + math.max(0,visible-1)*lineH
 return floorSize,glyphH,lineH,blockH
 end
 
-
-
-
 local function splitBattleMessageText(text)
 text=GoldCompat.cleanBattleText(text)
-
-
 
 if TextBox and type(TextBox.strip)=="function" then
 text=TextBox.strip(text)
@@ -4510,8 +2636,6 @@ source=tostring(source or "")
 count=math.max(0,tonumber(count) or 0)
 if count==0 then return "" end
 
-
-
 local spans=EngineFont.split(source)
 if count>=#spans then return source end
 local last=spans[count]
@@ -4533,9 +2657,6 @@ battle.__gen3FullMessageLines=out
 return out
 end
 
-
-
-
 local shown=battle and battle.shown or nil
 local source=battle and battle.current and battle.current.text or nil
 
@@ -4555,12 +2676,6 @@ for visibleIndex,codes in ipairs(shown) do
 local sourceIndex=firstSource+visibleIndex-1
 local full=sourceLines[sourceIndex] or ""
 
-
-
-
-
-
-
 out[#out+1]=GoldCompat.revealedGlyphText(full,#(codes or {}))
 end
 
@@ -4568,11 +2683,10 @@ battle.__gen3VisibleMessageLines=out
 return out
 end
 
-
-
 return (battle and battle.__gen3VisibleMessageLines) or {}
 end
 
+GoldCompat.messageLines=messageLines
 function GoldCompat.messagePageFullLines(battle)
 if battle and battle.__gen2 then
 return messageLines(battle)
@@ -4641,7 +2755,6 @@ local visible=math.min(2,#wrapped)
 local blockH=glyphH + math.max(0,visible-1)*lineH
 return floorSize,glyphH,lineH,blockH,wrapped
 end
-
 
 local function displayName(battler)
 local raw = battler and (
@@ -4761,455 +2874,8 @@ g.setLineWidth(1)
 g.setColor(1,1,1,1)
 end
 
-
-
-
-
-
-local function hudScale()
-local sw,sh=love.graphics.getDimensions()
-local raw=math.min(sw/430,sh/245)
-
-local scale
-if raw <= 4.5 then
-scale=clamp(raw,2.85,3.85)
-else
-scale=clamp(3.85 + (raw-4.5)*0.72,3.85,7.0)
-end
-return scale*GoldCompat.userBoxScale()
-end
-
-local function drawPlate(x, y, w, h, s)
-local g = love.graphics
-local radius = 7*s
-
-
-g.setColor(0.11,0.22,0.21,0.78)
-roundedRect("fill", x+4*s, y+5*s, w, h, radius)
-
-
-setCurrentBorderColor(1)
-roundedRect("fill", x-1.2*s, y-1.2*s, w+2.4*s, h+2.4*s, radius+1*s)
-
-
-g.setColor(0.24,0.31,0.28,1)
-roundedRect("fill", x, y, w, h, radius)
-
-
-g.setColor(0.965,0.945,0.86,1)
-roundedRect("fill", x+2.4*s, y+2.4*s, w-4.8*s, h-4.8*s, radius-1.5*s)
-
-
-g.setColor(1.0,0.99,0.94,0.9)
-g.setLineWidth(math.max(1.2,0.7*s))
-roundedRect("line", x+4*s, y+4*s, w-8*s, h-8*s, radius-2*s)
-drawUnifiedBorder(x,y,w,h,radius)
-end
-
-local function drawStyledHP(x, y, w, h, battler)
-local g = love.graphics
-local hp, mx = shownHP(battler), maxHP(battler)
-local ratio = clamp(hp / mx, 0, 1)
-
-
-
-
-local hpTextSize = h*0.68
-local hpScale=UI_TEXT_SCALE*GoldCompat.userTextScale()
-local hpFont = font(hpTextSize*hpScale)
-local hpTextH = hpFont and hpFont:getHeight() or hpTextSize
-local maxTextH=h*0.76
-if hpTextH>maxTextH and hpTextH>0 then
-hpTextSize=math.max(h*0.40,hpTextSize*(maxTextH/hpTextH))
-hpFont=font(hpTextSize*hpScale)
-hpTextH=hpFont and hpFont:getHeight() or hpTextSize
-end
-
-local hpPadX = h*0.18
-local hpTextW=hpFont and hpFont:getWidth("HP") or h
-local maxBadgeW=w*0.30
-local maxTextW=math.max(h,maxBadgeW-hpPadX*2)
-if hpTextW>maxTextW and hpTextW>0 then
-hpTextSize=math.max(h*0.34,hpTextSize*(maxTextW/hpTextW))
-hpFont=font(hpTextSize*hpScale)
-hpTextH=hpFont and hpFont:getHeight() or hpTextSize
-hpTextW=hpFont and hpFont:getWidth("HP") or maxTextW
-end
-local badgeW=math.min(maxBadgeW,math.max(h*1.95,hpTextW+hpPadX*2))
-g.setColor(0.18,0.31,0.29,1)
-roundedRect("fill", x, y, badgeW, h, h*0.38)
-
-local hpTextY = y + math.max(0,(h-hpTextH)*0.5)
-printText("HP", x+hpPadX, hpTextY, hpTextSize,
-{0.96,0.72,0.18,1},"center",badgeW-hpPadX*2)
-
-local bx = x + badgeW - h*0.20
-local bw = w - badgeW + h*0.20
-
-g.setColor(0.18,0.24,0.22,1)
-roundedRect("fill", bx,y,bw,h,h*0.38)
-g.setColor(0.73,0.72,0.62,1)
-roundedRect("fill", bx+2,y+2,bw-4,h-4,math.max(2,h*0.27))
-
-local innerW = math.max(0,bw-4)
-local fillW = innerW * ratio
-if hp > 0 then fillW = math.max(2,fillW) end
-if fillW > 0 then
-local r,gg,b,a = hpColor(ratio)
-g.setColor(r,gg,b,a)
-roundedRect("fill", bx+2,y+2,fillW,h-4,math.max(2,h*0.25))
-g.setColor(math.min(1,r+0.18),math.min(1,gg+0.18),
-math.min(1,b+0.18),0.80)
-roundedRect("fill",bx+4,y+3,math.max(0,fillW-4),
-math.max(2,(h-4)*0.28),2)
-end
-end
-
-function GoldCompat.drawEXPRow(plateX, plateY, plateW, plateH, battle, battler, s)
-local g = love.graphics
-local ratio = GoldCompat.safeExpRatio(battle, battler)
-
-
-local left = plateX + 7*s
-local right = plateX + plateW - 6*s
-local expTextSize=3.9*s
-local expFont=font(expTextSize*UI_TEXT_SCALE*GoldCompat.userTextScale())
-local labelW=math.max(22*s,(expFont and expFont:getWidth("EXP") or 0)+5*s)
-local barH = 4.6*s
-local rowY = plateY + plateH - 9*s
-
-
-
-pcall(printText, "EXP", left, rowY - 0.9*s,
-expTextSize, {0.86,0.64,0.08,1})
-
-
-local barX = left + labelW
-local barW = math.max(8*s, right - barX)
-
-
-g.setColor(0.10,0.20,0.23,1)
-roundedRect("fill", barX, rowY, barW, barH, 2.0*s)
-
-
-local pad = 0.9*s
-local ix = barX + pad
-local iy = rowY + pad
-local iw = math.max(1, barW - pad*2)
-local ih = math.max(1, barH - pad*2)
-
-g.setColor(0.18,0.31,0.43,1)
-roundedRect("fill", ix, iy, iw, ih, 1.2*s)
-
-
-local fw = iw * ratio
-if fw > 0 then
-g.setColor(0.03,0.39,0.96,1)
-roundedRect("fill", ix, iy, fw, ih, 1.2*s)
-
-
-g.setColor(0.40,0.80,1.00,0.98)
-roundedRect("fill",
-ix + 0.4*s,
-iy + 0.25*s,
-math.max(0, fw - 0.8*s),
-math.max(1, ih*0.30),
-0.4*s)
-end
-
-g.setColor(1,1,1,1)
-end
-
-local function directBattleGender(battle,sideName,side)
-local data=(battle and battle.data)
-or (battle and battle.game and battle.game.data)
-or {}
-local src=GoldCompat.sourceBattleState(battle)
-if src and src.game and src.game.data then data=src.game.data end
-
-local okMon,Mon=pcall(require,"src.battle.gen2.Mon")
-
-local function resolve(mon)
-if type(mon)~="table" then return nil end
-local g=mon.gender
-if g=="male" or g=="female" then return g end
-
-local species=mon.species or mon.id
-local dvs=mon.dvs
-local def=species and data and data.pokemon and data.pokemon[species]
-if okMon and Mon and type(Mon.gender)=="function" and def and dvs then
-local ok,value=pcall(Mon.gender,def,dvs,{
-species=species,
-level=mon.level,
-})
-if ok and (value=="male" or value=="female") then return value end
-end
-return nil
-end
-
-
-local candidates={
-side,
-side and side.live,
-side and side.mon,
-side and side.active,
-side and side.current,
-side and side.pokemon,
-}
-
-
-
-if src then
-local idx=(sideName=="player") and 1 or 2
-local shown=src.shownMon
-candidates[#candidates+1]=type(shown)=="table" and shown[sideName] or nil
-candidates[#candidates+1]=type(shown)=="table" and shown[idx] or nil
-
-local core=src.battle
-local coreSide=core and core[sideName]
-candidates[#candidates+1]=coreSide
-candidates[#candidates+1]=coreSide and coreSide.mon
-candidates[#candidates+1]=coreSide and coreSide.active
-candidates[#candidates+1]=coreSide and coreSide.current
-end
-
-for _,candidate in ipairs(candidates) do
-local g=resolve(candidate)
-if g then return g end
-end
-return nil
-end
-
-local function battleNameWidth(text,size)
-local ok,w=pcall(function()
-local f=font((tonumber(size) or 4)*UI_TEXT_SCALE*GoldCompat.userTextScale())
-return f and GoldCompat.measureFontWidth(f,text) or 0
-end)
-if ok and tonumber(w) then return w end
-return #tostring(text or "")*(tonumber(size) or 4)*0.55
-end
-
-local function drawEnemyHUD(battle, s)
-if not enemyVisible(battle) then return end
-
-local margin=7*s
-local w=112*s
-local b=battle.enemy
-local textColor={0.11,0.12,0.11,1}
-local enemyName=displayName(b)
-local levelText="Lv."..tostring((b.mon and b.mon.level) or "?")
-local gender=b and b.gender
-if gender~="male" and gender~="female" then
-gender=directBattleGender(battle,"enemy",b)
-end
-local hasGender=(gender=="male" or gender=="female")
-
-local nameSize=6.4*s
-local levelSize=5.5*s
-local statusSize=3.8*s
-local hpBarH=7*s
-local profileScale=UI_TEXT_SCALE*GoldCompat.userTextScale()
-local levelFont=font(levelSize*profileScale)
-local levelW=levelFont:getWidth(levelText)
-local iconSize=hasGender and math.max(9,math.min(12,3.0*s)) or 0
-local maxNameW=math.max(20*s,w-14*s-levelW-iconSize-(hasGender and 5*s or 2*s))
-local drawNameSize=nameSize
-local nameW=battleNameWidth(enemyName,drawNameSize)
-if nameW>maxNameW and nameW>0 then
-drawNameSize=math.max(4.2*s,drawNameSize*(maxNameW/nameW))
-nameW=battleNameWidth(enemyName,drawNameSize)
-end
-
-local nameH=font(drawNameSize*profileScale):getHeight()
-local levelH=levelFont:getHeight()
-local headerH=math.max(nameH,levelH,iconSize)
-local statusH=font(statusSize*profileScale):getHeight()
-local topPad=2*s
-local headerGap=math.max(1.5*s,1.2*s*GoldCompat.userTextScale())
-local detailGap=math.max(1.0*s,0.8*s*GoldCompat.userTextScale())
-
-local h=31*s
-local enemyOverflow=topPad+headerH+headerGap+hpBarH+detailGap+statusH+2*s-h
-if enemyOverflow>0 then
-local take=math.min(enemyOverflow,math.max(0,headerGap-0.6*s))
-headerGap=headerGap-take
-enemyOverflow=enemyOverflow-take
-take=math.min(enemyOverflow,math.max(0,detailGap-0.5*s))
-detailGap=detailGap-take
-end
-
-
-local x=margin
-local y=margin
-drawPlate(x,y,w,h,s)
-
-local headerY=y+topPad
-local nameY=headerY+math.max(0,(headerH-nameH)*0.5)
-local levelY=headerY+math.max(0,(headerH-levelH)*0.5)
-printText(enemyName,x+7*s,nameY,drawNameSize,textColor)
-
-local levelRight=x+w-9*s
-local levelX=levelRight-levelW
-if hasGender then
-local gx=math.min(x+7*s+nameW+1.5*s,levelX-iconSize-2*s)
-local gy=headerY+math.max(0,(headerH-iconSize)*0.5)
-GoldCompat.drawGenderIcon(gx,gy,iconSize,gender)
-end
-printText(levelText,levelX,levelY,levelSize,textColor)
-
-local hpY=headerY+headerH+headerGap
-drawStyledHP(x+7*s,hpY,97*s,hpBarH,b)
-
-local status=statusText(battle,b)
-if status then
-local r,g,bb,aa=statusColor(status)
-local detailY=hpY+hpBarH+detailGap
-printText(status,x+8*s,detailY,statusSize,{r,g,bb,aa})
-end
-end
-
-local function drawPlayerHUD(battle, s, commandRect)
-if not playerVisible(battle) then return end
-
-local sw=love.graphics.getWidth()
-local w=116*s
-local margin=7*s
-local b=battle.player
-local textColor={0.11,0.12,0.11,1}
-local playerName=displayName(b)
-local levelText="Lv."..tostring((b.mon and b.mon.level) or "?")
-local gender=b and b.gender
-if gender~="male" and gender~="female" then
-gender=directBattleGender(battle,"player",b)
-end
-local hasGender=(gender=="male" or gender=="female")
-
-local nameSize=6.4*s
-local levelSize=5.4*s
-local statusSize=3.8*s
-local hpValueSize=4.4*s
-local hpBarH=7.2*s
-local profileScale=UI_TEXT_SCALE*GoldCompat.userTextScale()
-local levelFont=font(levelSize*profileScale)
-local levelW=levelFont:getWidth(levelText)
-local iconSize=hasGender and math.max(9,math.min(12,3.0*s)) or 0
-local maxNameW=math.max(20*s,w-16*s-levelW-iconSize-(hasGender and 5*s or 2*s))
-local drawNameSize=nameSize
-local nameW=battleNameWidth(playerName,drawNameSize)
-if nameW>maxNameW and nameW>0 then
-drawNameSize=math.max(4.2*s,drawNameSize*(maxNameW/nameW))
-nameW=battleNameWidth(playerName,drawNameSize)
-end
-
-local nameH=font(drawNameSize*profileScale):getHeight()
-local levelH=levelFont:getHeight()
-local headerH=math.max(nameH,levelH,iconSize)
-local statusH=font(statusSize*profileScale):getHeight()
-local hpValueH=font(hpValueSize*profileScale):getHeight()
-local detailH=math.max(statusH,hpValueH)
-local topPad=2*s
-local headerGap=math.max(1.5*s,1.2*s*GoldCompat.userTextScale())
-local detailGap=math.max(1.0*s,0.8*s*GoldCompat.userTextScale())
-
-local expReserve=12*s
-
-local h=45*s
-local playerOverflow=topPad+headerH+headerGap+hpBarH+detailGap+detailH+expReserve-h
-if playerOverflow>0 then
-local take=math.min(playerOverflow,math.max(0,headerGap-0.6*s))
-headerGap=headerGap-take
-playerOverflow=playerOverflow-take
-take=math.min(playerOverflow,math.max(0,detailGap-0.5*s))
-detailGap=detailGap-take
-end
-
-local x=sw-w-margin
-local y=commandRect.y-h-6*s
-
-
-drawPlate(x,y,w,h,s)
-
-local headerY=y+topPad
-local nameY=headerY+math.max(0,(headerH-nameH)*0.5)
-local levelY=headerY+math.max(0,(headerH-levelH)*0.5)
-pcall(printText,playerName,x+8*s,nameY,drawNameSize,textColor)
-
-local levelRight=x+w-10*s
-local levelX=levelRight-levelW
-if hasGender then
-local gx=math.min(x+8*s+nameW+1.5*s,levelX-iconSize-2*s)
-local gy=headerY+math.max(0,(headerH-iconSize)*0.5)
-pcall(GoldCompat.drawGenderIcon,gx,gy,iconSize,gender)
-end
-pcall(printText,levelText,levelX,levelY,levelSize,textColor)
-
-local hpY=headerY+headerH+headerGap
-drawStyledHP(x+8*s,hpY,101*s,hpBarH,b)
-
-local detailY=hpY+hpBarH+detailGap
-
-pcall(function()
-local status=statusText(battle,b)
-if status then
-local r,g,bb,aa=statusColor(status)
-local lg=love.graphics
-local statusW=math.max(25*s,battleNameWidth(status,statusSize)+6*s)
-local statusBoxH=math.max(7*s,statusH+2*s)
-lg.setColor(r,g,bb,0.12)
-roundedRect("fill",x+8*s,detailY-0.2*s,statusW,statusBoxH,2.4*s)
-printText(status,x+10*s,detailY,statusSize,{r,g,bb,aa})
-lg.setColor(1,1,1,1)
-end
-end)
-
-
-
-pcall(function()
-local hpText=tostring(shownHP(b)).." / "..tostring(maxHP(b))
-local hpTextW=battleNameWidth(hpText,hpValueSize)
-printText(hpText,x+w-9*s-hpTextW,detailY,hpValueSize,textColor)
-end)
-
-
-GoldCompat.drawEXPRow(x, y, w, h, battle, b, s)
-end
-
-function GoldCompat.drawBattleGenderOverlay(battle,s,commandRect)
-return false
-end
-
-
-
-
-
-local function battleMenuScale()
-local sw,sh=love.graphics.getDimensions()
-local raw=math.min(sw/1280,sh/720)
-
-local scale
-if raw <= 1.5 then
-scale=clamp(raw,0.68,1.18)
-else
-scale=clamp(1.18 + (raw-1.5)*0.75,1.18,2.30)
-end
-
-return scale*GoldCompat.userBoxScale()
-end
-
-local function commandGeometry()
-local sw, sh = love.graphics.getDimensions()
-local u = battleMenuScale()
-
-local w = clamp(600*u,390,1380)
-local h = clamp(210*u,145,485)
-local margin = clamp(24*u,14,56)
-
-return { x=sw-w-margin, y=sh-h-margin, w=w, h=h, u=u }
-end
-
 function GoldCompat.dialogueGeometry()
 local sw, sh = love.graphics.getDimensions()
-
 
 local mobile=featureEnabled("mobileBattleUI")
 local portrait=sh>sw
@@ -5217,7 +2883,6 @@ local w
 local h
 local margin
 if mobile then
-
 
 w=clamp(sw*(portrait and 0.88 or 0.72),280,portrait and 720 or 960)
 h=clamp(sh*(portrait and 0.15 or 0.18),86,190)
@@ -5236,7 +2901,6 @@ local y=mobile and (sh-h)*0.5 or (sh-h-margin)
 return { x=x, y=y, w=w, h=h }
 end
 
-
 local function drawPanelBase(rect)
 local g = love.graphics
 
@@ -5249,87 +2913,6 @@ roundedRect("fill", rect.x, rect.y, rect.w, rect.h, 15)
 g.setLineWidth(2.5)
 g.setColor(0.18,0.21,0.25,0.95)
 roundedRect("line", rect.x+1.25, rect.y+1.25, rect.w-2.5, rect.h-2.5, 14)
-end
-
-local function drawCommandMenu(battle)
-if not (battle and battle.phase == "menu" and not battle.demo) then return end
-
-local rect = commandGeometry()
-drawPanelBase(rect)
-
-local g = love.graphics
-local u = rect.u or battleMenuScale()
-local pad = 15*u
-local gap = 11*u
-local cellW = (rect.w-pad*2-gap)/2
-local cellH = (rect.h-pad*2-gap)/2
-
-
-local labels=battle.safari
-and {"SNAG","BAIT","ROCK","RUN"}
-or {"FIGHT","POKéMON","BAG","RUN"}
-local options = {
-{index=1, label=labels[1], col=0,row=0},
-{index=2, label=labels[2], col=1,row=0},
-{index=3, label=labels[3], col=0,row=1},
-{index=4, label=labels[4], col=1,row=1},
-}
-
-for _, opt in ipairs(options) do
-local x = rect.x+pad+opt.col*(cellW+gap)
-local y = rect.y+pad+opt.row*(cellH+gap)
-local selected = battle.menuIndex == opt.index
-
-local labelSize=cellH*0.43
-local labelFont=font(labelSize*UI_TEXT_SCALE*GoldCompat.userTextScale())
-local labelH=labelFont and labelFont:getHeight() or labelSize
-local baseLabelY=y+cellH*0.12
-local labelY=clamp(baseLabelY,y+3*u,y+math.max(3*u,cellH-labelH-3*u))
-
-if selected then
-GoldCompat.setUIColor("selection",0.16,0.30,0.42,1)
-roundedRect("fill", x,y,cellW,cellH,10*u)
-GoldCompat.setUIColor("accent",0.95,0.36,0.17,1)
-local indicatorH=clamp(labelH*0.78,8*u,cellH-12*u)
-local indicatorY=clamp(labelY+(labelH-indicatorH)*0.5,
-y+6*u,y+cellH-indicatorH-6*u)
-roundedRect("fill", x+6*u,indicatorY,5*u,indicatorH,2*u)
-printText(opt.label, x+18*u, labelY, labelSize,
-{0.98,0.98,0.96,1}, "center", cellW-28*u)
-else
-g.setColor(0.86,0.87,0.84,1)
-roundedRect("fill", x,y,cellW,cellH,10*u)
-g.setColor(0.97,0.97,0.95,1)
-roundedRect("fill", x+2*u,y+2*u,cellW-4*u,cellH-4*u,8*u)
-printText(opt.label, x+10*u, labelY, labelSize,
-{0.12,0.14,0.16,1}, "center", cellW-20*u)
-end
-end
-end
-
-local function drawSafariBattleRail(battle)
-if not battle then return end
-local safari=(type(battle.safari)=="table" and battle.safari)
-or (battle.game and battle.game.save and type(battle.game.save.safari)=="table"
-and battle.game.save.safari)
-if not safari then return end
-local rect=commandGeometry()
-local u=rect.u or battleMenuScale()
-local h=clamp(27*u,24,48)
-local y=math.max(10,rect.y-h-7*u)
-local g=love.graphics
-g.setColor(0.02,0.03,0.04,0.38)
-roundedRect("fill",rect.x+5,y+5,rect.w,h,9*u)
-GoldCompat.setUIColor("surface",0.045,0.10,0.105,0.96)
-roundedRect("fill",rect.x,y,rect.w,h,9*u)
-GoldCompat.setUIColor("trim",0.30,0.61,0.58,0.98)
-g.setLineWidth(math.max(1,1.2*u))
-roundedRect("line",rect.x,y,rect.w,h,9*u)
-local balls=math.max(0,tonumber(safari.balls) or 0)
-local steps=math.max(0,tonumber(safari.steps) or 0)
-printText("SAFARI ZONE",rect.x+15*u,y+5*u,11*u,{0.48,1.00,0.68,1})
-printText("SAFARI BALLS  "..balls.."     STEPS  "..steps,
-rect.x+rect.w*0.43,y+5*u,10*u,{0.78,0.88,0.83,1},"right",rect.w*0.53)
 end
 
 local function drawDialogue(battle)
@@ -5356,9 +2939,6 @@ local metricSource=(#fullLines>0 and fullLines or lines)
 local rect = GoldCompat.dialogueGeometry()
 local preferred = clamp(rect.h*0.32,22,50)
 local minimum = math.max(18,preferred*0.62)
-
-
-
 
 local preferredFont=font(preferred*UI_TEXT_SCALE*GoldCompat.userTextScale())
 local preferredGlyphH=math.max(1,preferredFont:getHeight())
@@ -5389,7 +2969,6 @@ else
 rect.x=margin
 rect.y=sh-rect.h-margin
 end
-
 
 local contentW = math.max(1, rect.w-60)
 local innerTop = 12
@@ -5428,8 +3007,6 @@ metrics.size,metrics.glyphH,metrics.lineH,metrics.blockH
 if pageComplete and metrics.wrapped then lines=metrics.wrapped end
 local visible=math.min(2,#lines)
 
-
-
 local neededH=blockH+innerTop+innerBottom
 if neededH>rect.h and neededH<=maxRectH then
 rect.h=neededH
@@ -5441,7 +3018,6 @@ end
 drawPanelBase(rect)
 
 local x = rect.x+24
-
 
 local firstY=math.floor(rect.y+innerTop+
 math.max(0,(innerH-blockH)*0.5)+0.5)
@@ -5470,154 +3046,16 @@ end
 g.setColor(1,1,1,1)
 end
 
-
-
-
-
-
-function GoldCompat.moveGeometry()
-local sw, sh = love.graphics.getDimensions()
-local u = battleMenuScale()
-
-local w = clamp(720*u,470,1660)
-local h = clamp(300*u,205,690)
-local margin = clamp(24*u,14,56)
-
-return {
-x = sw - w - margin,
-y = sh - h - margin,
-w = w,
-h = h,
-u = u,
-}
-end
-
 function GoldCompat.moveTypeName(def)
 if not def then return "—" end
 local t = def.type or def.moveType or def.damageType
 return GoldCompat.normalizeTypeLabel(t,"—")
 end
 
-local function moveMaxPP(def, mv)
-if mv and (mv.maxPP or mv.maxPp) then return mv.maxPP or mv.maxPp end
-if def and def.pp then return def.pp end
-return mv and mv.pp or 0
+-- The pixel font has no dots or dashes of its own; they come from the default font instead of showing as boxes.
+function GoldCompat.borrowSigns(f,size)
+if f and f.setFallbacks then pcall(f.setFallbacks,f,love.graphics.newFont(size,"normal")) end
 end
-
-local function drawMoveSelect(battle)
-if not (battle and battle.phase == "moveSelect"
-and battle.player and battle.player.curMoves) then
-return
-end
-
-local rect = GoldCompat.moveGeometry()
-drawPanelBase(rect)
-
-local moves = battle.player.curMoves
-local u = rect.u or battleMenuScale()
-local pad = 16*u
-local gap = 8*u
-local infoH = 50*u
-local listTop = rect.y + pad
-local listBottom = rect.y + rect.h - pad - infoH - 7*u
-local rowH = (listBottom - listTop - gap * 3) / 4
-
-local g = love.graphics
-
-for i = 1, 4 do
-local mv = moves[i]
-local y = listTop + (i - 1) * (rowH + gap)
-local selected = battle.moveIndex == i
-local disabled = battle.player.disabledSlot == i
-local marked = battle.moveSwapIndex == i
-local primarySize=clamp(rowH * 0.40, 16*u, 34*u)
-local primaryFont=font(primarySize*UI_TEXT_SCALE*GoldCompat.userTextScale())
-local primaryH=primaryFont and primaryFont:getHeight() or primarySize
-local primaryY=clamp(y+rowH*0.13,y+3*u,y+math.max(3*u,rowH-primaryH-3*u))
-
-if selected then
-GoldCompat.setUIColor("selection",0.16, 0.30, 0.42, 1)
-roundedRect("fill", rect.x + pad, y, rect.w - pad*2, rowH, 9*u)
-GoldCompat.setUIColor("accent",0.95, 0.36, 0.17, 1)
-local indicatorH=clamp(primaryH*0.78,8*u,rowH-12*u)
-local indicatorY=clamp(primaryY+(primaryH-indicatorH)*0.5,
-y+6*u,y+rowH-indicatorH-6*u)
-roundedRect("fill", rect.x + pad + 6*u, indicatorY, 5*u, indicatorH, 2*u)
-else
-g.setColor(0.86, 0.87, 0.84, 1)
-roundedRect("fill", rect.x + pad, y, rect.w - pad*2, rowH, 9)
-g.setColor(0.97, 0.97, 0.95, 1)
-roundedRect("fill", rect.x + pad + 2*u, y + 2*u,
-rect.w - pad*2 - 4*u, rowH - 4*u, 7*u)
-end
-
-if mv then
-local def = battle.data.moves[mv.id]
-local label = def and def.name or GoldCompat.humanizeIdentifier(mv.id)
-local curPP = mv.pp or 0
-local maxPP = moveMaxPP(def, mv)
-
-local textColor = selected and {0.98,0.98,0.96,1}
-or {0.12,0.14,0.16,1}
-if disabled then
-textColor = selected and {1.00,0.78,0.72,1}
-or {0.62,0.30,0.26,1}
-end
-
-local nameSize = primarySize
-printText(label, rect.x + pad + 18*u, primaryY,
-nameSize, textColor)
-
-local ppText = ("%d / %d"):format(curPP, maxPP)
-printText(ppText, rect.x + rect.w - pad - 138*u, y + rowH*0.15,
-clamp(rowH*0.30, 13*u, 26*u), textColor, "right", 126*u)
-
-if marked then
-printText("MOVE", rect.x + rect.w - pad - 215*u, y + rowH*0.17,
-clamp(rowH*0.25, 11*u, 21*u),
-selected and {0.98,0.84,0.34,1} or {0.64,0.46,0.08,1})
-end
-else
-printText("—", rect.x + pad + 18*u, primaryY,
-primarySize,
-selected and {0.98,0.98,0.96,0.5}
-or {0.35,0.36,0.37,0.55})
-end
-end
-
-local selectedMove = moves[battle.moveIndex]
-if selectedMove then
-local def = battle.data.moves[selectedMove.id]
-local typeText = "TYPE  " .. GoldCompat.moveTypeName(def)
-local ppText = ("PP  %d / %d"):format(
-selectedMove.pp or 0, moveMaxPP(def, selectedMove))
-
-local infoY = rect.y + rect.h - pad - infoH
-g.setColor(0.90,0.91,0.89,1)
-roundedRect("fill", rect.x + pad, infoY, rect.w - pad*2, infoH, 9*u)
-
-printText(typeText, rect.x + pad + 16*u, infoY + 7*u,
-23*u, {0.20,0.22,0.24,1})
-printText(ppText, rect.x + rect.w - pad - 190*u, infoY + 7*u,
-23*u, {0.20,0.22,0.24,1}, "right", 175*u)
-
-if battle.player.disabledSlot == battle.moveIndex then
-printText("DISABLED", rect.x + rect.w/2 - 62*u, infoY + 10*u,
-17*u, {0.70,0.20,0.16,1}, "center", 124*u)
-elseif selectedMove.pp <= 0 then
-printText("NO PP", rect.x + rect.w/2 - 54*u, infoY + 10*u,
-17*u, {0.70,0.20,0.16,1}, "center", 108*u)
-end
-end
-end
-
-
-
-
-
-
-
-
 
 function GoldCompat.owFont(size)
 size = math.max(7, math.floor(size + 0.5))
@@ -5629,6 +3067,7 @@ local fallback = love.graphics.getFont()
 overworldFonts[size] = fallback
 return fallback
 end
+GoldCompat.borrowSigns(f,size)
 if f.setFilter then pcall(f.setFilter, f, "nearest", "nearest") end
 overworldFonts[size] = f
 return f
@@ -5642,7 +3081,6 @@ g.setFont(f)
 
 text = tostring(text or "")
 color = color or {0.08,0.08,0.08,1}
-
 
 x = math.floor(x + 0.5)
 y = math.floor(y + 0.5)
@@ -5659,19 +3097,14 @@ if old then g.setFont(old) end
 g.setColor(1,1,1,1)
 end
 
-
 local function owStatus(mon)
 if (mon.hp or 0) <= 0 then return "FNT" end
 if mon.status then return tostring(mon.status):upper() end
 return nil
 end
 
-
-
-
 function GoldCompat.frlgMenuPanel(x, y, w, h)
 local g = love.graphics
-
 
 g.setColor(0.10,0.16,0.13,0.45)
 g.rectangle("fill", x+2, y+2, w, h)
@@ -5681,7 +3114,6 @@ g.rectangle("fill", x, y, w, h)
 
 g.setColor(0.985,0.982,0.95,1)
 g.rectangle("fill", x+2, y+2, w-4, h-4)
-
 
 g.setColor(1.0,0.995,0.96,1)
 g.rectangle("line", x+3, y+3, w-6, h-6)
@@ -5694,7 +3126,6 @@ local g = love.graphics
 
 g.setColor(0.13,0.13,0.12,1)
 g.rectangle("fill", x, y, w, h)
-
 
 g.setColor(0.86,0.86,0.82,1)
 g.rectangle("line", x+0.5, y+0.5, w-1, h-1)
@@ -5709,10 +3140,6 @@ local function installMartUI()
 if martUIPatched then return end
 martUIPatched=true
 
-
-
-
-
 if ShopMenu and type(ShopMenu.new)=="function"
 and not ShopMenu.__colosseumMartRootPatched then
 ShopMenu.__colosseumMartRootPatched=true
@@ -5722,10 +3149,6 @@ local menu=nativeShopNew(game,stock,onQuit,...)
 if menu then
 menu.__gen3uiShopMain=true
 if featureEnabled("revampedPokeMartUI") then menu.isOpaque=false end
-
-
-
-
 if GoldCompat.generation=="gen1" and menu.items and menu.items[2] then
 local sellRow=menu.items[2]
 local nativeSellSelect=sellRow.onSelect
@@ -5742,48 +3165,9 @@ return menu
 end
 end
 
-
 QuantityBox.isOpaque=false
 
-
-
-
-
-if not QuantityBox.__gen3uiPCItemNewPatched then
-QuantityBox.__gen3uiPCItemNewPatched=true
-local originalQuantityNew=QuantityBox.new
-QuantityBox.new=function(game,opts)
-local box=originalQuantityNew(game,opts)
-if GoldCompat.itemPcPresentationEnabled() and pcItemListStateInStack(game) then
-box.__gen3uiPCItemQuantity=true
 end
-return box
-end
-end
-
-local originalQuantityDraw=QuantityBox.draw
-QuantityBox.draw=function(self)
-if self.__gen3uiShopSellQuantity and featureEnabled("revampedPokeMartUI") then
-return
-end
-local pcItems=pcItemListStateInStack(self.game)
-if GoldCompat.itemPcPresentationEnabled() and pcItems then
-self.__gen3uiPCItemQuantity=true
-return
-end
-
-local shop=shopStateInStack(self.game)
-if featureEnabled("revampedPokeMartUI")
-and shop and shop.__gen3uiShopList then
-self.__gen3uiShopQuantity=true
-State.activeShopQuantity=self
-return
-end
-if State.activeShopQuantity==self then State.activeShopQuantity=nil end
-return originalQuantityDraw(self)
-end
-end
-
 
 local GEN1_BAG_POCKETS={
 {id="ITEM",label="ITEMS"},
@@ -5801,6 +3185,7 @@ if def and def.keyItem then return "KEY_ITEM" end
 return "ITEM"
 end
 
+GoldCompat.gen1BagPocketFor=gen1BagPocketFor
 local function gen1BagRowsForPocket(list,pocketId)
 local game=list and list.game
 local save=game and game.save
@@ -5826,9 +3211,6 @@ if not list then return end
 local pocket=GEN1_BAG_POCKETS[list.__gen3uiBagPocketIndex or 1]
 or GEN1_BAG_POCKETS[1]
 local rows=gen1BagRowsForPocket(list,pocket.id)
-
-
-
 
 list.__gen3uiBagViewRows=rows
 
@@ -5907,22 +3289,8 @@ end
 local function gen1BagDescription(list)
 local row=gen1BagViewSelected(list)
 if not row then return "Choose an item." end
-local game=list.game
-local def=game and game.data and game.data.items and game.data.items[row.value]
-if def and def.machine then
-local move=game.data.moves and game.data.moves[def.machine.move]
-return "Teaches "..tostring((move and move.name)
-or GoldCompat.humanizeIdentifier(def.machine.move) or "a move").."."
+return GoldCompat.itemDescription(list.game,row.value)
 end
-if def and (def.description or def.desc) then
-return tostring(def.description or def.desc)
-end
-local pocket=gen1BagPocketFor(game,row.value)
-if pocket=="BALL" then return "Used to catch wild POKéMON." end
-if pocket=="KEY_ITEM" then return "An important KEY ITEM." end
-return "Choose an item."
-end
-
 
 function GoldCompat.gen1BagUseMachine(list,id)
 local game=list and list.game
@@ -5959,8 +3327,9 @@ local taughtMove=payload
 local taughtDef=game.data.moves[taughtMove]
 local function markTaught()
 pcall(function()
-require("src.world.PikachuFollower")
-.modifyHappiness(game.save,"USEDTMHM",mon)
+local Follower=require("src.world.PikachuFollower")
+local grow=Follower.modifyHappiness or nil
+if grow then grow(game.save,"USEDTMHM",mon) end
 end)
 end
 local function consumeTM()
@@ -6011,7 +3380,8 @@ visibleRows=6,
 function adapter:pocket() return pocket end
 function adapter:description()
 if list.__gen3uiShopSellBag then
-return list.__gen3uiShopSellMessage or "Choose an item to sell."
+return (list.__gen3uiShopSellMessage or "Choose an item to sell.")
+.." You have ¥"..tostring(tonumber(list.game.save.money) or 0).."."
 end
 return gen1BagDescription(list)
 end
@@ -6032,15 +3402,13 @@ if def and def.machine then
 local move=list.game.data.moves and list.game.data.moves[def.machine.move]
 out.teaches=(move and move.name)
 or GoldCompat.humanizeIdentifier(def.machine.move)
-out.showCount=false
+out.showCount=tostring(row.value):sub(1,2)~="HM"
 end
 
 adapter.rows[#adapter.rows+1]=out
 end
 return adapter
 end
-
-
 
 GoldCompat.openGen1MartSellBag=function(game)
 if not (game and game.stack and game.save) then return end
@@ -6069,8 +3437,6 @@ list.items=rebuilt
 list.index=math.max(1,math.min(list.index or 1,math.max(1,#rebuilt)))
 end
 
-
-
 list.onSelectKey=nil
 list.onChoose=function(item)
 if not item then return end
@@ -6094,8 +3460,10 @@ return
 end
 local total=unit*qty
 list.__gen3uiShopSellMessage=("I can pay you ¥%d for that."):format(total)
+list.__gen3uiShopSellPending={n=qty,max=maxQty,unit=unit}
 local choice
 choice=ChoiceBox.new(game,function(yes)
+list.__gen3uiShopSellPending=nil
 if not yes then
 list.__gen3uiShopSellMessage="Choose an item to sell."
 return
@@ -6130,19 +3498,12 @@ local function installOverworldUI(mod)
 if overworldUIPatched then return end
 overworldUIPatched = true
 
-
-
 local originalStartNew = StartMenu.new
 StartMenu.new = function(game,...)
 local menu = originalStartNew(game,...)
 menu.__gen3uiStart = true
 menu.__gen3uiNativeOpaque=menu.isOpaque
 if featureEnabled("revampedOverworldMenus") then menu.isOpaque=false end
-
-
-
-
-
 
 local nativeStartInstanceDraw=rawget(menu,"draw")
 if type(nativeStartInstanceDraw)=="function" then
@@ -6157,9 +3518,6 @@ self.isOpaque=self.__gen3uiNativeOpaque
 return nativeStartInstanceDraw(self,...)
 end
 end
-
-
-
 
 local normalItems=menu.items
 local normalMaxVisible=menu.maxVisible
@@ -6199,8 +3557,6 @@ menu.scroll=normalScroll or 0
 menu:clampScroll()
 end
 
-
-
 for _,entry in ipairs(normalItems) do
 if entry.__gen3uiUIEntry or tostring(entry.label or ""):upper()=="UI" then
 entry.keepOpen=true
@@ -6221,8 +3577,6 @@ end
 leaveUISettings()
 return
 end
-
-
 
 baseUpdate(self,dt)
 return
@@ -6259,38 +3613,6 @@ State.activeStartMenu = self
 return
 end
 
-if featureEnabled("revampedPokeMartUI")
-and self.__gen3uiShopMain
-and not self.__gen3uiMartRenderFailed then
-State.activeShopMenu=self
-return
-elseif self.__gen3uiShopMain and self.__gen3uiMartRenderFailed then
-return originalMenuDraw(self)
-end
-
-if featureEnabled("revampedPokemonPC") then
-if self.__gen3uiPCItemRoot and GoldCompat.itemPcPresentationEnabled() then
-State.activePCMenu=self
-State.activePCAccessMenu=nil
-State.activePCActionMenu=nil
-return
-elseif self.__gen3uiPCAccess then
-State.activePCAccessMenu=self
-State.activePCMenu=nil
-State.activePCActionMenu=nil
-return
-elseif self.__gen3uiPCMain then
-State.activePCMenu=self
-State.activePCAccessMenu=nil
-State.activePCActionMenu=nil
-return
-elseif self.__gen3uiPCAction then
-State.activePCActionMenu=self
-return
-end
-end
-
-
 if GoldCompat.bagPresentationEnabled() then
 local bag = bagStateForMenu(self.game)
 if bag then
@@ -6300,10 +3622,7 @@ end
 end
 
 State.activeBagActionMenu = nil
-State.activeShopMenu = nil
-State.activeShopList = nil
-State.activeShopQuantity = nil
-if GoldCompat.strictNativeUiEnabled() then
+if GoldCompat.genericMenusEnabled(self) then
 self.isOpaque=false
 State.activeGenericMenu=self
 return
@@ -6311,25 +3630,6 @@ end
 if State.activeGenericMenu==self then State.activeGenericMenu=nil end
 return originalMenuDraw(self)
 end
-
-
-
-
-if not ChoiceBox.__gen3uiPCItemChoicePatched then
-ChoiceBox.__gen3uiPCItemChoicePatched=true
-local originalPCItemChoiceDraw=ChoiceBox.draw
-ChoiceBox.draw=function(self,...)
-local under=pcItemListStateInStack(self.game)
-if GoldCompat.itemPcPresentationEnabled() and under then
-self.__gen3uiPCItemChoice=true
-return
-end
-self.__gen3uiPCItemChoice=nil
-return originalPCItemChoiceDraw(self,...)
-end
-end
-
-
 
 local dexEntryOK,DexEntryMenu=pcall(require,"src.ui.DexEntryMenu")
 if dexEntryOK and DexEntryMenu and DexEntryMenu.new
@@ -6356,10 +3656,6 @@ end
 end
 return entry
 end
-
-
-
-
 
 if DexEntryMenu.update and not DexEntryMenu.__colosseumStarterUpdateWrapped then
 DexEntryMenu.__colosseumStarterUpdateWrapped=true
@@ -6390,7 +3686,6 @@ end
 end
 end
 
-
 local originalBagNew = BagMenu.new
 BagMenu.new = function(game, opts)
 local list = originalBagNew(game, opts)
@@ -6403,10 +3698,7 @@ list.__gen3uiBagPocketIndex=1
 list.__gen3uiBagViewIndex=1
 list.__gen3uiBagViewScroll=0
 
-
-
 list.pageJump=false
-
 
 list.__gen3uiBagRepeatDelay=list.repeatDelay or 16
 list.__gen3uiBagRepeatRate=list.repeatRate or 4
@@ -6425,7 +3717,6 @@ local id=selectedViewId(self)
 local nativeIndex=gen1BagNativeIndexForId(self,id)
 if nativeIndex then
 self.index=nativeIndex
-
 
 local nativeRows=self.rows or 7
 if self.index-(self.scroll or 0)>nativeRows then
@@ -6457,9 +3748,6 @@ local preserve=selectedViewId(self)
 gen1BagRefresh(self,preserve)
 
 if not input then return end
-
-
-
 
 local leftEdge=input:wasPressed("left")
 local rightEdge=input:wasPressed("right")
@@ -6500,11 +3788,6 @@ end)
 return
 end
 
-
-
-
-
-
 local moved=false
 if input:wasPressed("up") then
 moved=moveView(self,"up")
@@ -6515,8 +3798,6 @@ moved=moveView(self,"down")
 self.__gen3uiBagViewHoldDir="down"
 self.__gen3uiBagViewHoldFrames=0
 elseif self.keyRepeat then
-
-
 
 local dir=self.__gen3uiBagViewHoldDir
 if dir and input:isDown(dir) then
@@ -6538,18 +3819,11 @@ self.__gen3uiBagViewHoldFrames=0
 end
 if moved then return end
 
-
-
-
-
-
 if input:wasPressed("a") then
 local visualRow=gen1BagViewSelected(self)
 local selectedId=visualRow and visualRow.value or nil
 local selectedDef=selectedId and self.game and self.game.data
 and self.game.data.items and self.game.data.items[selectedId]
-
-
 
 if selectedDef and selectedDef.machine and not self.__gen3uiShopSellBag then
 if not self.noSound and self.game and self.game.data then
@@ -6560,11 +3834,6 @@ end
 GoldCompat.gen1BagUseMachine(self,selectedId)
 return
 end
-
-
-
-
-
 
 local _,nativeIndex=syncNativeSelection(self)
 if type(self.onChoose)=="function" and selectedId then
@@ -6584,7 +3853,6 @@ self.game.save.inventory[selectedId]) or 1),
 return
 end
 
-
 if nativeIndex then return nativeUpdate(self,dt) end
 return
 elseif input:wasPressed("select") then
@@ -6597,8 +3865,6 @@ elseif input:wasPressed("b") then
 
 return nativeUpdate(self,dt)
 end
-
-
 
 end
 
@@ -6620,20 +3886,6 @@ if State.activePPMoveList==self then State.activePPMoveList=nil end
 return originalListDraw(self)
 end
 
-if self.__gen3uiShopList then
-if self.__gen3uiMartRenderFailed then
-return originalListDraw(self)
-end
-if featureEnabled("revampedPokeMartUI") then
-State.activeShopList=self
-State.activeBagMenu=nil
-State.activePCList=nil
-return
-end
-State.activeShopList=nil
-return originalListDraw(self)
-end
-
 if self.__gen3uiPokedex then
 if not featureEnabled("revampedPokedex")
 or self.__gen3uiPokedexRenderFailed then
@@ -6642,44 +3894,16 @@ return originalListDraw(self)
 end
 DexUI.active=self
 State.activeBagMenu=nil
-State.activePCList=nil
 return
 end
 
-if self.__gen3uiPCItemList then
-if GoldCompat.itemPcPresentationEnabled() then
-State.activePCList=self
-State.activeBagMenu=nil
-return
-end
-State.activePCList=nil
-return originalListDraw(self)
-end
-
-if self.__gen3uiPCList then
-if featureEnabled("revampedPokemonPC") then
-State.activePCList=self
-State.activeBagMenu=nil
-return
-end
-State.activePCList=nil
-return originalListDraw(self)
-end
-
-if not GoldCompat.bagPresentationEnabled() then
-State.activeBagMenu=nil
-return originalListDraw(self)
-end
-
-if self.__gen3uiBag then
+if self.__gen3uiBag and GoldCompat.bagPresentationEnabled() then
 State.activeBagMenu=self
-State.activePCList=nil
 return
 end
 
 State.activeBagMenu=nil
-State.activePCList=nil
-if GoldCompat.strictNativeUiEnabled() then
+if not self.__gen3uiBag and GoldCompat.genericMenusEnabled(self) then
 self.isOpaque=false
 State.activeGenericList=self
 return
@@ -6687,8 +3911,6 @@ end
 if State.activeGenericList==self then State.activeGenericList=nil end
 return originalListDraw(self)
 end
-
-
 
 local SummaryMenu = require("src.ui.SummaryMenu")
 local originalSummaryNew = SummaryMenu.new
@@ -6702,9 +3924,6 @@ local self=originalSummaryNew(...)
 if self then
 local enabled=GoldCompat.pokemonPresentationEnabled()
 self.isOpaque=enabled and false or originalSummaryOpaque
-
-
-
 
 self.__gen3uiColosseumSummary=enabled and true or nil
 end
@@ -6723,12 +3942,7 @@ end
 
 SummaryMenu.update = function(self,dt)
 
-
-
 if GoldCompat.pokemonPresentationEnabled() then self.isOpaque=false end
-
-
-
 
 if GoldCompat.pokemonPresentationEnabled()
 and self.game and self.mon and self.game.input then
@@ -6749,9 +3963,12 @@ elseif input:wasPressed("right") then
 self.page=(math.max(1,tonumber(self.page) or 1)%3)+1
 self.__colosseumTmPage=1
 return
-elseif input:wasPressed("select") and self.page==2
+elseif (input:wasPressed("a") or input:wasPressed("start")) and self.page==2
 and GoldCompat.moveManagerPresentationEnabled() then
 GoldCompat.openMoveManager(self)
+return
+elseif input:wasPressed("select") and self.page==2 then
+self.__colosseumLearnPage=(tonumber(self.__colosseumLearnPage) or 0)+1
 return
 elseif input:wasPressed("select") and self.page==3 then
 local pages=math.max(1,tonumber(self.__colosseumTmPages) or 1)
@@ -6784,9 +4001,6 @@ if nextMon then
 self.mon=nextMon
 self.__colosseumTmPage=1
 
-
-
-
 pcall(function()
 require("src.core.Sound").playCry(self.game.data,nextMon.species)
 end)
@@ -6802,9 +4016,6 @@ end
 return originalSummaryUpdate(self,dt)
 end
 
-
-
-
 local originalPartyNew = PartyMenu.new
 local originalPartyUpdate = PartyMenu.update
 PartyMenu.new = function(game, opts)
@@ -6816,7 +4027,6 @@ end
 local party = originalPartyNew(game, opts)
 
 if featureEnabled("colosseumPokemonMenu") then
-
 
 party.isOpaque=false
 party.__gen3uiColosseumParty=true
@@ -6867,9 +4077,6 @@ or input:wasPressed("up") and "up"
 or input:wasPressed("down") and "down"
 if not direction then return originalPartyUpdate(self,dt) end
 
-
-
-
 local pressed=input.pressed or {}
 local saved={
 left=pressed.left,right=pressed.right,
@@ -6887,11 +4094,8 @@ if self.game then self.game.partyMenuSavedIndex=self.index end
 return result
 end
 
-
-
 local originalMoveLearnNew = MoveLearnMenu.new
 MoveLearnMenu.new = function(game, mon, newMoveId, onDone)
-
 
 local menu = originalMoveLearnNew(game, mon, newMoveId, onDone)
 if State.activeTMParty and menu and menu.mon and canIntegrateMoveLearn(game, menu) then
@@ -6899,9 +4103,6 @@ State.activeTMPromptFlow = menu
 end
 return menu
 end
-
-
-
 
 local originalMoveLearnUpdate = MoveLearnMenu.update
 MoveLearnMenu.update = function(self,dt)
@@ -6920,9 +4121,6 @@ end
 return originalMoveLearnUpdate(self,dt)
 end
 
-
-
-
 local originalMoveLearnDraw = MoveLearnMenu.draw
 MoveLearnMenu.draw = function(self)
 if canIntegrateMoveLearn(self.game, self) then
@@ -6932,8 +4130,6 @@ State.activeMoveLearn = self
 return
 end
 end
-
-
 
 local battle=battleStateInStack(self.game)
 if GoldCompat.battlePresentationEnabledFor(battle)
@@ -6953,8 +4149,6 @@ State.activeBattleMoveParty=nil
 end
 return originalMoveLearnDraw(self)
 end
-
-
 
 local originalPartyDraw = PartyMenu.draw
 PartyMenu.draw = function(self)
@@ -6976,7 +4170,7 @@ if self.__gen3uiItemTarget or self.__gen3uiKeepTMBackground then
 State.activeItemTargetParty = self
 end
 end
-local StatBox=BattleState.StatBox
+local StatBox=BattleState.StatBox or nil
 if StatBox and StatBox.draw and not StatBox.__gen3uiWrapped then
 StatBox.__gen3uiWrapped=true
 local originalStatDraw=StatBox.draw
@@ -6991,9 +4185,6 @@ end
 State.activeBattleStatBox=self
 State.activeBattle=battle
 
-
-
-
 local g=love.graphics
 local s=self.mon.stats or {}
 local def=battle.data and battle.data.pokemon
@@ -7006,7 +4197,6 @@ local ok,value=pcall(battle.wideLayout,battle)
 wide=ok and value or false
 end
 
-
 local canvasW=wide and 304 or 160
 local w,h=84,56
 local x=canvasW-w-14
@@ -7014,23 +4204,16 @@ local y=144-h-14
 
 g.push("all")
 
-
 g.setColor(0.10,0.10,0.09,1)
 g.rectangle("fill",x,y,w,h)
-
 
 g.setColor(0.98,0.965,0.90,1)
 g.rectangle("fill",x+2,y+2,w-4,h-4)
 
-
 g.setColor(0.66,0.50,0.20,1)
 g.rectangle("line",x+3,y+3,w-6,h-6)
 
-
-
 g.setColor(0.08,0.08,0.07,1)
-
-
 
 local title=tostring(name or "POKéMON")
 local titleMaxW=w-12
@@ -7045,7 +4228,6 @@ g.pop()
 else
 EngineFont.draw(title,x+6,y+6)
 end
-
 
 local levelTag="Lv."..tostring(self.mon.level or "?")
 local levelW=#levelTag*8 + 10
@@ -7086,49 +4268,14 @@ local value=("%3d"):format(row[2])
 EngineFont.draw(value,x+w-7-(#value*8),yy)
 end
 
-
-
 g.setColor(1,1,1,1)
 g.pop()
 end
 end
 
-
-
-
-for _,spec in ipairs({
-{"src.ui.TownMap","activeTownMap","revampedOverworldMenus"},
-{"src.ui.PicBox","activePicBox","revampedOverworldMenus"},
-{"src.ui.Diploma","activeDiploma","revampedPokedex"},
-{"src.ui.HallOfFame","activeHallOfFame","revampedOverworldMenus"},
-{"src.ui.BindingsMenu","activeBindings","revampedOptionsUI"},
-{"src.ui.QuarantineReport","activeQuarantine","revampedOverworldMenus"},
-}) do
-local ok,cls=pcall(require,spec[1])
-if ok and cls and type(cls.draw)=="function" and not cls.__colosseumStrictWrapped then
-cls.__colosseumStrictWrapped=true
-cls.__colosseumOriginalDraw=cls.draw
-local key=spec[2]
-if type(cls.new)=="function" then
-cls.__colosseumOriginalNew=cls.new
-cls.new=function(...)
-local obj=cls.__colosseumOriginalNew(...)
-if obj and GoldCompat.strictNativeUiEnabled() then
-obj.isOpaque=false
-end
-return obj
-end
-end
-cls.draw=function(self,...)
-if GoldCompat.strictNativeUiEnabled() then
-self.isOpaque=false
-State[key]=self
-return
-end
-if State[key]==self then State[key]=nil end
-return cls.__colosseumOriginalDraw(self,...)
-end
-end
+for _,spec in ipairs({{"src.ui.TownMap","town-map"},{"src.ui.PicBox","pic-box"},{"src.ui.Diploma","diploma"},
+{"src.ui.HallOfFame","hall-of-fame"},{"src.ui.LeaguePC","hall-of-fame"},{"src.ui.BindingsMenu","bindings"},{"src.ui.QuarantineReport","quarantine"}}) do
+GoldCompat.patchFlowClass(spec[1],spec[2])
 end
 
 if mod and mod.log then
@@ -7138,17 +4285,11 @@ end)
 end
 end
 
-
-
-
-
-
 local function uiTopState(game, state)
 if not (game and game.stack and game.stack.states and state) then return false end
 local top = (game.stack.top and game.stack:top()) or game.stack.states[#game.stack.states]
 return top == state
 end
-
 
 local function findBagStateInStack(game)
 return bagStateForMenu(game)
@@ -7165,10 +4306,6 @@ local raw = math.min(sw / 160, sh / 144)
 local scale = math.floor(raw)
 if scale < 1 then scale = raw end
 
-
-
-
-
 if boxScale>1 then
 scale=math.min(scale*boxScale,raw*1.14)
 else
@@ -7181,19 +4318,10 @@ GoldCompat.__finalCanvasCache={key=key,ox=ox,oy=oy,scale=scale}
 return ox, oy, scale
 end
 
-
-
-
 GoldCompat.__runoffContext={g=love.graphics,setUIColor=GoldCompat.setUIColor}
 local function drawColosseumRunoffPanel(...)
 return modRef.exports.uiPresentation.runoffPanel(GoldCompat.__runoffContext,...)
 end
-local function drawColosseumRunoffSelection(...)
-return modRef.exports.uiPresentation.runoffSelection(GoldCompat.__runoffContext,...)
-end
-
-
-
 
 local function safeFullCanvas(marginPx)
 local sw,sh=love.graphics.getDimensions()
@@ -7204,9 +4332,6 @@ local key=tostring(sw)..":"..tostring(sh)..":"..tostring(margin)..":"
 ..tostring(rail)..":"..tostring(boxScale)
 local cached=GoldCompat.__safeFullCanvasCache
 if cached and cached.key==key then return cached.ox,cached.oy,cached.scale end
-
-
-
 
 local raw=math.min((sw-margin*2)/(160+rail*2),(sh-margin*2)/144)
 local base=math.floor(math.min(sw/160,sh/144))
@@ -7225,6 +4350,7 @@ local sx = math.floor(ox + lx*sc + 0.5)
 local sy = math.floor(oy + ly*sc + 0.5)
 local pxSize = math.max(4, math.floor(logicalSize*sc + 0.5))
 local pxWidth = logicalWidth and math.floor(logicalWidth*sc + 0.5) or nil
+sy=sy+modRef.exports.uiStyle.lift(font(math.max(4,pxSize*UI_TEXT_SCALE*GoldCompat.userTextScale())),pxSize*UI_TEXT_SCALE)
 
 love.graphics.push("all")
 love.graphics.origin()
@@ -7240,9 +4366,6 @@ local pxSize = math.max(4, math.floor(logicalSize*sc + 0.5))
 return GoldCompat.measureFontWidth(font(pxSize*UI_TEXT_SCALE*GoldCompat.userTextScale()),text) / math.max(sc,0.001)
 end
 
-
-
-
 local function finalTextFitted(text,lx,ly,preferred,minSize,color,ox,oy,sc,align,width,maxHeight)
 text=tostring(text or "")
 local size=preferred
@@ -7250,7 +4373,7 @@ local function tooLarge(candidate)
 if finalTextWidth(text,candidate,sc)>width-1 then return true end
 if maxHeight then
 local pxSize=math.max(4,math.floor(candidate*sc+0.5))
-local logicalH=font(pxSize*UI_TEXT_SCALE*GoldCompat.userTextScale()):getHeight()
+local logicalH=modRef.exports.uiStyle.lineHeight(font(pxSize*UI_TEXT_SCALE*GoldCompat.userTextScale()))
 / math.max(sc,0.001)
 if logicalH>maxHeight then return true end
 end
@@ -7261,7 +4384,6 @@ size=size-0.10
 end
 finalText(text,lx,ly,math.max(minSize,size),color,ox,oy,sc,align,width)
 end
-
 
 local function drawShopPanel(x,y,w,h,selected)
 local g=love.graphics
@@ -7280,10 +4402,6 @@ local function shopMoney(game)
 return tonumber(game and game.save and game.save.money) or 0
 end
 
-
-
-
-
 function GoldCompat.machineMoveName(game,itemId,itemDef)
 local items=game and game.data and game.data.items
 local def=itemDef or (items and items[itemId])
@@ -7296,72 +4414,9 @@ name=tostring(name or "")
 return name~="" and name or nil
 end
 
-local function drawShopMainFinal(game,state)
-local g=love.graphics
-local ox,oy,sc=finalCanvas()
-local items=state.items or {}
-local count=#items
-if count<1 then return end
-
-
-
-local rowH=13
-local w=64
-local h=count*rowH+20
-local x=92
-local y=math.max(5,math.floor((144-h)/2))
-
-g.push("all")
-g.translate(ox,oy)
-g.scale(sc,sc)
-
-g.setColor(0.05,0.05,0.05,0.35)
-g.rectangle("fill",x+2,y+2,w,h)
-g.setColor(0.08,0.08,0.07,1)
-g.rectangle("fill",x,y,w,h)
-g.setColor(0.99,0.985,0.95,1)
-g.rectangle("fill",x+2,y+2,w-4,h-4)
-drawUnifiedBorder(x,y,w,h,0)
-
-g.setColor(0.10,0.10,0.09,1)
-g.rectangle("fill",x+4,y+4,w-8,11)
-
-for i,item in ipairs(items) do
-local yy=y+17+(i-1)*rowH
-if i==(state.index or 1) then
-g.setColor(0.10,0.10,0.09,1)
-g.rectangle("fill",x+4,yy,w-8,rowH-1)
-end
-end
-g.pop()
-
-finalText("POKé MART",x+8,y+5,4.15,{1,1,1,1},ox,oy,sc)
-
-for i,item in ipairs(items) do
-local yy=y+17+(i-1)*rowH
-local selected=i==(state.index or 1)
-local label=tostring(item.label or "")
-if label:upper()=="QUIT" then label="EXIT" end
-finalTextFitted(label,x+9,yy+1,4.25,2.35,
-selected and {1,1,1,1} or {0.05,0.05,0.05,1},
-ox,oy,sc,"left",w-18,rowH-3)
-end
-end
-
-function GoldCompat.shopFirstVisible(state)
-local rows=5
-local n=#(state.items or {})
-local selected=math.max(1,math.min(state.index or 1,math.max(1,n)))
-local first=math.max(1,selected-rows+1)
-if n>rows then first=math.min(first,n-rows+1) end
-return first,selected,rows
-end
-
 function GoldCompat.cleanItemDescription(desc)
 desc=tostring(desc or "")
 desc=desc:gsub("\r\n","\n"):gsub("\r","\n")
-
-
 
 desc=desc:gsub("([%a]+)%-<NEXT>%-?([%a]+)",function(a,b)
 if b:lower()=="type" then return a.."-"..b end
@@ -7373,7 +4428,6 @@ desc=desc:gsub("%s+"," ")
 desc=desc:gsub("%s+([%.,!%?;:])","%1")
 desc=desc:gsub("^%s+",""):gsub("%s+$","")
 
-
 if desc:match("%s*%(HOLD%)%s*$") then
 desc=desc:gsub("%s*%(HOLD%)%s*$","")
 desc=desc:gsub("[%s%.]+$","")
@@ -7383,200 +4437,26 @@ end
 return desc
 end
 
-local function drawShopListFinal(game,state)
-
-
-
-local title=tostring(state.title or "SHOP"):upper()
-if title=="SELL" then
-return drawShopSellBagFinal(game,state)
-end
-
-local ox,oy,sc=finalCanvas()
-local g=love.graphics
-local first,selected,rows=GoldCompat.shopFirstVisible(state)
-local visible=0
-for row=1,rows do if state.items and state.items[first+row-1] then visible=visible+1 end end
-visible=math.max(1,visible)
-
-local rowH=13
-local x=63
-local y=14
-local w=92
-
-
-local h=22+visible*rowH+7
-
-g.push("all")
-g.translate(ox,oy)
-g.scale(sc,sc)
-g.setColor(0.01,0.02,0.02,0.34)
-roundedRect("fill",x+2,y+2,w,h,6)
-GoldCompat.setUIColor("surface",0.025,0.065,0.068,0.94)
-roundedRect("fill",x,y,w,h,6)
-GoldCompat.setUIColor("trim",0.38,0.58,0.56,0.96)
-roundedRect("line",x,y,w,h,6)
-
-GoldCompat.setUIColor("surface",0.015,0.035,0.036,0.98)
-roundedRect("fill",x+5,y+5,w-10,13,4)
-
-for row=1,visible do
-local idx=first+row-1
-local yy=y+22+(row-1)*rowH
-if idx==selected then
-GoldCompat.setUIColor("selection",0.64,0.13,0.075,0.92)
-roundedRect("fill",x+5,yy-1,w-10,rowH-1,4)
-end
-end
-g.pop()
-
-finalText("POKé MART — BUY",x+9,y+7,3.55,{0.72,0.92,0.85,1},ox,oy,sc)
-local money=("¥%d"):format(shopMoney(game))
-local mw=finalTextWidth(money,3.45,sc)
-finalText(money,x+w-8-mw,y+7,3.45,{0.72,0.92,0.85,1},ox,oy,sc)
-
-for row=1,visible do
-local idx=first+row-1
-local item=state.items and state.items[idx]
-if item then
-local yy=y+22+(row-1)*rowH
-local selectedRow=idx==selected
-local machineMove=GoldCompat.machineMoveName(game,item.value)
-local labelWidth=machineMove and 22 or 54
-finalTextFitted(tostring(item.label or ""),x+10,yy+1,3.7,2.25,
-selectedRow and {1,1,1,1} or {0.73,0.86,0.81,1},
-ox,oy,sc,"left",labelWidth,rowH-2)
-if machineMove then
-finalTextFitted(machineMove,x+33,yy+1,2.55,1.65,
-selectedRow and {0.94,1.00,0.95,1} or {0.50,0.73,0.66,1},
-ox,oy,sc,"left",31,rowH-2)
-end
-if item.right then
-local right=tostring(item.right)
-finalTextFitted(right,x+w-32,yy+1,3.20,2.10,
-selectedRow and {1,1,1,1} or {0.58,0.76,0.70,1},
-ox,oy,sc,"right",23,rowH-2)
-end
-end
-end
-
-
-
-
-local footer=GoldCompat.cleanItemDescription(state.footer or "")
-if footer=="" then footer="Select an item." end
-local dx,dy,dw,dh=x,y+h+3,w,25
-
-g.push("all")
-g.translate(ox,oy)
-g.scale(sc,sc)
-g.setColor(0.01,0.02,0.02,0.30)
-roundedRect("fill",dx+2,dy+2,dw,dh,5)
-GoldCompat.setUIColor("surface",0.025,0.065,0.068,0.92)
-roundedRect("fill",dx,dy,dw,dh,5)
-GoldCompat.setUIColor("trim",0.38,0.58,0.56,0.96)
-roundedRect("line",dx,dy,dw,dh,5)
-GoldCompat.setUIColor("surface",0.015,0.035,0.036,0.96)
-roundedRect("fill",dx+5,dy+5,dw-10,dh-10,3)
-g.pop()
-
-local pages=TextBox.paginate(footer,28)
-local lines=(pages and pages[1]) or {}
-for i=1,math.min(2,#lines) do
-finalTextFitted(tostring(lines[i]),dx+8,dy+6+(i-1)*8,2.65,1.95,
-{0.84,0.94,0.90,1},ox,oy,sc,"left",dw-16,8)
-end
-end
-
-function GoldCompat.drawShopQuantityFinal(game,shop,qty)
-if shop.__gen3uiShopSell then
-drawShopSellBagFinal(game,shop)
-else
-drawShopListFinal(game,shop)
-end
-local ox,oy,sc=finalCanvas()
-local g=love.graphics
-g.push("all"); g.translate(ox,oy); g.scale(sc,sc)
-drawShopPanel(83,73,68,28,true)
-g.pop()
-
-finalText("HOW MANY?",90,78,3.2,{0.28,0.27,0.23,1},ox,oy,sc)
-finalText(("×%02d"):format(qty.qty or 1),91,87,5.0,{0.06,0.06,0.06,1},ox,oy,sc)
-if qty.unitPrice then
-local total=(qty.qty or 1)*qty.unitPrice
-local amount=("¥%d"):format(total)
-local aw=finalTextWidth(amount,4.6,sc)
-finalText(amount,144-aw,87,4.6,{0.06,0.06,0.06,1},ox,oy,sc)
-end
-end
-
 function GoldCompat.drawStartFinal(game, state)
 return GoldCompat.sharedMenus().start(game,state)
 end
 
-
 function GoldCompat.drawBagActionFinal(game, state)
-local g = love.graphics
-local ox,oy,sc = finalCanvas()
-
-local items = state.items or {}
-local count = #items
-if count < 1 then return end
-
-local rowH = 12
-local w = 48
-local h = count*rowH + 8
-local x = 107
-local y = math.max(5, 105 - h)
-
-g.push("all")
-g.translate(ox,oy)
-g.scale(sc,sc)
-
-g.setColor(0.01,0.02,0.02,0.35)
-roundedRect("fill",x+2,y+2,w,h,6)
-GoldCompat.setUIColor("surface",0.025,0.065,0.068,0.78)
-roundedRect("fill",x,y,w,h,6)
-GoldCompat.setUIColor("trim",0.38,0.58,0.56,0.96)
-roundedRect("line",x,y,w,h,6)
-
-for i=1,count do
-local ry = y + 4 + (i-1)*rowH
-if i == (state.index or 1) then
-GoldCompat.setUIColor("selection",0.64,0.13,0.075,0.90)
-roundedRect("fill",x+4,ry,w-8,rowH-1,4)
+GoldCompat.dialogueRect=nil
+local labels={}
+for i,item in ipairs(state.items or {}) do
+labels[i]=type(item)=="table" and tostring(item.label or item.text or "") or tostring(item)
 end
-end
-
-g.pop()
-
-for i=1,count do
-local item = items[i]
-local label = item and (item.label or item.text or tostring(item)) or ""
-local ry = y + 4 + (i-1)*rowH
-local selected = i == (state.index or 1)
-
-finalText(label,x+9,ry+1,5,
-selected and {1,1,1,1} or {0.04,0.04,0.04,1},
-ox,oy,sc)
-end
+return GoldCompat.drawSharedChoices(labels,state.index or 1)
 end
 
 local function drawBagFinal(game, state)
 if GoldCompat.generation=="gen1"
 and state and state.__gen3uiCategorizedBag
 and GoldCompat.drawGoldPack then
-local result=GoldCompat.drawGoldPack(gen1BagGoldAdapter(state),
-love.graphics.getWidth(),love.graphics.getHeight(),false)
-if state.__gen3uiShopSellBag then
-local ox,oy,sc=finalCanvas()
-finalText("POKé MART — SELL",5,8,3.2,{0.72,0.92,0.85,1},ox,oy,sc)
-local money=("¥%d"):format(shopMoney(game))
-finalText(money,5,16,3.7,{0.84,0.94,0.90,1},ox,oy,sc)
+return GoldCompat.drawGoldPack(gen1BagGoldAdapter(state),
+love.graphics.getWidth(),love.graphics.getHeight())
 end
-return result
-end
-
 
 local g = love.graphics
 local ox,oy,sc = finalCanvas()
@@ -7596,35 +4476,11 @@ finalText(Strings("BAG"),x+9,y+5,6,
 {0.04,0.04,0.04,1},ox,oy,sc)
 end
 
-local function drawShopSellBagFinal(game,state)
-
-
-
-
-if state.scroll==nil then state.scroll=0 end
-if state.rows==nil then state.rows=7 end
-drawBagFinal(game,state)
-
-
-local ox,oy,sc=finalCanvas()
-local money=("¥%d"):format(shopMoney(game))
-local mw=finalTextWidth(money,4.1,sc)
-finalText("SELL",9,6,4.1,{0.26,0.24,0.19,1},ox,oy,sc)
-finalText(money,150-mw,6,4.1,{0.12,0.12,0.11,1},ox,oy,sc)
-return true
-end
-
-
-
-
-
-
 local function partyTopState(game, party)
 if not (game and game.stack and game.stack.states and party) then return false end
 local top = (game.stack.top and game.stack:top()) or game.stack.states[#game.stack.states]
 return top == party
 end
-
 
 local function partyInStack(game, party)
 if not (game and game.stack and game.stack.states and party) then return false end
@@ -7658,7 +4514,6 @@ item=state.__gen3uiTargetItem,
 return ok and target ~= nil
 end
 
-
 local function partyShouldRenderBehindTM(game, party)
 if not party then return false end
 if not party.keepOpen then return false end
@@ -7666,12 +4521,9 @@ if not (party.tmhm or party.__gen3uiKeepTMBackground) then return false end
 return partyInStack(game, party)
 end
 
-
 local function partyLogicalCanvas()
 local sw, sh = love.graphics.getDimensions()
 local raw = math.min(sw / 160, sh / 144)
-
-
 
 local scale = math.floor(raw)
 if scale < 1 then scale = raw end
@@ -7700,11 +4552,7 @@ roundedRect("fill",x+1,y+1,fill,2,1)
 end
 end
 
-
-
-
 local function partyTextWidth(text, size)
-
 
 local sc = math.max(0.001, partyRenderScale or 1)
 
@@ -7712,18 +4560,7 @@ local pxSize = math.max(4, math.floor(size * sc + 0.5))
 return GoldCompat.measureFontWidth(font(pxSize*UI_TEXT_SCALE*GoldCompat.userTextScale()),text) / sc
 end
 
-function GoldCompat.partyTextHeight(size)
-
-
-local sc=math.max(0.001,partyRenderScale or 1)
-local pxSize=math.max(4,math.floor((tonumber(size) or 4)*sc+0.5))
-local f=font(pxSize*UI_TEXT_SCALE*GoldCompat.userTextScale())
-return math.max(1,(f and f:getHeight() or pxSize)/sc)
-end
-
 local function partyText(text, x, y, size, color, align, width)
-
-
 
 local g = love.graphics
 local sc = math.max(0.001, partyRenderScale or 1)
@@ -7760,7 +4597,6 @@ local k=1
 if width then k=math.min(k,width*sc/math.max(1,logicalW*sc+1)) end
 if maxHeight then k=math.min(k,maxHeight*sc/math.max(1,logicalH*sc+1)) end
 
-
 if k<.999 then
 local g=love.graphics;g.push("all");g.origin()
 g.translate(math.floor((partyRenderOX or 0)+x*sc+0.5),
@@ -7770,7 +4606,6 @@ g.pop();return
 end
 return partyText(text,x,y,size,color,align,width)
 end
-
 
 local function partyExpRatio(game, mon)
 if not (game and game.data and mon) then return 0 end
@@ -7875,9 +4710,6 @@ end
 return "-"
 end
 
-
-
-
 function GoldCompat.drawSelectedMenuModel(game,mon,x,y,w,h,kind)
 if not (mon and not mon.isEgg and not mon.egg and GoldCompat.colosseumModelsSelected(game)) then return false end
 local G=love.graphics
@@ -7906,25 +4738,15 @@ if ok and drew then return true end
 end
 if GoldCompat.drawSelectedMenuModel(game,mon,x,y,w,h,"party-card") then return true end
 
-
-
-
 local ox,oy,sc=partyLogicalCanvas()
 local ok,drew=pcall(GoldCompat.drawCleanResolvedPortrait,
 game,mon,ox+x*sc,oy+y*sc,w*sc,h*sc,"summary")
 return ok and drew or false
 end
 
-
-
-
-
-
-
 function GoldCompat.drawColosseumParty(game, state)
 return GoldCompat.sharedMenus().party(game,state)
 end
-
 
 function GoldCompat.drawPartyMoveReplace(game, mon, x, y, w, h, learn)
 if not (mon and learn) then return end
@@ -7935,9 +4757,6 @@ local moveId = learn.newMoveId
 local newDef = moveId and game.data.moves[moveId] or nil
 local newName = (newDef and newDef.name)
 or GoldCompat.humanizeIdentifier(moveId or "MOVE")
-
-
-
 
 local areaX = x + 6
 local areaY = y + 63
@@ -7952,13 +4771,10 @@ g.rectangle("fill",x+7,y+64,w-14,1)
 
 partyText("REPLACE MOVE",x+8,y+65,3,{0.16,0.16,0.14,1})
 
-
 partyText("NEW",x+8,y+70,2,{0.46,0.34,0.10,1})
 local incoming = newName
 if #incoming > 12 then incoming = incoming:sub(1,11).."." end
 partyText(incoming,x+20,y+69,3,{0.06,0.06,0.06,1})
-
-
 
 local moveTop = y + 76
 local rowH = 6
@@ -7995,8 +4811,6 @@ isSelected and {1,1,1,1} or {0.38,0.38,0.34,1})
 end
 end
 
-
-
 g.setColor(1,1,1,1)
 end
 
@@ -8006,17 +4820,12 @@ if not mon then return end
 local g = love.graphics
 local moves = mon.moves or {}
 
-
 local detailDividerY = y + 64
 g.setColor(0.70,0.68,0.59,1)
 g.rectangle("fill", x+7, detailDividerY, w-14, 1)
 
 GoldCompat.partyTextFitted("MOVES",x+8,detailDividerY+1.5,2.15,1.55,
 {0.16,0.16,0.14,1},"left",w-16,3.2)
-
-
-
-
 
 local statsDividerY = y + h - 13
 local moveTop = detailDividerY + 4.5
@@ -8047,7 +4856,6 @@ GoldCompat.partyTextFitted(pp,rowX+rowW-ppW,my+0.25,1.85,1.20,
 end
 end
 
-
 g.setColor(0.74,0.72,0.64,1)
 g.rectangle("fill", x+7, statsDividerY, w-14, 1)
 
@@ -8077,35 +4885,8 @@ partyText(value, colX + (colW-vw)/2, valueY, 3, {0.06,0.06,0.06,1})
 end
 end
 
-
-local function pokedexSeenCount(save)
-
-
-
-
-
-local seen=save and save.pokedex and save.pokedex.seen
-if type(seen)~="table" then return 0 end
-
-local count=0
-for _ in pairs(seen) do
-count=count+1
-end
-return count
-end
-
-local function pokedexOwnedCount(save)
-local owned=save and save.pokedex and save.pokedex.owned
-if type(owned)~="table" then return 0 end
-local count=0
-for _ in pairs(owned) do count=count+1 end
-return count
-end
-
 function GoldCompat.totalStoredPokemon(save)
 if not save then return 0 end
-
-
 
 local boxes=save.boxes
 or save.pcBoxes
@@ -8129,7 +4910,6 @@ end
 end
 return total
 end
-
 
 local ok,active=pcall(Boxes.active,save)
 if ok and type(active)=="table" then return #active end
@@ -8161,8 +4941,6 @@ end
 local function drawPCBackground(game,title,subtitle)
 local g=love.graphics
 
-
-
 drawColosseumRunoffPanel(2,3,156,135,18)
 GoldCompat.setUIColor("surface",0.006,0.028,0.031,0.84)
 g.polygon("fill",7,24,162,24,162,126,11,126,7,122)
@@ -8185,19 +4963,14 @@ end
 local function drawPCGlassPanel(x,y,w,h,selected)
 local g=love.graphics
 
-
-
-
 GoldCompat.setUIColor(selected and "selection" or "surface",selected and {0.030,0.145,0.140,0.96}
 or {0.008,0.047,0.051,0.84})
 roundedRect("fill",x,y,w,h,2.3)
 GoldCompat.setUIColor(selected and "accent" or "trim",selected and {0.36,0.73,0.67,0.98}
 or {0.24,0.51,0.49,0.88})
+if h>30 and modRef.exports.uiPresentation.border(g,"round",x,y,w,h,2.3,.28) then return end
 g.setLineWidth(selected and 1.05 or 0.9)
 roundedRect("line",x,y,w,h,2.3)
-
-
-
 
 end
 
@@ -8210,8 +4983,6 @@ end
 function GoldCompat.drawPCSelectionRail(x,y,w,h)
 local g=love.graphics
 
-
-
 GoldCompat.setUIColor("selection",0.035,0.175,0.165,0.95)
 roundedRect("fill",x,y,w,h,1.8)
 GoldCompat.setUIColor("accent",0.34,0.68,0.64,0.90)
@@ -8219,19 +4990,6 @@ g.setLineWidth(0.9)
 roundedRect("line",x,y,w,h,1.8)
 GoldCompat.setUIColor("accent",1.00,0.36,0.16,1)
 roundedRect("fill",x+2,y+1.6,1.1,math.max(1,h-3.2),0.45)
-end
-
-function GoldCompat.drawPCTextSelectionRail(x,textY,w,textSize,rowH)
-
-
-
-local textH=GoldCompat.partyTextHeight(textSize or 4)
-local pad=1.15
-local maxH=tonumber(rowH) or (textH+pad*2)
-local h=math.min(maxH,math.max(textH+0.65,textH+pad*2))
-local y=(tonumber(textY) or 0)-(h-textH)*0.5
-GoldCompat.drawPCSelectionRail(x,y,w,h)
-return y,h
 end
 
 local function drawPCCompactIcon(game,mon,x,y,w,h,selected,blink)
@@ -8243,13 +5001,12 @@ local iconDrew=false
 if useColosseumIcons and GoldCompat.ColosseumUI
 and GoldCompat.ColosseumUI.drawPortrait then
 
-
 local ok,drew=pcall(GoldCompat.ColosseumUI.drawPortrait,game,mon,
 x+1,y+0.75,w-2,h-1.5)
 iconDrew=ok and drew==true
 end
 if not iconDrew then iconDrew=GoldCompat.drawSelectedMenuModel(game,mon,x,y,w,h,"pc-cell") end
-if not iconDrew then PartyMenu.drawIcon(game,mon,x,y,false,blink or 0) end
+if not iconDrew then GoldCompat.drawPartyIcon(game,mon,x,y,false,blink or 0) end
 return iconDrew
 end
 
@@ -8258,39 +5015,6 @@ local def=game and game.data and game.data.items and game.data.items[id]
 local name=(def and def.name) or id or "ITEM"
 return GoldCompat.humanizeIdentifier(name):upper()
 end
-
-local function pcItemRowsFromMap(game,source,skipBadges)
-local rows={}
-for id,count in pairs(source or {}) do
-local n=tonumber(count) or 0
-if n>0 then
-local isBadge=false
-if skipBadges and BagInventory and type(BagInventory.isBadge)=="function" then
-local ok,value=pcall(BagInventory.isBadge,id)
-isBadge=ok and value==true
-end
-if not isBadge then
-local def=game and game.data and game.data.items and game.data.items[id]
-rows[#rows+1]={
-id=id, name=pcItemName(game,id), count=n,
-order=(def and tonumber(def.index)) or math.huge,
-description=def and def.description or nil,
-}
-end
-end
-end
-table.sort(rows,function(a,b)
-if a.order~=b.order then return a.order<b.order end
-if a.name~=b.name then return a.name<b.name end
-return tostring(a.id)<tostring(b.id)
-end)
-return rows
-end
-
-
-
-
-
 
 local function pcItemRowsFromNativeList(game,items,source)
 local rows={}
@@ -8321,8 +5045,6 @@ end
 local function pcItemRowsForState(game,state,mode,bagRows,pcRows,save)
 if not state then return bagRows,pcRows,nil end
 
-
-
 if state.__gen3uiPCItemList then
 if mode=="DEPOSIT" then
 bagRows=pcItemRowsFromNativeList(game,state.items,(save or {}).inventory)
@@ -8330,9 +5052,6 @@ elseif mode=="WITHDRAW" or mode=="TOSS" then
 pcRows=pcItemRowsFromNativeList(game,state.items,(save or {}).pcItems)
 end
 end
-
-
-
 
 local pocketLabel=nil
 if mode=="DEPOSIT" and state.pack then
@@ -8393,100 +5112,6 @@ end
 return nil
 end
 
-local function pcItemActionEntries(state)
-if not state then return nil end
-if state.__gen3uiPCItemRoot then return state.items end
-if type(state.entries)=="table" then return state.entries end
-
-
-
-
-if state.__gen3uiPCItemList then
-return {
-{ label="WITHDRAW ITEM" },
-{ label="DEPOSIT ITEM" },
-{ label="TOSS ITEM" },
-{ label="LOG OFF" },
-}
-end
-return nil
-end
-
-local function pcItemFooterText(game,state,mode,selectedId)
-local function joinLines(lines)
-if type(lines)~="table" then return nil end
-local bits={}
-for _,line in ipairs(lines) do
-if line~=nil then bits[#bits+1]=GoldCompat.cleanPcText(tostring(line)) end
-end
-if #bits>0 then return table.concat(bits," "):gsub("%s+"," ") end
-return nil
-end
-
-
-
-
-local qtyPrompt=state and state.qtyState and joinLines(state.qtyState.prompt)
-if qtyPrompt then return qtyPrompt end
-local confirmPrompt=state and state.confirm and joinLines(state.confirm.prompt)
-if confirmPrompt then return confirmPrompt end
-
-local footer=state and state.footer
-if type(footer)=="table" then footer=table.concat(footer," ") end
-if footer and tostring(footer)~="" then
-return GoldCompat.cleanPcText(tostring(footer)):gsub("\n"," "):gsub("%s+"," ")
-end
-if state and state.message and state.message.pages then
-local page=state.message.pages[state.message.page or 1] or {}
-local message=joinLines(page)
-if message then return message end
-end
-local name=selectedId and pcItemName(game,selectedId) or nil
-if mode=="WITHDRAW" then return name and ("Withdraw "..name.."?") or "Choose an item to withdraw." end
-if mode=="DEPOSIT" then return name and ("Deposit "..name.."?") or "Choose an item from your BAG." end
-if mode=="TOSS" then return name and ("Toss "..name.."?") or "Choose a stored item to toss." end
-return "Choose an Item Storage action."
-end
-
-local function drawPCItemActionRail(state,mode)
-local entries=pcItemActionEntries(state)
-if not entries or #entries==0 then return end
-local G=love.graphics
-local x,y,w,h=6,17.2,148,11.2
-local gap=1.35
-local cellW=(w-gap*(#entries-1))/#entries
-local selectedIndex=state.index or 1
-
-for i,entry in ipairs(entries) do
-local cx=x+(i-1)*(cellW+gap)
-local label=tostring(entry.label or entry.id or "")
-:gsub("<PK><MN>","POKéMON"):gsub("#MON","POKéMON")
-:gsub(" ITEM$","")
-if label=="MAIL BOX" then label="MAIL" end
-local selected=(mode=="MENU" and i==selectedIndex)
-or (mode~="MENU" and label:upper():find(mode,1,true)~=nil)
-
-GoldCompat.setUIColor(selected and "selection" or "surface",selected and {0.055,0.26,0.235,0.99} or {0.010,0.050,0.053,0.92})
-roundedRect("fill",cx,y,cellW,h,1.9)
-GoldCompat.setUIColor(selected and "accent" or "trim",selected and {0.28,0.96,0.57,1} or {0.18,0.43,0.40,0.92})
-G.setLineWidth(selected and 1.35 or 0.9)
-roundedRect("line",cx,y,cellW,h,1.9)
-
-
-
-if selected then
-G.setColor(1.00,0.35,0.16,1)
-roundedRect("fill",cx+cellW*0.34,y+h-1.25,cellW*0.32,1.0,0.45)
-end
-
-local size=2.18
-while size>1.55 and partyTextWidth(label,size)>cellW-4 do size=size-0.08 end
-partyText(label,cx+2,y+3.05,size,
-selected and {0.99,1.00,0.99,1} or {0.76,0.88,0.85,1},
-"center",cellW-4)
-end
-end
-
 local function pcItemVisualKind(game,row)
 local id=GoldCompat.humanizeIdentifier(row and row.id or ""):upper()
 local def=game and game.data and game.data.items and row and game.data.items[row.id]
@@ -8514,9 +5139,6 @@ end
 if pocket=="KEY_ITEM" or (def and def.keyItem) then return "key" end
 return "item"
 end
-
-
-
 
 local function drawPCItemIcon(game,row,cx,cy,r,selected)
 local G=love.graphics
@@ -8568,342 +5190,6 @@ end
 G.setColor(1,1,1,1)
 end
 
-local function drawPCItemBagColumn(game,rows,selectedId,mode,pocketLabel)
-local G=love.graphics
-local x,y,w,h=6,29,61,95
-drawPCGlassPanel(x,y,w,h,false)
-
-partyText("BAG",x+5,y+4,2.95,{0.43,1.00,0.64,1})
-local countText=tostring(#rows).." STACKS"
-partyText(countText,x+w-5-partyTextWidth(countText,1.72),y+5.1,1.72,
-{0.58,0.80,0.75,1})
-
-local listTop=y+15
-local visible=8
-if mode=="DEPOSIT" and pocketLabel and pocketLabel~="" then
-local clean=tostring(pocketLabel):upper()
-:gsub("POKé BALLS","BALLS"):gsub("POKE BALLS","BALLS")
-partyText("<  "..clean.."  >",x+5,y+10.2,2.05,{0.92,1.00,0.95,1},"center",w-10)
-partyText("LEFT / RIGHT : POCKET",x+5,y+15.3,1.48,{0.53,0.78,0.73,1},"center",w-10)
-listTop=y+23
-visible=7
-end
-
-local selectedPos=pcItemRowIndex(rows,selectedId)
-local first=1
-if selectedPos and selectedPos>visible then first=selectedPos-visible+1 end
-if #rows>visible then first=math.min(first,#rows-visible+1) end
-local rowStep=(h-(listTop-y)-6)/math.max(1,visible)
-
-for r=1,visible do
-local idx=first+r-1
-local row=rows[idx]
-local yy=listTop+(r-1)*rowStep
-if row then
-local selected=(mode=="DEPOSIT" and row.id==selectedId)
-if selected then
-
-G.setColor(0.055,0.29,0.26,0.98)
-roundedRect("fill",x+3,yy-1,w-6,rowStep-0.9,1.6)
-G.setColor(0.25,0.80,0.68,0.78)
-roundedRect("line",x+3,yy-1,w-6,rowStep-0.9,1.6)
-G.setColor(1.00,0.35,0.16,1)
-G.polygon("fill",x+8,yy+rowStep*0.43,x+4.6,yy+rowStep*0.22,x+4.6,yy+rowStep*0.64)
-end
-
-local nameX=x+11
-local qty="×"..tostring(row.count)
-local qtySize=1.72
-local qtyW=partyTextWidth(qty,qtySize)
-local nameMax=x+w-6-qtyW-nameX-2
-local size=2.15
-while size>1.55 and partyTextWidth(row.name,size)>nameMax do size=size-0.08 end
-partyText(row.name,nameX,yy+1.0,size,
-selected and {0.99,1.00,0.99,1} or {0.80,0.91,0.88,1},"left",nameMax)
-partyText(qty,x+w-5-qtyW,yy+1.35,qtySize,
-selected and {1.00,0.88,0.43,1} or {0.60,0.82,0.76,1})
-end
-end
-
-if #rows==0 then
-partyText("EMPTY",x+5,y+50,2.7,{0.49,0.70,0.66,1},"center",w-10)
-end
-if first>1 then partyText("▲",x+w-8,listTop-1,1.65,{0.43,0.86,0.72,1}) end
-if first+visible-1<#rows then
-partyText("▼",x+w-8,y+h-8,1.65,{0.43,0.86,0.72,1})
-end
-end
-
-local function drawPCItemStorageBadges(game,rows,selectedId,mode)
-local x,y,w,h=70,29,84,95
-drawPCGlassPanel(x,y,w,h,false)
-partyText("PC STORAGE",x+5,y+4,2.90,{0.43,1.00,0.64,1})
-local countText=tostring(#rows).." / 50"
-partyText(countText,x+w-5-partyTextWidth(countText,1.72),y+5.1,1.72,
-{0.58,0.80,0.75,1})
-
-local selectedPos=pcItemRowIndex(rows,selectedId)
-local cols,visible=2,8
-local first=1
-if selectedPos then first=math.floor((selectedPos-1)/visible)*visible+1 end
-local gap=1.7
-local cellW=(w-7-gap*(cols-1))/cols
-local cellH=18.8
-
-for slot=1,visible do
-local idx=first+slot-1
-local row=rows[idx]
-local col=(slot-1)%cols
-local rr=math.floor((slot-1)/cols)
-local bx=x+3+col*(cellW+gap)
-local by=y+14+rr*(cellH+2)
-local selected=row and (mode=="WITHDRAW" or mode=="TOSS")
-and row.id==selectedId
-drawPCGlassPanel(bx,by,cellW,cellH,selected)
-
-if row then
-drawPCItemIcon(game,row,bx+6.6,by+9.3,3.5,selected)
-
-local qty="×"..tostring(row.count)
-local qtySize=1.58
-local qtyW=partyTextWidth(qty,qtySize)
-partyText(qty,bx+cellW-2.2-qtyW,by+1.4,qtySize,
-selected and {1.00,0.88,0.43,1} or {0.62,0.83,0.77,1})
-
-local nameX=bx+12.4
-local nameWidth=cellW-14.2
-local nameSize=1.86
-while nameSize>1.48 and partyTextWidth(row.name,nameSize)>nameWidth*1.72 do
-nameSize=nameSize-0.08
-end
-
-
-
-partyText(row.name,nameX,by+5.0,nameSize,
-selected and {0.99,1.00,0.99,1} or {0.82,0.92,0.89,1},
-"left",nameWidth)
-else
-partyText("—",bx+2,by+6.5,2.0,{0.28,0.51,0.49,0.52},"center",cellW-4)
-end
-end
-
-if first>1 then partyText("▲",x+w-8,y+12,1.65,{0.43,0.86,0.72,1}) end
-if first+visible-1<#rows then
-partyText("▼",x+w-8,y+h-8,1.65,{0.43,0.86,0.72,1})
-end
-end
-
-local function drawPCItemStorageFinal(game,state,suppressFooter)
-local ox,oy,sc=partyLogicalCanvas()
-local G=love.graphics
-partyRenderOX,partyRenderOY,partyRenderScale=ox,oy,sc
-
-local save=(state and state.save) or (game and game.save) or {}
-local mode=pcItemStateMode(state)
-local selectedId=pcItemSelectedId(state,mode)
-local bagRows=pcItemRowsFromMap(game,save.inventory,true)
-local pcRows=pcItemRowsFromMap(game,save.pcItems,false)
-local totalBagStacks=#bagRows
-local pocketLabel
-bagRows,pcRows,pocketLabel=pcItemRowsForState(
-game,state,mode,bagRows,pcRows,save)
-
-G.push("all")
-G.translate(ox,oy)
-G.scale(sc,sc)
-drawPCBackground(game,"ITEM STORAGE",
-("BAG %d   PC %d"):format(totalBagStacks,#pcRows))
-drawPCItemActionRail(state,mode)
-drawPCItemBagColumn(game,bagRows,selectedId,mode,pocketLabel)
-drawPCItemStorageBadges(game,pcRows,selectedId,mode)
-
-if not suppressFooter then
-G.setColor(0.004,0.025,0.028,0.95)
-roundedRect("fill",6,126.5,148,10,2.5)
-G.setColor(0.22,0.51,0.48,0.90)
-roundedRect("line",6,126.5,148,10,2.5)
-local footer=pcItemFooterText(game,state,mode,selectedId)
-local size=2.10
-while size>1.55 and partyTextWidth(footer,size)>137 do size=size-0.1 end
-partyText(footer,9,128.7,size,{0.97,1.00,0.98,1},"left",137)
-end
-G.pop()
-end
-
-local function drawPCItemQuantityOverlay(qty)
-local ox,oy,sc=partyLogicalCanvas()
-local G=love.graphics
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-local x,y,w,h=58,92,44,25
-drawPCGlassPanel(x,y,w,h,true)
-partyText("HOW MANY?",x+7,y+5,2.15,{0.72,0.92,0.86,1})
-local value=("×%02d"):format(tonumber(qty and qty.qty) or 1)
-partyText(value,x+12,y+13,3.4,{0.99,1.00,0.98,1})
-G.pop()
-end
-
-local function drawPCItemChoiceOverlay(choice)
-local ox,oy,sc=partyLogicalCanvas()
-local G=love.graphics
-local index=(choice and (choice.index or choice.choice)) or 1
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-local x,y,w,h=113,88,39,31
-drawPCGlassPanel(x,y,w,h,false)
-for i,label in ipairs({"YES","NO"}) do
-local yy=y+5+(i-1)*11
-if i==index then GoldCompat.drawPCSelectionRail(x+4,yy-1,w-8,9) end
-partyText(label,x+11,yy+1,2.35,
-i==index and {0.99,1.00,0.98,1} or {0.65,0.82,0.77,1})
-end
-G.pop()
-end
-
-local function drawPCAccessFinal(game,state,suppressFooter)
-local ox,oy,sc=partyLogicalCanvas()
-local g=love.graphics
-partyRenderOX,partyRenderOY,partyRenderScale=ox,oy,sc
-
-g.push("all")
-g.translate(ox,oy)
-g.scale(sc,sc)
-
-local items=state.items or {}
-local count=#items
-local w=69
-local rowH=math.min(11.5,86/math.max(1,count))
-local h=17+count*rowH
-local x=87
-local y=10
-drawColosseumRunoffPanel(x,y,w,h,12)
-GoldCompat.setUIColor("surface",0.006,0.028,0.031,0.87)
-g.polygon("fill",x+5,y+15,162,y+15,162,y+h-4,x+8,y+h-4,x+5,y+h-7)
-
-for i,item in ipairs(items) do
-local rowTop=y+16.5+(i-1)*rowH
-local selected=i==(state.index or 1)
-local label=tostring(item.label or "")
-:gsub("<PK><MN>","POKéMON"):gsub("#MON","POKéMON")
-
-
-
-
-
-
-local textSize=4.0
-local textH=GoldCompat.partyTextHeight(textSize)
-while textSize>2.7 and textH>rowH-2.1 do
-textSize=textSize-0.15
-textH=GoldCompat.partyTextHeight(textSize)
-end
-local railH=math.max(7.8,math.min(rowH-0.7,textH+2.0))
-local railY=rowTop+(rowH-railH)*0.5
-local textY=rowTop+(rowH-textH)*0.5
-if selected then
-GoldCompat.drawPCSelectionRail(x+4,railY,w-8,railH)
-end
-partyText(label,x+10,textY,textSize,
-selected and {0.98,1.00,0.96,1} or {0.64,0.81,0.76,1})
-end
-
-partyText("PC ACCESS",x+10,y+5,2.8,{0.38,1.00,0.55,1})
-
-if not suppressFooter then
-local bx,by,bw,bh=8,111,144,25
-GoldCompat.setUIColor("surface",0.004,0.021,0.024,0.94)
-g.polygon("fill",bx+4,by,bx+bw,by,bx+bw+3,by+4,
-bx+bw,by+bh,bx+4,by+bh,bx,by+bh-4,bx,by+4)
-GoldCompat.setUIColor("trim",0.31,0.61,0.59,0.94)
-g.line(bx+5,by,bx+bw-1,by)
-g.line(bx+5,by+bh,bx+bw-1,by+bh)
-local prompt=tostring(state.prompt or "Access whose PC?")
-:gsub("<PK><MN>","POKéMON"):gsub("#MON","POKéMON")
-partyText(prompt,bx+7,by+7,3.5,{0.92,0.98,0.94,1},"left",bw-14)
-end
-
-g.pop()
-end
-
-local function drawPCMainFinal(game,state,suppressFooter)
-
-
-if GoldCompat.drawGoldPcRoot then
-return GoldCompat.drawGoldPcRoot({
-game=game,
-save=(state and state.save) or (game and game.save),
-entries=(state and (state.items or state.entries)) or {},
-index=(state and state.index) or 1,
-picking=state and state.picking,
-pickIndex=state and state.pickIndex,
-message=state and state.message,
-__colosseumSuppressFooter=suppressFooter,
-},suppressFooter)
-end
-local ox,oy,sc=partyLogicalCanvas()
-local g=love.graphics
-partyRenderOX,partyRenderOY,partyRenderScale=ox,oy,sc
-
-g.push("all")
-g.translate(ox,oy)
-g.scale(sc,sc)
-
-local box=Boxes.active(game.save)
-drawPCBackground(game,"POKéMON PC",
-("BOX %d   %d/%d"):format(game.save.currentBox or 1,#box,Boxes.CAPACITY))
-
-
-local lx,ly,lw,lh=4,23,72,96
-partySlotPanel(lx,ly,lw,lh,true)
-partyText("STORAGE",lx+7,ly+6,5,{0.06,0.06,0.06,1})
-partyText(("BOX %d"):format(game.save.currentBox or 1),lx+7,ly+18,6,
-{0.06,0.06,0.06,1})
-partyText(("%d / %d POKéMON"):format(#box,Boxes.CAPACITY),
-lx+7,ly+29,4,{0.18,0.18,0.16,1})
-partyText(("PARTY  %d / 6"):format(#(game.save.party or {})),
-lx+7,ly+37,4,{0.18,0.18,0.16,1})
-
-
-
-local seenCount=pokedexSeenCount(game.save)
-local ownedCount=pokedexOwnedCount(game.save)
-local pcTotal=GoldCompat.totalStoredPokemon(game.save)
-
-partyText("POKéDEX",lx+7,ly+52,3,{0.30,0.28,0.22,1})
-partyText(tostring(seenCount).." SEEN",lx+9,ly+59,4.4,{0.08,0.08,0.08,1})
-partyText(tostring(ownedCount).." OWNED",lx+36,ly+59,4.4,{0.08,0.08,0.08,1})
-
-partyText("TOTAL IN PC",lx+7,ly+72,3,{0.30,0.28,0.22,1})
-partyText(tostring(pcTotal).." POKéMON",lx+9,ly+79,5,{0.08,0.08,0.08,1})
-
-
-local rx,ry,rw,rh=80,23,76,96
-partySlotPanel(rx,ry,rw,rh,false)
-local items=state.items or {}
-local rowH=13
-for i,item in ipairs(items) do
-local y=ry+5+(i-1)*rowH
-local selected=i==(state.index or 1)
-if selected then
-g.setColor(0.10,0.10,0.10,1)
-roundedRect("fill",rx+4,y-1,rw-8,10,2)
-g.setColor(0.62,0.48,0.20,1)
-roundedRect("line",rx+5,y,rw-10,8,2)
-end
-local label=tostring(item.label or "")
-:gsub("<PK><MN>","POKéMON")
-partyText(label,rx+8,y,3,
-selected and {0.98,0.97,0.92,1} or {0.06,0.06,0.06,1})
-end
-
-
-if not suppressFooter then
-g.setColor(0.08,0.08,0.08,1)
-g.rectangle("fill",4,127,152,13)
-partyText("Choose a PC action.",9,129,4,{0.98,0.98,0.96,1})
-end
-
-g.pop()
-end
-
 local function drawPCListFinal(game,state,suppressFooter)
 local ox,oy,sc=partyLogicalCanvas()
 local g=love.graphics
@@ -8930,17 +5216,13 @@ local lv="Lv."..tostring(mon.level or "?")
 local lvw=partyTextWidth(lv,5)
 partyText(lv,lx+lw-7-lvw,ly+6,5,{0.06,0.06,0.06,1})
 
-
-
-
 g.pop()
 local drew=GoldCompat.drawPcInformationPortrait(game,mon,
 ox+(lx+8)*sc,oy+(ly+16)*sc,30*sc,27*sc)
 g.push("all"); g.translate(ox,oy); g.scale(sc,sc)
 if not drew then
-PartyMenu.drawIcon(game,mon,lx+7,ly+19,true,state.blink or 0)
+GoldCompat.drawPartyIcon(game,mon,lx+7,ly+19,true,state.blink or 0)
 end
-
 
 local maxhp=mon.stats and mon.stats.hp
 if maxhp then
@@ -8959,14 +5241,9 @@ else
 partyText("NO POKéMON",lx+16,ly+46,5,{0.25,0.25,0.22,1})
 end
 
-
 local items=state.items or {}
 local rx,rw=77,79
 local selectedIndex=math.max(1,math.min(state.index or 1,math.max(1,#items)))
-
-
-
-
 
 local firstVisible=1
 if selectedIndex>6 then
@@ -9012,40 +5289,6 @@ end
 g.pop()
 end
 
-local function drawPCActionFinal(game,state,suppressFooter)
-
-local under=nil
-if game and game.stack and game.stack.states then
-for i=#game.stack.states-1,1,-1 do
-local s=game.stack.states[i]
-if s and s.__gen3uiPCList then under=s break end
-end
-end
-if under then drawPCListFinal(game,under,suppressFooter) end
-
-local ox,oy,sc=partyLogicalCanvas()
-local g=love.graphics
-partyRenderOX,partyRenderOY,partyRenderScale=ox,oy,sc
-g.push("all")
-g.translate(ox,oy)
-g.scale(sc,sc)
-
-local x,y,w=105,74,48
-local items=state.items or {}
-local h=8+#items*12
-drawPCGlassPanel(x,y,w,h,false)
-for i,item in ipairs(items) do
-local yy=y+5+(i-1)*12
-local selected=i==(state.index or 1)
-if selected then
-GoldCompat.drawPCSelectionRail(x+3,yy-1,w-6,9)
-end
-partyText(tostring(item.label or ""),x+8,yy,3,
-selected and {0.98,1.00,0.96,1} or {0.65,0.82,0.77,1})
-end
-g.pop()
-end
-
 local drawPCListFinalLegacy=drawPCListFinal
 
 local function drawPCBadgeListFinal(game,state,suppressFooter)
@@ -9085,7 +5328,6 @@ roundedRect("fill",lx+5,ly+13,lw-10,27,3)
 g.setColor(0.34,0.69,0.78,0.86)
 roundedRect("line",lx+5,ly+13,lw-10,27,3)
 
-
 g.pop()
 local drew=GoldCompat.drawPcInformationPortrait(game,mon,
 ox+(lx+8)*sc,oy+(ly+14)*sc,(lw-16)*sc,25*sc)
@@ -9093,7 +5335,7 @@ g.push("all")
 g.translate(ox,oy)
 g.scale(sc,sc)
 if not drew then
-PartyMenu.drawIcon(game,mon,lx+17,ly+18,true,state.blink or 0)
+GoldCompat.drawPartyIcon(game,mon,lx+17,ly+18,true,state.blink or 0)
 end
 
 local maxhp=tonumber(statMon.maxHp) or (statMon.stats and tonumber(statMon.stats.hp))
@@ -9110,9 +5352,6 @@ roundedRect("fill",lx+15,ly+45,math.max(1,(lw-21)*ratio),1.2,0.6)
 partyText(hp,lx+lw-5-partyTextWidth(hp,2.0),ly+48,2.0,
 {0.90,0.97,0.98,1})
 end
-
-
-
 
 partyText("MOVES",lx+5,ly+54,2.0,{0.48,0.89,1.00,1})
 local moveNameX=lx+6
@@ -9183,7 +5422,6 @@ local partyDeposit=state.__colosseumPcParty or (pcMode=="DEPOSIT"
 or upperTitle:find("DEPOSIT",1,true)~=nil) and #source<=6
 if partyDeposit then
 
-
 local rowH=13.8
 local gap=1.55
 for idx,badgeMon in ipairs(source) do
@@ -9193,7 +5431,6 @@ local by=gy+3+(idx-1)*(rowH+gap)
 local bw=gw-6
 local selected=idx==selectedIndex
 drawPCGlassPanel(bx,by,bw,rowH,selected)
-
 
 if selected then GoldCompat.drawPCPortraitLocator(bx+1.0,by+2.2,rowH-4.4) end
 drawPCCompactIcon(game,badgeMon,bx+3,by+1.2,12.5,11.2,
@@ -9239,13 +5476,11 @@ local selected=idx==selectedIndex and idx<=gridCount
 drawPCGlassPanel(bx,by,cellW,cellH,selected)
 if selected then
 
-
 GoldCompat.drawPCPortraitLocator(bx+1.0,by+2.4,math.max(2,cellH-9.2))
 end
 if badgeMon then
 local badgeDef=game.data.pokemon and game.data.pokemon[badgeMon.species]
 local badgeName=tostring(badgeMon.nickname or (badgeDef and badgeDef.name) or "POKéMON")
-
 
 local useColosseumIcons=featureEnabled("colosseumIcons")
 if GoldCompat.ColosseumUI and GoldCompat.ColosseumUI.setIconsEnabled then
@@ -9261,7 +5496,7 @@ end
 if not iconDrew then
 iconDrew=GoldCompat.drawSelectedMenuModel(game,badgeMon,bx+2,by+2,cellW-4,cellH-7,"pc-badge")
 end
-if not iconDrew then PartyMenu.drawIcon(game,badgeMon,bx+3,by+2,false,state.blink or 0) end
+if not iconDrew then GoldCompat.drawPartyIcon(game,badgeMon,bx+3,by+2,false,state.blink or 0) end
 local badgeLevel="Lv"..tostring(badgeMon.level or "?")
 local levelSize=1.35
 local levelW=partyTextWidth(badgeLevel,levelSize)
@@ -9310,7 +5545,6 @@ end
 g.pop()
 end
 
-
 drawPCListFinal=drawPCBadgeListFinal
 
 local function drawPartyFinal(game, state)
@@ -9322,8 +5556,6 @@ local party = state.party or (game.save and game.save.party) or {}
 local ox,oy,sc = partyLogicalCanvas()
 local g = love.graphics
 
-
-
 partyRenderOX, partyRenderOY, partyRenderScale = ox, oy, sc
 
 g.push("all")
@@ -9332,7 +5564,6 @@ g.scale(sc,sc)
 
 g.setColor(0.94,0.93,0.87,1)
 g.rectangle("fill",0,0,160,144)
-
 
 g.setColor(0.08,0.08,0.08,1)
 g.rectangle("fill",4,4,152,16)
@@ -9350,16 +5581,10 @@ local selected = clamp(state.index or 1,1,#party)
 local mon = party[selected]
 local def = mon and game.data.pokemon[mon.species]
 
-
 local lx,ly,lw,lh = 4,23,74,101
 partySlotPanel(lx,ly,lw,lh,true)
 
 if mon then
-
-
-
-
-
 
 local drewBattlePortrait=false
 g.push("all"); g.origin()
@@ -9369,9 +5594,8 @@ ox+(lx+7)*sc,oy+(ly+15)*sc,
 31*sc,27*sc)
 g.pop()
 if not drewBattlePortrait then
-PartyMenu.drawIcon(game,mon,lx+6,ly+18,true,state.blink or 0)
+GoldCompat.drawPartyIcon(game,mon,lx+6,ly+18,true,state.blink or 0)
 end
-
 
 local name = mon.nickname or (def and def.name) or "POKéMON"
 partyText(name,lx+7,ly+5,6,{0.06,0.06,0.06,1})
@@ -9379,8 +5603,6 @@ partyText(name,lx+7,ly+5,6,{0.06,0.06,0.06,1})
 local lv = "Lv."..tostring(mon.level or "?")
 local lvw = partyTextWidth(lv,5)
 partyText(lv,lx+lw-7-lvw,ly+6,5,{0.06,0.06,0.06,1})
-
-
 
 local hpY = ly + 43
 local hpLabelX = lx + 9
@@ -9401,7 +5623,6 @@ if st then
 partyText(st,lx+9,ly+51,4,
 st=="FNT" and {0.52,0.10,0.08,1} or {0.40,0.15,0.44,1})
 end
-
 
 partyText("EXP",lx+9,ly+58,3,{0.34,0.45,0.50,1})
 GoldCompat.drawPartyExpBar(game,mon,lx+21,ly+59,lw-29)
@@ -9432,7 +5653,6 @@ drawPartyDetails(game,mon,lx,ly,lw,lh)
 end
 end
 
-
 local rx,rw = 80,76
 local slotH,gap = 16,1
 for i,m in ipairs(party) do
@@ -9440,7 +5660,6 @@ if i > 6 then break end
 local y = 23 + (i-1)*(slotH+gap)
 local isSelected = i == selected
 local d = game.data.pokemon[m.species]
-
 
 if isSelected then
 g.setColor(0.10,0.10,0.10,1)
@@ -9455,7 +5674,7 @@ else
 partySlotPanel(rx,y,rw,slotH,false)
 end
 
-if not GoldCompat.drawColosseumPortrait(game,m,rx+2,y,16,16) then PartyMenu.drawIcon(game,m,rx+2,y,false,state.blink or 0) end
+if not GoldCompat.drawColosseumPortrait(game,m,rx+2,y,16,16) then GoldCompat.drawPartyIcon(game,m,rx+2,y,false,state.blink or 0) end
 
 local name = m.nickname or (d and d.name) or "POKéMON"
 partyText(name,rx+19,y+1,4,{0.06,0.06,0.06,1})
@@ -9491,7 +5710,6 @@ partyText("HP",rx+19,y+8,3,{0.10,0.10,0.09,1})
 partyHPBarFinal(rx+31,y+10,rw-35,m)
 end
 end
-
 
 g.setColor(0.10,0.10,0.10,1)
 g.rectangle("fill",4,127,152,13)
@@ -9532,7 +5750,6 @@ prompt = tostring(state:bottomMessage() or ""):gsub("\n"," ")
 end
 partyText(prompt,9,129,6,{1,1,1,1})
 
-
 if state.submenu and state.subItems then
 local count=#state.subItems
 local sw=62
@@ -9556,12 +5773,6 @@ g.setColor(1,1,1,1)
 g.pop()
 end
 
-
-
-
-
-
-
 function GoldCompat.dialogueVisibleText(box, shownIndex)
 local shown = box.shown and box.shown[shownIndex]
 if not shown then return "" end
@@ -9578,7 +5789,6 @@ if count <= 0 then return "" end
 return source:sub(1, spans[count].to)
 end
 
-
 function GoldCompat.isGen1SavePromptBox(box)
 if GoldCompat.generation~="gen1" or not box then return false end
 local parts={}
@@ -9587,8 +5797,6 @@ for _,line in ipairs(page or {}) do parts[#parts+1]=tostring(line) end
 end
 local all=table.concat(parts," "):upper()
 if not all:find("SAVE",1,true) then return false end
-
-
 
 local markers=0
 if all:find("BADGE",1,true) then markers=markers+1 end
@@ -9645,7 +5853,6 @@ local x,y,w,h=38,9,116,126
 
 G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
 
-
 G.setColor(0.00,0.01,0.04,0.42); roundedRect("fill",x+2,y+3,w,h,6)
 G.setColor(0.025,0.10,0.26,0.88); roundedRect("fill",x,y,w,h,6)
 G.setColor(0.10,0.32,0.72,0.55); roundedRect("fill",x+2,y+2,w-4,h-4,5)
@@ -9655,12 +5862,10 @@ G.setColor(0.01,0.04,0.11,0.94)
 G.polygon("fill",x+4,y+4,x+72,y+4,x+78,y+10,x+72,y+17,x+4,y+17)
 G.setColor(0.26,0.68,1.00,0.95); G.rectangle("fill",x+6,y+18,w-12,1)
 
-
 G.setColor(0.015,0.055,0.20,0.82)
 G.ellipse("fill",x+82,y+69,27,41)
 G.setColor(0.18,0.40,0.82,0.84)
 G.ellipse("line",x+82,y+69,27,41)
-
 
 G.setColor(0.01,0.05,0.14,0.90); roundedRect("fill",x+7,y+61,39,38,4)
 G.setColor(0.24,0.60,0.92,0.95); roundedRect("line",x+7,y+61,39,38,4)
@@ -9705,179 +5910,9 @@ return GoldCompat.drawColosseumSavePanel(game,save,nil,nil,
 "Would you like to save your progress?")
 end
 
-
-
-
-
-
-function GoldCompat.gen1SavePanel(game)
-if GoldCompat.generation~="gen1" then return nil end
-local panel=State.activeGen1SavePanel
-if panel and stateExistsInStack(game,panel) then return panel end
-local states=game and game.stack and game.stack.states
-if type(states)=="table" then
-for i=#states,1,-1 do
-local st=states[i]
-if st and st.__gen3uiGen1SavePanel then
-State.activeGen1SavePanel=st
-return st
-end
-end
-end
-State.activeGen1SavePanel=nil
-return nil
-end
-
-function GoldCompat.gen1SavePromptAndChoice(game,panel)
-local states=game and game.stack and game.stack.states or {}
-local panelIndex=nil
-for i=#states,1,-1 do
-if states[i]==panel then panelIndex=i break end
-end
-local box,choice=nil,nil
-if panelIndex then
-for i=panelIndex+1,#states do
-local st=states[i]
-if GoldCompat.isDialogueTextState(st) then box=st end
-if getmetatable(st)==ChoiceBox then choice=st end
-end
-end
-
-local prompt="Would you like to save your progress?"
-if box then
-local page=box.pages and box.pages[box.pageIndex]
-local parts={}
-for _,line in ipairs(page or {}) do
-local clean=tostring(line or ""):gsub("\v","")
-if TextBox and type(TextBox.strip)=="function" then clean=TextBox.strip(clean) end
-clean=clean:gsub("%s+"," "):gsub("^%s+",""):gsub("%s+$","")
-if clean~="" then parts[#parts+1]=clean end
-end
-if #parts>0 then prompt=table.concat(parts," ") end
-end
-return prompt,choice and (choice.index or 1) or nil
-end
-
-function GoldCompat.drawGen1SaveFlow(game)
-local panel=GoldCompat.gen1SavePanel(game)
-if not panel or not (game and game.save) then return false end
-local prompt,choice=GoldCompat.gen1SavePromptAndChoice(game,panel)
-return GoldCompat.drawColosseumSavePanel(game,game.save,choice,nil,prompt)
-end
-
-local function drawDialogueThemeLegacy(box)
-if featureEnabled("revampedSaveUI") and GoldCompat.isGen1SavePromptBox(box) then
-return GoldCompat.drawGen1SavePrompt(box)
-end
-local g = love.graphics
-local sw,sh = g.getDimensions()
-
-
-local sc=clamp(math.min(sw/1280,sh/720),0.72,1.75)
-local widthScale,heightScale=GoldCompat.dialogueLayoutScale()
-local mobile=featureEnabled("mobileBattleUI")
-local portrait=sh>sw
-local margin=math.floor(22*sc+0.5)
-local targetW=(mobile
-and clamp(sw*(portrait and 0.88 or 0.72),280,portrait and 720 or 960)
-or clamp(930*sc,640,1350))*widthScale
-local targetH=(mobile
-and clamp(sh*(portrait and 0.15 or 0.18),86,190)
-or clamp(135*sc,100,210))*heightScale
-local w=math.floor(math.min(sw-margin*2,targetW)+0.5)
-local h=math.floor(math.min(sh-margin*2,targetH)+0.5)
-local x=math.floor((sw-w)*0.5+0.5)
-local y=math.floor((mobile and (sh-h)*0.5 or sh-h-margin)+0.5)
-
-g.push("all")
-g.origin()
-
-local colosseum=GoldCompat.colosseumPartyFlowActive(box and box.game)
-or featureEnabled("colosseumBattleUI")
-g.setColor(0.04,0.04,0.04,colosseum and 0.48 or 0.30)
-roundedRect("fill",x+3*sc,y+4*sc,w,h,13*sc)
-g.setColor(colosseum and {0.055,0.105,0.115,0.82} or {0.08,0.08,0.07,1})
-roundedRect("fill",x,y,w,h,13*sc)
-g.setColor(colosseum and {0.025,0.045,0.050,0.76} or {0.99,0.985,0.95,1})
-roundedRect("fill",x+4*sc,y+4*sc,w-8*sc,h-8*sc,10*sc)
-if colosseum then
-GoldCompat.setUIColor("trim",0.44,0.68,0.68,1)
-g.setLineWidth(math.max(2,2*sc))
-roundedRect("line",x+4*sc,y+4*sc,w-8*sc,h-8*sc,10*sc)
-else
-drawUnifiedBorder(x,y,w,h,0)
-end
-
-local off = box.scrollPx or 0
-local preferred=clamp(math.floor(19*sc+0.5),16,31)
-local minimum=math.max(10,math.floor(preferred*0.68+0.5))
-local textX=math.floor(x+30*sc+0.5)
-local contentW=math.max(1,math.floor(w-60*sc+0.5))
-local shown = box.shown or {}
-local visible = math.min(2,#shown)
-local texts = {}
-local sourceTexts={}
-local page=box.pages and box.pages[box.pageIndex]
-
-for i=1,visible do
-texts[i] = GoldCompat.dialogueVisibleText(box,i)
-local sourceIndex=(tonumber(box.lineIndex) or #shown)-(#shown-i)
-sourceTexts[i]=page and tostring(page[sourceIndex] or "") or texts[i]
-end
-
-local innerTop=math.max(8,math.floor(18*sc+0.5))
-local innerBottom=math.max(8,math.floor(18*sc+0.5))
-local innerH=math.max(1,h-innerTop-innerBottom)
-
-
-
-local pageComplete=box.waiting or box.done
-local pxSize,glyphH,lineH,blockH,drawLines
-if pageComplete then
-pxSize,glyphH,lineH,blockH,drawLines=GoldCompat.fittedCompletedDialogue(
-sourceTexts,preferred,minimum,contentW,innerH)
-else
-pxSize,glyphH,lineH,blockH=fittedDialogueMetrics(
-sourceTexts,preferred,minimum,contentW,innerH)
-drawLines=texts
-end
-visible=math.min(2,#drawLines)
-
-local firstY=y+innerTop+math.max(0,(innerH-blockH)*0.5)+off
-
-
-g.setScissor(
-math.floor(x+22*sc),
-math.floor(y+innerTop-1),
-math.floor(w-44*sc),
-math.floor(innerH+2)
-)
-for i=1,visible do
-local ty=math.floor(firstY+(i-1)*lineH+0.5)
-printText(drawLines[i] or "",textX,ty,pxSize,
-colosseum and {0.88,0.90,0.82,1} or {0.04,0.04,0.04,1},
-"left",contentW)
-end
-g.setScissor()
-
-if (box.waiting or (box.done and not box.choice and not box.auto and not box.stay))
-and (box.blink or 0) < 30 then
-printText("▼",math.floor(x+w-34*sc),math.floor(y+h-25*sc),
-math.max(10,math.floor(12*sc+0.5)),
-colosseum and {0.98,0.34,0.18,1} or {0.10,0.10,0.09,1})
-end
-
-g.pop()
-end
-
 function GoldCompat.drawDialogueThemeFinal(box)
 if featureEnabled("revampedSaveUI") and GoldCompat.isGen1SavePromptBox(box) then
-return drawDialogueThemeLegacy(box)
-end
-
-local shared=GoldCompat.ColosseumUI and GoldCompat.ColosseumUI.drawDialogue
-if type(shared)~="function" then
-return drawDialogueThemeLegacy(box)
+return GoldCompat.drawGen1SavePrompt(box)
 end
 
 local shown=box and box.shown or {}
@@ -9896,28 +5931,25 @@ lines[i]=complete and source or revealed
 end
 if #lines==0 then lines[1]="" end
 if #sourceLines==0 then sourceLines[1]=lines[1] end
+-- Colosseum's window holds the whole page, so nothing has to scroll out of it.
+if page and visible>0 and modRef.exports.uiDialogue.enabled() then
+local first=(tonumber(box.lineIndex) or #shown)-#shown
+local all={}
+for i=1,first do all[i]=tostring(page[i] or "") end
+for i=1,visible do all[#all+1]=lines[i] end
+lines=all;sourceLines={}
+for i,row in ipairs(page) do sourceLines[i]=tostring(row) end
+end
 
 local waiting=box and (box.waiting
 or (box.done and not box.choice and not box.auto and not box.stay))
-
-
-
-
-
 
 if not battleStateInStack(box and box.game) then
 return GoldCompat.drawCompactGen2DialogueStable(lines,sourceLines,waiting,
 box and box.blink or 0)
 end
-return shared(lines,waiting,box and box.blink or 0,sourceLines)
+return GoldCompat.ColosseumUI.drawDialogue(lines,waiting,box and box.blink or 0,sourceLines)
 end
-
-
-
-
-
-
-
 
 function DexUI.drawPartySummary(game, state)
 if not (game and state and state.mon) then return end
@@ -9946,12 +5978,10 @@ g.scale(sc,sc)
 g.setColor(0.94,0.93,0.87,1)
 g.rectangle("fill",0,0,160,144)
 
-
 g.setColor(0.08,0.08,0.08,1)
 g.rectangle("fill",4,4,152,17)
 g.setColor(0.99,0.985,0.955,1)
 g.rectangle("fill",5,5,150,15)
-
 
 g.setColor(0.12,0.12,0.11,1)
 roundedRect("fill",4,25,65,103,3)
@@ -9964,7 +5994,6 @@ setCurrentBorderColor(1)
 roundedRect("line",7,28,59,97,2)
 roundedRect("line",75,28,78,97,2)
 
-
 g.setColor(0.08,0.08,0.08,1)
 g.rectangle("fill",4,132,152,8)
 g.pop()
@@ -9976,7 +6005,6 @@ local name = mon.nickname or def.name or "POKéMON"
 finalText(name,10,31,4.4,{0.07,0.07,0.07,1},ox,oy,sc,"left",52)
 finalText("Lv."..tostring(mon.level or "?"),10,39,3.2,
 {0.20,0.20,0.18,1},ox,oy,sc)
-
 
 g.push("all")
 g.origin()
@@ -10038,12 +6066,10 @@ ox,oy,sc)
 
 if page == 1 then
 
-
 local entry=def.dexEntry or {}
 finalText("SPECIES",79,31,2.85,{0.40,0.40,0.37,1},ox,oy,sc)
 finalText(tostring(entry.kind or "N/A"):upper(),79,36,3.25,
 {0.08,0.08,0.08,1},ox,oy,sc,"left",35)
-
 
 local evos=evolutionRows()
 finalText("EVOLUTION",116,31,2.85,{0.40,0.40,0.37,1},ox,oy,sc)
@@ -10068,9 +6094,6 @@ finalText(DexUI.weightLabel(def),128,49,3.05,
 {0.08,0.08,0.08,1},ox,oy,sc,"left",23)
 end
 
-
-
-
 local stats=mon.stats or {}
 finalText("STATS",79,59,2.75,{0.40,0.40,0.37,1},ox,oy,sc)
 
@@ -10088,10 +6111,6 @@ finalText(row[3],114,yy,2.55,{0.30,0.30,0.28,1},ox,oy,sc)
 finalText(tostring(row[4]),132,yy,2.75,{0.08,0.08,0.08,1},ox,oy,sc)
 end
 end
-
-
-
-
 
 finalText("LEVEL-UP MOVES",79,83,2.8,{0.40,0.40,0.37,1},ox,oy,sc)
 
@@ -10163,8 +6182,6 @@ finalText(md and md.name or GoldCompat.humanizeIdentifier(mv.id or "MOVE"),
 local pp=tonumber(mv.pp) or 0
 local maxpp=tonumber(md and md.pp) or pp
 
-
-
 finalText(("PP %d/%d"):format(pp,maxpp),
 121,y+3,3.1,{0.20,0.20,0.18,1},ox,oy,sc,"right",23)
 
@@ -10186,8 +6203,6 @@ local nextExp=0
 if mon.level and mon.level<100 and mon.exp then
 nextExp=math.max(0,Growth.expForLevel(def.growthRate,mon.level+1)-mon.exp)
 end
-
-
 
 local expRatio=0
 if mon.level and mon.level<100 and mon.exp then
@@ -10223,12 +6238,6 @@ finalText("A / B: BACK",9,134,2.6,{0.96,0.95,0.90,1},ox,oy,sc)
 end
 end
 
-
-
-
-
-
-
 function DexUI.buildIndex(game)
 local out={}
 for species,def in pairs((game and game.data and game.data.pokemon) or {}) do
@@ -10240,19 +6249,11 @@ end
 return out
 end
 
-
-
-
 function GoldCompat.cbeDexBridge()
-
-
-
-
 
 local bridge=modRef and modRef.exports and modRef.exports.colosseumDex
 if type(bridge)=="table" and tonumber(bridge.version or 0)>=1
 and tonumber(bridge.maxDex or 0)>=386 then return bridge end
-
 
 local cbe=GoldCompat.findLoadedMod("COLOSSEUM_BATTLE_ENVIRONMENTS")
 if not cbe then cbe=GoldCompat.findLoadedMod("colosseum_battle_environments") end
@@ -10265,12 +6266,6 @@ end
 function DexUI.colosseumDexCatalog(game,mode,owner)
 local generation=GoldCompat.isGen2Game(game) and 2 or 1
 mode=tostring(mode or (generation==2 and "OLD" or "NATIONAL")):upper()
-
-
-
-
-
-
 
 local expected=(generation==2 and (mode=="NEW" or mode=="A-Z")) and 251 or 386
 local cacheKey=tostring(generation)..":"..mode
@@ -10292,7 +6287,6 @@ if type(catalog)~="table" or type(catalog.rows)~="table" then
 return nil,tostring(why or "invalid-colosseum-dex-catalog")
 end
 
-
 if #catalog.rows~=expected then
 return nil,("unexpected-colosseum-dex-row-count:%d/%d"):format(#catalog.rows,expected)
 end
@@ -10310,7 +6304,6 @@ local registryRow=row.registryRow or {}
 local source=registryRow.sourceDef
 local def={}
 if type(source)=="table" then
-
 
 for k,v in pairs(source) do def[k]=v end
 end
@@ -10350,8 +6343,6 @@ index[i]={
 id=def.id,def=def,dex=def.dex,row=row,seen=seen,caught=caught,
 storageClass=row.storageClass,
 
-
-
 dataAvailable=true,
 cryAvailable=not extended,
 areaAvailable=true,
@@ -10360,8 +6351,6 @@ end
 return {catalog=catalog,items=items,index=index,
 counts={seen=seenCount,owned=caughtCount,overlay=true,index=index}}
 end
-
-
 
 function DexUI.rosterView(game,mode,additions,owner)
 local gen=GoldCompat.isGen2Game(game) and 2 or 1
@@ -10373,7 +6362,6 @@ for i,e in ipairs(full.index) do
 if (e.dex>limit)==(additions==true) then
 view.items[#view.items+1]=full.items[i];view.index[#view.index+1]=e
 
-
 e.reference=additions==true
 if e.reference then view.items[#view.items].label=("%03d %s"):format(e.dex,e.def.name) end
 if e.seen then view.counts.seen=view.counts.seen+1 end
@@ -10384,11 +6372,8 @@ view.counts.index=view.index
 return view
 end
 function DexUI.resetSubview(state)
-state.__colosseumDexAction=nil;state.__colosseumDexActionIndex=nil
-state.__colosseumDexEntry=nil
-state.__gen3uiDexLocationList=nil;state.__gen3uiDexLocationRows=nil
-state.__gen3uiDexLocationScroll=0;state.__gen3uiDexLocationPage=0
-state.__gen3uiDexMemo=nil;state.__gen3uiDexPreviewMon=nil
+state.__colosseumDexPage=nil;state.__colosseumDexMenu=nil;state.__colosseumDexScroll=0
+state.__colosseumDexEntries=nil;state.__colosseumDexHabitatKey=nil
 end
 function DexUI.rememberCursor(state)
 local key=state.__colosseumDexAdditions and "additions" or "native"
@@ -10445,7 +6430,7 @@ local rows,bySpecies,byDisplay={},{},{}
 for i,e in ipairs(view.index) do
 local native=menu.__colosseumDexNativeDex
 local dexEntry=native and native.entries and native.entries[e.id]
-if dexEntry then
+if dexEntry and (tonumber(dexEntry.height) or 0)>0 then
 e.def.dexEntry={kind=dexEntry.kind,gen2Height=dexEntry.height,
 gen2Weight=dexEntry.weight,text=dexEntry.text,text2=dexEntry.text2}
 end
@@ -10564,76 +6549,190 @@ end})
 end
 return items
 end
-function DexUI.actionLabels(state)
-if state.__colosseumDexGen2 and not state.__colosseumDexAdditions then
-return {"DATA","LOCATION","ORDER"}
+-- A opens the selected entry; its INFO and AREA pages are one left/right apart.
+function DexUI.turnPage(state,page)
+state.__colosseumDexPage=page
+state.__colosseumDexScroll=0
 end
-return {"DATA","LOCATION"}
+function DexUI.entryKnown(entry) return entry and (entry.seen or entry.caught or entry.reference) and true or false end
+function DexUI.moveEntry(state,step)
+local entries=DexUI.entries(state)
+local index=tonumber(state.index) or 1
+repeat index=index+step until not entries[index] or DexUI.entryKnown(entries[index])
+if not entries[index] then return end
+state.index=index;state.__colosseumDexScroll=0
+if type(state.ensureVisible)=="function" then state:ensureVisible()
+elseif type(state.syncScroll)=="function" then state:syncScroll()
+else state.scroll=math.max(0,index-4) end
+DexUI.cry(state,entries[index])
 end
-function DexUI.handleDexAction(state,generation)
-if not state.__colosseumDexAction then return false end
+function DexUI.cry(state,entry)
+if not entry or entry.cryAvailable==false then return end
+pcall(function()
+if type(state.playCry)=="function" then state:playCry(entry.id)
+else require("src.core.Sound").playCry(state.game.data,entry.id) end
+end)
+end
+DexUI.LIST_MENU={"SEARCH BY TYPE","LISTING ORDER"}
+function DexUI.handleInput(state,generation)
 local input=state.game and state.game.input
-if not input then return true end
-local labels=DexUI.actionLabels(state);local n=#labels
-if input:wasPressed("up") or input:wasPressed("left") then
-state.__colosseumDexActionIndex=((state.__colosseumDexActionIndex or 1)-2)%n+1
-elseif input:wasPressed("down") or input:wasPressed("right") then
-state.__colosseumDexActionIndex=(state.__colosseumDexActionIndex or 1)%n+1
-elseif input:wasPressed("b") then state.__colosseumDexAction=nil
+if not input or state.newEntry then return false end
+if generation==2 and state.view~="list" then return false end
+local entry=DexUI.entries(state)[tonumber(state.index) or 1]
+local page,menu=state.__colosseumDexPage,state.__colosseumDexMenu
+if menu then
+if input:wasPressed("up") or input:wasPressed("down") then state.__colosseumDexMenu=3-menu
+elseif input:wasPressed("b") or input:wasPressed("start") then state.__colosseumDexMenu=nil
 elseif input:wasPressed("a") then
-local label=labels[state.__colosseumDexActionIndex or 1]
-state.__colosseumDexAction=nil
-if label=="ORDER" then state.view="option";state.optionIndex=state.modeIndex
-elseif generation==2 then
-state.view=label=="LOCATION" and "locations" or "entry"
-state.__gen3uiDexLocationRows=nil;state.__gen3uiDexLocationScroll=0
-elseif label=="LOCATION" then
-state.__gen3uiDexLocationList=true;state.__gen3uiDexLocationScroll=0
-else state.__colosseumDexEntry=true end
+state.__colosseumDexMenu=nil
+if menu==1 then state.view="search";state.searchIndex=1;state.searchType=state.searchType or {1,0};state.searchResults=nil
+else state.view="option";state.optionIndex=state.modeIndex end
 end
 return true
+elseif page then
+local rows=DexUI.pageRows(state,entry,page)
+if input:wasPressed("left") or input:wasPressed("right") then
+local at=1
+for i,name in ipairs(DexUI.PAGES) do if name==page then at=i end end
+DexUI.turnPage(state,DexUI.PAGES[(at-1+(input:wasPressed("left") and -1 or 1))%#DexUI.PAGES+1])
+elseif input:wasPressed("up") or input:wasPressed("down") then
+local step=input:wasPressed("up") and -1 or 1
+if page=="info" then DexUI.moveEntry(state,step)
+else
+local last=math.max(0,#rows-GoldCompat.recordsView.dataRows(page))
+state.__colosseumDexScroll=math.max(0,math.min(last,(state.__colosseumDexScroll or 0)+step))
 end
-function DexUI.handleGen1DexInput(state)
-local input=state.game and state.game.input
-if not input then return false end
-if input:wasPressed("select") then DexUI.toggleRoster(state,1);return true end
-if DexUI.handleGen1LocationInput(state) then return true end
-if DexUI.handleDexAction(state,1) then return true end
-if state.__colosseumDexEntry then
-if input:wasPressed("a") or input:wasPressed("b") then state.__colosseumDexEntry=nil end
+elseif input:wasPressed("l") then DexUI.moveEntry(state,-1)
+elseif input:wasPressed("r") then DexUI.moveEntry(state,1)
+elseif input:wasPressed("start") then DexUI.cry(state,entry)
+elseif input:wasPressed("a") or input:wasPressed("b") then DexUI.turnPage(state,nil) end
 return true
 end
-return false
+if input:wasPressed("select") then DexUI.toggleRoster(state,generation);return true end
+if input:wasPressed("start") then
+if generation==2 and not state.__colosseumDexAdditions then state.__colosseumDexMenu=1 end
+return true
 end
-function DexUI.handleGen2DexInput(state)
-if state.newEntry then return false end
-state.__colosseumDexGen2=true
-local input=state.game and state.game.input
-if not input then return false end
-if input:wasPressed("select") then DexUI.toggleRoster(state,2);return true end
-if DexUI.handleDexAction(state,2) then return true end
-if state.view=="list" then
-if state.__colosseumDexAdditions and input:wasPressed("start") then return true end
 if input:wasPressed("a") then
-local row=state.current and state:current()
-if row and (row.seen or row.reference) then
-state.__colosseumDexAction=true;state.__colosseumDexActionIndex=1
-end
-return true
-end
-elseif state.view=="entry" then
-if input:wasPressed("a") or input:wasPressed("b") then state.view="list" end
-return true
-elseif state.view=="locations" then
-local row=state.current and state:current()
-local rows=GoldCompat.dexCatchLocations(state,row and row.species)
-local maxScroll=math.max(0,#rows-7)
-if input:wasPressed("up") then state.__gen3uiDexLocationScroll=math.max(0,(state.__gen3uiDexLocationScroll or 0)-1)
-elseif input:wasPressed("down") then state.__gen3uiDexLocationScroll=math.min(maxScroll,(state.__gen3uiDexLocationScroll or 0)+1)
-elseif input:wasPressed("a") or input:wasPressed("b") then state.view="list";state.__gen3uiDexLocationScroll=0 end
+if DexUI.entryKnown(entry) then DexUI.turnPage(state,"info");DexUI.cry(state,entry) end
 return true
 end
 return false
+end
+DexUI.PAGES={"info","area","moves","machines"}
+-- The rows behind the open page; worked out once per species and page.
+function DexUI.pageRows(state,entry,page)
+if not (entry and entry.id) or page=="info" then return {} end
+local key=page.."|"..tostring(entry.id)
+if state.__colosseumDexHabitatKey==key then return state.__colosseumDexHabitats end
+local game=state.game
+local gen=GoldCompat.isGen2Game(game) and 2 or 1
+local sources=modRef.exports.dexSources
+sources.typeLabel=GoldCompat.normalizeTypeLabel
+local rows
+if page=="area" then
+local extra={}
+for _,row in ipairs(DexUI.addedHabitats(game,entry.id) or {}) do
+extra[#extra+1]={area=sources.place(game,gen,row.map),
+method=tostring(row.label or row.method or "WILD")..(row.timeLabel and " "..row.timeLabel or ""),
+levels=row.minLevel and ("Lv."..row.minLevel..(row.maxLevel~=row.minLevel and "-"..row.maxLevel or "")) or "",rate=""}
+end
+for _,slot in ipairs(gen==2 and game.save and game.save.roamers or {}) do
+if slot and slot.species==entry.id and slot.map then
+extra[#extra+1]={area=sources.place(game,gen,slot.map),method="ROAMING NOW",levels=slot.level and "Lv."..slot.level or "",rate=""}
+end
+end
+rows=sources.rows(game,gen,entry.id,extra[1] and extra or nil)
+else rows=sources.moves(game,gen,entry.id,page=="moves" and "level" or "machine",entry.def) end
+state.__colosseumDexHabitatKey=key;state.__colosseumDexHabitats=rows
+return rows
+end
+-- The rows on screen as {id,def,seen,caught,reference}, whichever dex owns them.
+function DexUI.entries(state)
+local rows=state.__colosseumDexGen2 and state.rows or state.items
+if state.__colosseumDexEntryRows==rows and state.__colosseumDexEntries then return state.__colosseumDexEntries end
+local out={}
+if state.__colosseumDexGen2 then
+local display=state.__colosseumDexDisplayBySpecies or {}
+for i,row in ipairs(rows or {}) do
+local entry=display[row.species]
+if not entry then
+local source=state.pokemon and state.pokemon[row.species] or {}
+local dex=state.dex and state.dex.entries and state.dex.entries[row.species] or {}
+local def={}
+for key,value in pairs(source) do def[key]=value end
+def.id=row.species;def.name=source.name or row.species;def.dex=dex.dex or row.dex
+def.dexEntry={kind=dex.kind,gen2Height=dex.height,gen2Weight=dex.weight,text=dex.text,text2=dex.text2}
+entry={id=row.species,def=def,seen=row.seen,caught=row.caught,reference=row.reference}
+end
+out[i]=entry
+end
+elseif state.__colosseumDexView then out=state.__gen3uiDexIndex or out
+else
+local dex=state.game.save and state.game.save.pokedex or {}
+local seen,owned=dex.seen or {},dex.caught or dex.owned or {}
+for i,entry in pairs(DexUI.buildIndex(state.game)) do
+out[i]={id=entry.id,def=entry.def,seen=seen[entry.id] and true,caught=owned[entry.id] and true}
+end
+end
+state.__colosseumDexEntryRows=rows;state.__colosseumDexEntries=out
+return out
+end
+function DexUI.memoText(game,def,caught,page)
+local extended=def.__colosseumDexStorageClass=="extended"
+if not (caught or extended) then return "Catch this POKéMON to record its full entry." end
+local e=def.dexEntry or {}
+local text=game.data and game.data.text or {}
+local first=e.text and tostring(text[e.text] or e.text) or nil
+local second=e.text2 and tostring(text[e.text2] or e.text2) or nil
+if page==2 and second then first,second=second,nil elseif page==1 then second=nil end
+if not first then
+return extended and "Added by the COLOSSEUMDEX. The AREA page lists where it can be found."
+or "No description has been recorded."
+end
+local whole=GoldCompat.cleanWrappedText((first:gsub("{DONE}$",""))..(second and " "..second or ""))
+return whole:find("[%.!%?]%s*$") and whole or whole.."."
+end
+function DexUI.draw(game,state,menu)
+local view=GoldCompat.recordsView
+local entries=DexUI.entries(state)
+local index=clamp(tonumber(state.index) or 1,1,math.max(1,#entries))
+local entry=entries[index]
+local title=state.__colosseumDexAdditions and "COLOSSEUMDEX" or "POKéDEX"
+local page=entry and state.__colosseumDexPage
+if page and page~="info" then
+return view.data(game,{def=entry.def,title=title,page=page,rows=DexUI.pageRows(state,entry,page),scroll=state.__colosseumDexScroll})
+elseif page then
+return view.entry(game,{def=entry.def,title=title,caught=entry.caught or entry.reference,
+text=DexUI.memoText(game,entry.def,entry.caught)})
+end
+local counts=state.__gen3uiDexCounts
+if not (counts and counts.entries==entries) then
+local seen,owned=0,0
+for _,e in ipairs(entries) do
+if e.caught then owned=owned+1 end
+if e.caught or e.seen then seen=seen+1 end
+end
+counts={entries=entries,seen=seen,owned=owned};state.__gen3uiDexCounts=counts
+end
+if state.__colosseumDexMenu then menu={rows=DexUI.LIST_MENU,index=state.__colosseumDexMenu} end
+return view.list(game,{entries=entries,index=index,seen=counts.seen,caught=counts.owned,menu=menu,
+additions=state.__colosseumDexAdditions,toggle=not state.__colosseumDexStandalone,
+listMenu=state.__colosseumDexGen2 and not state.__colosseumDexAdditions,
+message=state.__colosseumDexError and "The COLOSSEUMDEX is not available right now." or nil})
+end
+function DexUI.drawAction(game,menu)
+if not DexUI.active then return end
+local rows={}
+for i,item in ipairs(menu.items or {}) do rows[i]=GoldCompat.cleanPcText(tostring(item.label or "")) end
+return DexUI.draw(game,DexUI.active,{rows=rows,index=menu.index or 1})
+end
+-- The page a new catch opens; the engine turns its pages.
+function DexUI.drawEntry(game,state)
+local dex=game.save and game.save.pokedex or {}
+local owned=state.forceOwned or (dex.owned or dex.caught or {})[state.def.id]
+return GoldCompat.recordsView.entry(game,{def=state.def,plain=true,caught=owned,
+text=DexUI.memoText(game,state.def,owned)})
 end
 
 function DexUI.locationName(game,mapId)
@@ -10658,7 +6757,6 @@ end
 return tostring(mapId or "N/A"):gsub("_"," ")
 end
 
-
 function DexUI.speciesLabel(def)
 local e=def and def.dexEntry
 local value=e and e.kind
@@ -10672,7 +6770,6 @@ function DexUI.heightLabel(def)
 local e=def and def.dexEntry
 if not e then return "N/A" end
 
-
 if e.heightM then
 return ("%.1f m"):format(e.heightM)
 end
@@ -10680,7 +6777,6 @@ end
 if e.heightFt then
 return ("%d' %02d\""):format(e.heightFt,e.heightIn or 0)
 end
-
 
 if e.gen2Height~=nil then
 local raw=math.max(0,tonumber(e.gen2Height) or 0)
@@ -10695,7 +6791,6 @@ end
 function DexUI.weightLabel(def)
 local e=def and def.dexEntry
 if not e then return "N/A" end
-
 
 if e.heightM then
 return ("%.1f kg"):format(e.weightKg or 0)
@@ -10712,171 +6807,6 @@ end
 return "N/A"
 end
 
-function DexUI.methodName(key,group)
-local raw=tostring(
-(type(group)=="table" and (group.method or group.type or group.name))
-or key or ""
-):upper():gsub("_"," ")
-
-if raw:find("OLD",1,true) and raw:find("ROD",1,true) then return "OLD ROD" end
-if raw:find("GOOD",1,true) and raw:find("ROD",1,true) then return "GOOD ROD" end
-if raw:find("SUPER",1,true) and raw:find("ROD",1,true) then return "SUPER ROD" end
-if raw:find("SURF",1,true) or raw:find("WATER",1,true) then return "SURF" end
-if raw:find("GRASS",1,true) or raw:find("LAND",1,true)
-or raw:find("CAVE",1,true) or raw:find("WALK",1,true) then
-return "GRASS"
-end
-if raw:find("FISH",1,true) or raw:find("ROD",1,true) then return "FISHING" end
-return raw~="" and raw or "WILD"
-end
-
-function GoldCompat.dexEncounterRows(menu,speciesId)
-if not (menu and speciesId) then return {} end
-
-local data=menu.data or (menu.game and menu.game.data) or {}
-local save=menu.save or (menu.game and menu.game.save)
-local enc=data.gen2Encounters or data.encounters or {}
-local okNests,Nests=pcall(require,"src.core.gen2.Nests")
-
-local out={}
-local seen={}
-
-local function cleanName(name)
-name=tostring(name or ""):gsub("\n"," "):gsub("\\n"," "):gsub("%s+"," ")
-return name:gsub("^%s+",""):gsub("%s+$","")
-end
-
-local function mapLabel(mapId)
-local map=(data.maps and data.maps[mapId])
-or (data.gen2Maps and data.gen2Maps[mapId])
-if not map then return cleanName(mapId) end
-
-
-if okNests and Nests and type(Nests.landmark)=="function" and map.landmark then
-local ok,mark=pcall(Nests.landmark,data,map.landmark)
-if ok and mark and mark.name then return cleanName(mark.name) end
-end
-return cleanName(map.label or map.name or mapId)
-end
-
-local function add(mapId,method)
-if not mapId then return end
-local area=mapLabel(mapId)
-if area=="" then return end
-local token=tostring(mapId).."|"..tostring(method or "WILD")
-if seen[token] then return end
-seen[token]=true
-out[#out+1]={area=area,method=method or "WILD",map=mapId}
-end
-
-local function slotListHas(list)
-if type(list)~="table" then return false end
-for _,slot in ipairs(list) do
-if type(slot)=="table" and slot.species==speciesId then return true end
-end
-return false
-end
-
-local function encounterRowHas(row)
-if type(row)~="table" then return false end
-local slots=row.slots
-if type(slots)~="table" then return false end
-
-
-if slotListHas(slots) then return true end
-for _,list in pairs(slots) do
-if slotListHas(list) then return true end
-end
-return false
-end
-
-
-
-
-for _,kind in ipairs({
-{"grass","GRASS"},
-{"swarmGrass","SWARM"},
-{"water","SURF"},
-{"swarmWater","SWARM"},
-}) do
-for mapId,row in pairs(enc[kind[1]] or {}) do
-if encounterRowHas(row) then add(mapId,kind[2]) end
-end
-end
-
-
-local treeSets=enc.treeSets or {}
-local function setHas(setId)
-local set=treeSets[setId]
-if type(set)~="table" then return false end
-return slotListHas(set.common) or slotListHas(set.rare)
-end
-for mapId,setId in pairs(enc.trees or {}) do
-if setHas(setId) then add(mapId,"HEADBUTT") end
-end
-for mapId,setId in pairs(enc.rocks or {}) do
-if setHas(setId) then add(mapId,"ROCK SMASH") end
-end
-
-
-for _,slot in ipairs(enc.bugContest or {}) do
-if type(slot)=="table" and slot.species==speciesId then
-local contestMap=(data.maps and data.maps.NATIONAL_PARK
-and "NATIONAL_PARK") or "NATIONAL_PARK"
-add(contestMap,"BUG CONTEST")
-break
-end
-end
-
-
-
-local matchingFish={}
-for groupId,group in pairs(enc.fishGroups or {}) do
-if type(group)=="table" then
-for _,rod in ipairs({"old","good","super"}) do
-if slotListHas(group[rod]) then matchingFish[groupId]=rod:upper() end
-end
-end
-end
-if next(matchingFish) then
-local maps=data.maps or data.gen2Maps or {}
-for mapId,map in pairs(maps) do
-if type(map)=="table" then
-local gid=map.fishGroup or map.fishingGroup or map.fish
-or map.fishGroupId or map.fishing
-if gid and matchingFish[gid] then
-add(mapId,matchingFish[gid].." ROD")
-end
-end
-end
-end
-
-
-if okNests and Nests and type(Nests.find)=="function" then
-local ok,found=pcall(Nests.find,data,speciesId,nil,save)
-if ok and type(found)=="table" then
-for _,landmark in ipairs(found) do
-local mark=type(Nests.landmark)=="function" and Nests.landmark(data,landmark)
-local area=mark and cleanName(mark.name)
-if area and area~="" then
-local token="LANDMARK|"..tostring(landmark)
-if not seen[token] then
-seen[token]=true
-out[#out+1]={area=area,method="WILD",landmark=landmark}
-end
-end
-end
-end
-end
-
-table.sort(out,function(a,b)
-if a.area==b.area then return tostring(a.method)<tostring(b.method) end
-return tostring(a.area)<tostring(b.area)
-end)
-
-return out
-end
-
 function DexUI.addedHabitats(game,speciesId)
 local bridge=GoldCompat.cbeDexBridge()
 if not (bridge and type(bridge.habitats)=="function") then return nil end
@@ -10890,355 +6820,7 @@ end
 return rows
 end
 
-function DexUI.encounters(game,speciesId)
-local added=DexUI.addedHabitats(game,speciesId)
-if added and #added>0 then return added end
-if game and game.__gen2PokedexMenu then
-return GoldCompat.dexEncounterRows(game.__gen2PokedexMenu,speciesId)
-end
-
-local out={}
-local seen={}
-local all=(game and game.data and game.data.encounters) or {}
-
-for mapId,enc in pairs(all) do
-if type(enc)=="table" then
-for key,group in pairs(enc) do
-if type(group)=="table" then
-local slots=group.slots or group
-local found=false
-
-if type(slots)=="table" then
-for _,slot in pairs(slots) do
-if type(slot)=="table"
-and (slot.species==speciesId or slot.id==speciesId) then
-found=true
-break
-end
-end
-end
-
-if found then
-local area=DexUI.locationName(game,mapId)
-local method=DexUI.methodName(key,group)
-local token=area.."|"..method
-if not seen[token] then
-seen[token]=true
-out[#out+1]={area=area,method=method}
-end
-end
-end
-end
-end
-end
-
-table.sort(out,function(a,b)
-if a.area==b.area then return a.method<b.method end
-return a.area<b.area
-end)
-return out
-end
-
-
-
-function DexUI.encounterDisplayRows(game,speciesId)
-
-
-
-
-
-local cacheBucket=nil
-if game and not GoldCompat.isGen2Game(game) then
-local source=game.data and game.data.encounters
-if type(source)=="table" then
-GoldCompat.__gen1DexEncounterCache=GoldCompat.__gen1DexEncounterCache
-or setmetatable({}, {__mode="k"})
-cacheBucket=GoldCompat.__gen1DexEncounterCache[source]
-if not cacheBucket then
-cacheBucket={}
-GoldCompat.__gen1DexEncounterCache[source]=cacheBucket
-end
-local cached=cacheBucket[speciesId]
-if cached then return cached end
-end
-end
-
-local rows=DexUI.encounters(game,speciesId)
-local displayRows={}
-local displaySeen={}
-local safariAdded=false
-
-for _,sourceRow in ipairs(rows) do
-local area=tostring(sourceRow.area or "N/A")
-local method=tostring(sourceRow.method or "WILD")
-area=area:gsub("_"," ")
-area=area:gsub("(%a)(%d)","%1 %2")
-area=area:gsub("(%d)(%a)","%1 %2")
-area=area:gsub("(%l)(%u)","%1 %2")
-area=area:gsub("%s+"," ")
-area=area:gsub("^%s+",""):gsub("%s+$","")
-
-local safariKey=area:lower()
-if sourceRow.source~="ExpandedWildEncounters" and safariKey:find("safari",1,true) then
-if not safariAdded then
-safariAdded=true
-displayRows[#displayRows+1]={area="Safari Zone",method=method}
-end
-else
-local token=area.."|"..method
-if not displaySeen[token] then
-displaySeen[token]=true
-displayRows[#displayRows+1]={area=area,method=method}
-end
-end
-end
-if cacheBucket then cacheBucket[speciesId]=displayRows end
-return displayRows
-end
-
-
-
-
-
-function DexUI.drawGen1Locations(game,state,index,selected,entry)
-if not (game and state) then return false end
-index=index or state.__gen3uiDexIndex or DexUI.buildIndex(game)
-selected=selected or clamp(state.index or 1,1,math.max(1,#(state.items or {})))
-entry=entry or index[selected]
-local def=entry and entry.def
-local species=entry and entry.id
-local name=tostring((def and def.name) or species or "POKéMON")
-local locations=species and DexUI.encounterDisplayRows(game,species) or {}
-local ox,oy,sc=safeFullCanvas()
-local G=love.graphics
-
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-GoldCompat.setUIColor("surface",0.018,0.040,0.044,1.00); roundedRect("fill",3,3,154,128,5)
-GoldCompat.setUIColor("trim",0.34,0.53,0.52,0.96); roundedRect("line",3,3,154,128,5)
-GoldCompat.setUIColor("surface",0.015,0.075,0.054,0.90); roundedRect("fill",6,6,148,12,4)
-GoldCompat.setUIColor("trim",0.12,0.75,0.32,1); G.rectangle("fill",9,16,142,1)
-GoldCompat.setUIColor("surface",0.025,0.085,0.085,0.90); roundedRect("fill",7,22,146,20,4)
-GoldCompat.setUIColor("trim",0.27,0.45,0.43,0.95); roundedRect("line",7,22,146,20,4)
-GoldCompat.setUIColor("surface",0.012,0.030,0.033,0.86); roundedRect("fill",7,46,146,80,4)
-GoldCompat.setUIColor("trim",0.28,0.43,0.42,0.95); roundedRect("line",7,46,146,80,4)
-GoldCompat.setUIColor("surface",0.030,0.130,0.115,0.80); G.rectangle("fill",10,49,140,9)
-G.pop()
-
-finalText(state.__colosseumDexAdditions and "ColosseumDex / HABITAT DATA" or "PokéDex / HABITAT DATA",10,9,3.1,{0.42,1.00,0.52,1},ox,oy,sc)
-finalText(name,12,27,3.65,{0.98,0.99,0.96,1},ox,oy,sc,"left",83)
-if def and def.dex then
-finalText(("No. %03d"):format(tonumber(def.dex) or 0),
-122,28,2.45,{0.68,0.84,0.77,1},ox,oy,sc,"right",24)
-end
-finalText(("%d KNOWN AREA%s"):format(#locations,#locations==1 and "" or "S"),
-103,35,1.75,{0.45,0.86,0.58,1},ox,oy,sc,"right",43)
-finalText("LOCATION",12,51,1.85,{0.45,0.86,0.58,1},ox,oy,sc)
-finalText("ENCOUNTER METHOD",82,51,1.85,{0.45,0.86,0.58,1},ox,oy,sc)
-
-local visible=7
-local maxScroll=math.max(0,#locations-visible)
-state.__gen3uiDexLocationScroll=math.max(0,
-math.min(state.__gen3uiDexLocationScroll or 0,maxScroll))
-local first=(state.__gen3uiDexLocationScroll or 0)+1
-if #locations==0 then
-finalText("NO WILD LOCATION DATA",12,70,3.0,{0.68,0.78,0.74,1},ox,oy,sc)
-else
-for i=0,visible-1 do
-local loc=locations[first+i]
-if not loc then break end
-local yy=62+i*8.4
-if i%2==1 then
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-GoldCompat.setUIColor("surface",0.035,0.080,0.078,0.55); G.rectangle("fill",10,yy-1.2,140,7.6)
-G.pop()
-end
-local locName=tostring(loc.area or loc.name or "")
-local locSize=(#locName>=13) and 2.35 or 2.65
-finalTextFitted(locName,12,yy,locSize,1.35,{0.92,0.97,0.93,1},
-ox,oy,sc,"left",66,6.6)
-local method=tostring(loc.method or "WILD")
-local methodSize=2.20
-while methodSize>1.45 and finalTextWidth(method,methodSize,sc)>66 do
-methodSize=methodSize-0.10
-end
-finalTextFitted(method,82,yy,methodSize,1.35,{0.95,0.76,0.28,1},
-ox,oy,sc,"left",64,6.6)
-end
-if first>1 then finalText("▲",145,59,2.5,{0.42,1.00,0.52,1},ox,oy,sc) end
-if first+visible-1<#locations then
-finalText("▼",145,117,2.5,{0.42,1.00,0.52,1},ox,oy,sc)
-end
-end
-finalText("↑/↓ SCROLL",9,134,1.95,{0.70,0.86,0.78,1},ox,oy,sc)
-local back="A/B: BACK TO DEX"
-local bx=151-finalTextWidth(back,2.05,sc)
-finalText(back,bx,134,2.05,{0.88,0.96,0.90,1},ox,oy,sc)
-return true
-end
-
-function DexUI.handleGen1LocationInput(state)
-if not (state and state.__gen3uiDexLocationList) then return false end
-local game=state.game
-local input=game and game.input
-if not input then return true end
-local index=state.__gen3uiDexIndex or DexUI.buildIndex(game)
-state.__gen3uiDexIndex=index
-local selected=clamp(state.index or 1,1,math.max(1,#(state.items or {})))
-local entry=index[selected]
-local rows=entry and entry.id and DexUI.encounterDisplayRows(game,entry.id) or {}
-local maxScroll=math.max(0,#rows-7)
-local scroll=math.max(0,math.min(state.__gen3uiDexLocationScroll or 0,maxScroll))
-if input:wasPressed("up") then
-state.__gen3uiDexLocationScroll=math.max(0,scroll-1)
-elseif input:wasPressed("down") then
-state.__gen3uiDexLocationScroll=math.min(maxScroll,scroll+1)
-elseif input:wasPressed("a") or input:wasPressed("b") then
-pcall(function() require("src.core.Sound").play(game.data,"Press_AB") end)
-state.__gen3uiDexLocationList=nil
-state.__gen3uiDexLocationScroll=0
-end
-return true
-end
-
-function DexUI.ball(ox,oy,sc,lx,ly,caught)
-local g=love.graphics
-local cx=ox+lx*sc
-local cy=oy+ly*sc
-local r=2.3*sc
-
-g.push("all")
-g.origin()
-
-if caught then
-g.setColor(0.90,0.18,0.14,1)
-g.arc("fill","pie",cx,cy,r,math.pi,math.pi*2)
-g.setColor(0.98,0.98,0.94,1)
-g.arc("fill","pie",cx,cy,r,0,math.pi)
-g.setColor(0.08,0.08,0.07,1)
-g.setLineWidth(math.max(1,0.55*sc))
-g.circle("line",cx,cy,r)
-g.line(cx-r,cy,cx+r,cy)
-g.setColor(0.98,0.98,0.94,1)
-g.circle("fill",cx,cy,r*0.28)
-else
-g.setColor(0.38,0.39,0.37,0.42)
-g.setLineWidth(math.max(1,0.7*sc))
-g.circle("line",cx,cy,r)
-g.line(cx-r,cy,cx+r,cy)
-end
-
-g.pop()
-end
-
-
-
-
-
-
-function DexUI.drawAction(game,state)
-if not state then return end
-
-
-if DexUI.active then
-DexUI.draw(game,DexUI.active)
-end
-
-local ox,oy,sc=safeFullCanvas()
-local g=love.graphics
-local items=state.items or {}
-local count=math.max(1,#items)
-
-
-
-
-
-
-
-
-local w=43
-local rowH=9
-local h=6+count*rowH
-local x=2
-
-local y=31
-if DexUI.active and DexUI.active.items then
-local total=#DexUI.active.items
-local selected=math.max(1,math.min(DexUI.active.index or 1,math.max(1,total)))
-local visibleRows=8
-local first=math.max(1,selected-math.floor(visibleRows/2))
-if total>visibleRows then
-first=math.min(first,total-visibleRows+1)
-end
-
-local visibleRow=selected-first+1
-local selectedY=31+(visibleRow-1)*11
-local belowY=selectedY+10
-
-
-
-if belowY+h<=127 then
-y=belowY
-else
-y=selectedY-h-2
-end
-end
-
-if y<29 then y=29 end
-if y+h>128 then y=128-h end
-
-g.push("all")
-g.translate(ox,oy)
-g.scale(sc,sc)
-
-g.setColor(0,0,0,0.40)
-roundedRect("fill",x+2,y+2,w,h,3)
-GoldCompat.setUIColor("surface",0.006,0.030,0.033,0.97)
-roundedRect("fill",x,y,w,h,3)
-GoldCompat.setUIColor("trim",0.34,0.58,0.56,1)
-roundedRect("line",x,y,w,h,3)
-
-for i,item in ipairs(items) do
-local yy=y+4+(i-1)*rowH
-local selected=i==(state.index or 1)
-
-if selected then
-GoldCompat.setUIColor("selection",0.07,0.31,0.28,0.98)
-roundedRect("fill",x+3,yy-1,w-6,8,2)
-GoldCompat.setUIColor("accent",1.00,0.33,0.16,1)
-
-
-
-g.polygon("fill",x+4,yy,x+4,yy+6,x+8,yy+3)
-end
-
-g.pop()
-local label=tostring(item.label or "")
-if label:upper()=="AREA" then label="LOCATION" end
-finalText(label,x+10,yy,2.55,
-selected and {0.98,1.00,0.98,1} or {0.64,0.79,0.75,1},
-ox,oy,sc,"left",w-13)
-g.push("all")
-g.translate(ox,oy)
-g.scale(sc,sc)
-end
-
-g.pop()
-end
-
-function DexUI.memoTypeLabel(def)
-local out={}
-for _,value in ipairs((def and def.types) or {}) do
-out[#out+1]=tostring(value):upper()
-end
-return #out>0 and table.concat(out," / ") or "--"
-end
-
 function GoldCompat.cbeAbilitiesBridge()
-
-
-
-
-
 
 local cbe=GoldCompat.findLoadedMod("COLOSSEUM_BATTLE_ENVIRONMENTS")
 if not cbe then cbe=GoldCompat.findLoadedMod("colosseum_battle_environments") end
@@ -11268,10 +6850,6 @@ local record=abilityDefs[raw] or abilityDefs[tonumber(raw)]
 if type(record)=="table" then raw=record.name or record.id or raw end
 end
 
-
-
-
-
 if raw==nil then
 local bridge=GoldCompat.cbeAbilitiesBridge()
 local enabledOK,isEnabled=false,false
@@ -11292,7 +6870,6 @@ end
 end
 if raw~=nil and tostring(raw)~="" then return tostring(raw):upper() end
 
-
 return GoldCompat.generation=="gen2" and "NOT USED IN GEN II"
 or "NOT USED IN GEN I"
 end
@@ -11301,294 +6878,7 @@ function DexUI.memoAbilityLabel(game,def)
 return GoldCompat.abilityLabel(game,nil,def)
 end
 
-function DexUI.drawStrategyMemo(game,state)
-if not (game and state and state.items) then return end
-local ox,oy,sc=safeFullCanvas()
-local G=love.graphics
-local index=state.__gen3uiDexIndex or DexUI.buildIndex(game)
-state.__gen3uiDexIndex=index
-local total=#state.items
-local selected=clamp(state.index or 1,1,math.max(1,total))
-local entry=index[selected]
-if state.__gen3uiDexLocationList then
-return DexUI.drawGen1Locations(game,state,index,selected,entry)
-end
-local def=entry and entry.def
-if state.__colosseumDexEntry and entry then
-return DexUI.drawEntry(game,{def=def,forceOwned=entry.caught==true,__colosseumDexDisplayOnly=true})
-end
-local species=entry and entry.id
-local memo=state.__gen3uiDexMemo
-local memoEpoch=GoldCompat.__optionValueEpoch or 0
-local abilityEnabled=GoldCompat.cbeAbilitySetting(game)
-if not memo or memo.species~=species or memo.def~=def or memo.epoch~=memoEpoch
-or memo.abilityEnabled~=abilityEnabled then
-memo={species=species,def=def,epoch=memoEpoch,abilityEnabled=abilityEnabled}
-if def then
-memo.typeLabel=DexUI.memoTypeLabel(def)
-memo.abilityLabel=DexUI.memoAbilityLabel(game,def)
-memo.heightLabel=DexUI.heightLabel(def)
-memo.weightLabel=DexUI.weightLabel(def)
-end
-state.__gen3uiDexMemo=memo
-end
-local dex=(game.save and game.save.pokedex) or {}
-local ownedSet=dex.caught or dex.owned or {}
-local seenSet=dex.seen or {}
-local overlay=state.__colosseumDexView==true
-local seen,caught
-if overlay then
-seen=entry and entry.seen==true or false
-caught=entry and entry.caught==true or false
-else
-seen=species and (seenSet[species] or ownedSet[species]) or false
-caught=species and ownedSet[species] or false
-end
-local countCache=state.__gen3uiDexCounts
-if overlay and countCache and countCache.overlay==true then
-
-
-
-
-
-elseif not countCache or countCache.seenSet~=seenSet or countCache.ownedSet~=ownedSet
-or countCache.index~=index then
-local seenCount,ownedCount=0,0
-for _,e in ipairs(index) do
-if ownedSet[e.id] then ownedCount=ownedCount+1; seenCount=seenCount+1
-elseif seenSet[e.id] then seenCount=seenCount+1 end
-end
-countCache={seenSet=seenSet,ownedSet=ownedSet,index=index,
-seen=seenCount,owned=ownedCount}
-state.__gen3uiDexCounts=countCache
-end
-local seenCount,ownedCount=countCache.seen,countCache.owned
-
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-GoldCompat.setUIColor("surface",0.018,0.040,0.044,0.78); roundedRect("fill",3,3,154,128,5)
-GoldCompat.setUIColor("trim",0.34,0.53,0.52,0.96); roundedRect("line",3,3,154,128,5)
-GoldCompat.setUIColor("surface",0.015,0.075,0.054,0.88); roundedRect("fill",6,6,148,12,4)
-GoldCompat.setUIColor("trim",0.12,0.75,0.32,1); G.rectangle("fill",9,16,142,1)
-
-
-GoldCompat.setUIColor("surface",0.012,0.030,0.033,0.84); roundedRect("fill",6,22,58,105,4)
-GoldCompat.setUIColor("trim",0.28,0.43,0.42,0.95); roundedRect("line",6,22,58,105,4)
-GoldCompat.setUIColor("surface",0.012,0.030,0.033,0.84); roundedRect("fill",67,22,87,105,4)
-GoldCompat.setUIColor("trim",0.28,0.43,0.42,0.95); roundedRect("line",67,22,87,105,4)
-GoldCompat.setUIColor("surface",0.08,0.11,0.11,0.78); roundedRect("fill",72,27,37,38,3)
-GoldCompat.setUIColor("trim",0.26,0.43,0.42,0.9); roundedRect("line",72,27,37,38,3)
-G.pop()
-
-finalText(state.__colosseumDexAdditions and "ColosseumDex" or "PokéDex",10,9,3.35,{0.42,1.00,0.52,1},ox,oy,sc)
-finalText(("SEEN %d  CAUGHT %d"):format(seenCount,ownedCount),
-91,10,2.15,{0.76,0.90,0.80,1},ox,oy,sc,"right",59)
-
-local visible=9
-local first=math.max(1,selected-math.floor(visible/2))
-if total>visible then first=math.min(first,total-visible+1) end
-for row=1,visible do
-local n=first+row-1
-local e=index[n]
-if not e then break end
-local id=e.id
-local isSeen,isCaught
-if overlay then
-isSeen=e.seen==true;isCaught=e.caught==true
-else
-isSeen=seenSet[id] or ownedSet[id];isCaught=ownedSet[id]
-end
-local yy=27+(row-1)*10.5
-if n==selected then
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-GoldCompat.setUIColor("selection",0.58,0.12,0.075,0.96); roundedRect("fill",9,yy-2,52,9,3)
-GoldCompat.setUIColor("accent",1.0,0.31,0.15,1); G.rectangle("fill",9,yy-2,1.5,9)
-G.pop()
-end
-DexUI.ball(ox,oy,sc,13,yy+2,isCaught)
-local name=(isSeen or e.reference) and tostring((e.def and e.def.name) or id) or "-----"
-finalText(name,18,yy,2.55,n==selected and {1,1,1,1}
-or {0.72,0.84,0.78,1},ox,oy,sc,"left",40)
-end
-
-local shownName=(seen or (entry and entry.reference)) and def and def.name or "UNKNOWN"
-finalText(shownName,112,29,3.25,{0.98,0.99,0.96,1},ox,oy,sc,"left",37)
-finalText(caught and "CAUGHT" or (seen and "ENCOUNTERED" or (entry and entry.reference and "NOT ENCOUNTERED" or "NO DATA")),
-112,38,2.0,caught and {0.44,1.00,0.54,1} or {0.95,0.76,0.28,1},
-ox,oy,sc,"left",37)
-local encounterRows={}
-if (seen or (entry and entry.reference)) and def and species then
-local previewMon=state.__gen3uiDexPreviewMon
-if not previewMon or previewMon.species~=species
-or tonumber(previewMon.nationalDex)~=tonumber(def.dex) then
-previewMon={species=species,nationalDex=def.dex,dex=def.dex}
-state.__gen3uiDexPreviewMon=previewMon
-end
-G.push("all"); G.origin()
-pcall(GoldCompat.drawPokedexInformationPortrait,game,previewMon,
-ox+74*sc,oy+29*sc,33*sc,34*sc)
-G.pop()
-
-
-
-if not entry or entry.areaAvailable~=false then
-encounterRows=DexUI.encounterDisplayRows(game,species)
-end
-finalText("FOUND AT",112,47,1.75,{0.45,0.86,0.58,1},ox,oy,sc)
-if entry and entry.areaAvailable==false then
-finalText("SOURCE UNAVAILABLE",112,54,1.55,{0.68,0.78,0.74,1},
-ox,oy,sc,"left",37)
-elseif #encounterRows>0 then
-local encounter=encounterRows[1]
-local areaSize=2.15
-while areaSize>1.45 and finalTextWidth(encounter.area,areaSize,sc)>37 do
-areaSize=areaSize-0.10
-end
-finalText(encounter.area,112,53,areaSize,{0.98,0.99,0.96,1},
-ox,oy,sc,"left",37)
-local method="VIA "..tostring(encounter.method or "WILD")
-local methodSize=1.75
-while methodSize>1.35 and finalTextWidth(method,methodSize,sc)>37 do
-methodSize=methodSize-0.10
-end
-finalText(method,112,60,methodSize,{0.95,0.76,0.28,1},
-ox,oy,sc,"left",37)
-if #encounterRows>1 then
-finalText(("+%d OTHER AREAS"):format(#encounterRows-1),72,116,1.7,
-{0.58,0.78,0.68,1},ox,oy,sc,"left",76)
-else
-finalText("A: VIEW AREA DETAILS",72,116,1.7,
-{0.58,0.78,0.68,1},ox,oy,sc,"left",76)
-end
-else
-finalText("NO WILD DATA",112,54,1.85,{0.68,0.78,0.74,1},
-ox,oy,sc,"left",37)
-end
-
-finalText("TYPE",72,70,1.9,{0.45,0.86,0.58,1},ox,oy,sc)
-finalText(memo.typeLabel or "N/A",72,76,2.5,{0.98,0.99,0.96,1},
-ox,oy,sc,"left",76)
-finalText("ABILITY",72,85,1.9,{0.45,0.86,0.58,1},ox,oy,sc)
-finalText(memo.abilityLabel or "N/A",72,91,2.15,{0.98,0.99,0.96,1},
-ox,oy,sc,"left",76)
-finalText("HEIGHT",72,101,1.9,{0.45,0.86,0.58,1},ox,oy,sc)
-finalText(memo.heightLabel or "N/A",72,107,2.35,{0.98,0.99,0.96,1},ox,oy,sc)
-finalText("WEIGHT",111,101,1.9,{0.45,0.86,0.58,1},ox,oy,sc)
-finalText(memo.weightLabel or "N/A",111,107,2.35,{0.98,0.99,0.96,1},ox,oy,sc)
-else
-finalText("Encounter this POKéMON",73,77,2.35,{0.68,0.78,0.74,1},
-ox,oy,sc,"left",74)
-finalText("to register its data.",73,86,2.35,{0.68,0.78,0.74,1},
-ox,oy,sc,"left",74)
-end
-local hint=state.__colosseumDexAdditions and "A: DATA / LOCATION   B: BACK   SELECT: NATIVE DEX"
-or "A: DATA / LOCATION   B: BACK   SELECT: COLOSSEUMDEX"
-if state.__colosseumDexStandalone then hint="A: DATA / LOCATION   B: BACK" end
-finalText(hint,10,134,1.70,{0.88,0.96,0.90,1},ox,oy,sc)
-if state.__colosseumDexError then
-finalText("COLOSSEUMDEX UNAVAILABLE",72,120,1.55,{0.95,0.76,0.28,1},ox,oy,sc,"left",76)
-end
-if state.__colosseumDexAction and not state.__gen2Dex then GoldCompat.drawGoldDexAction(state) end
-end
-
-function DexUI.drawStrategyEntry(game,state)
-if not (game and state and state.def) then return end
-local def=state.def
-local memo=state.__gen3uiDexEntryMemo
-local memoEpoch=GoldCompat.__optionValueEpoch or 0
-local abilityEnabled=GoldCompat.cbeAbilitySetting(game)
-if not memo or memo.def~=def or memo.epoch~=memoEpoch or memo.abilityEnabled~=abilityEnabled then
-memo={def=def,epoch=memoEpoch,abilityEnabled=abilityEnabled,
-typeLabel=DexUI.memoTypeLabel(def),
-abilityLabel=DexUI.memoAbilityLabel(game,def),
-heightLabel=DexUI.heightLabel(def),
-weightLabel=DexUI.weightLabel(def)}
-state.__gen3uiDexEntryMemo=memo
-end
-local ox,oy,sc=safeFullCanvas()
-local G=love.graphics
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-GoldCompat.setUIColor("surface",0.018,0.040,0.044,0.80); roundedRect("fill",5,7,150,122,5)
-GoldCompat.setUIColor("trim",0.34,0.53,0.52,0.96); roundedRect("line",5,7,150,122,5)
-GoldCompat.setUIColor("surface",0.015,0.075,0.054,0.9); roundedRect("fill",8,10,144,12,4)
-GoldCompat.setUIColor("surface",0.08,0.11,0.11,0.80); roundedRect("fill",10,27,55,61,4)
-GoldCompat.setUIColor("trim",0.28,0.43,0.42,0.95); roundedRect("line",10,27,55,61,4)
-GoldCompat.setUIColor("surface",0.012,0.030,0.033,0.86); roundedRect("fill",69,27,81,61,4)
-GoldCompat.setUIColor("trim",0.28,0.43,0.42,0.95); roundedRect("line",69,27,81,61,4)
-GoldCompat.setUIColor("surface",0.012,0.030,0.033,0.86); roundedRect("fill",10,92,140,32,4)
-GoldCompat.setUIColor("trim",0.28,0.43,0.42,0.95); roundedRect("line",10,92,140,32,4)
-G.pop()
-finalText("PokéDex",12,13,3.15,{0.42,1.00,0.52,1},ox,oy,sc)
-finalText(tostring(def.name or "UNKNOWN"),73,31,3.7,{1,1,1,1},ox,oy,sc)
-finalText("TYPE  "..memo.typeLabel,73,44,2.5,
-{0.95,0.82,0.32,1},ox,oy,sc,"left",72)
-finalText("ABILITY  "..memo.abilityLabel,73,54,2.15,
-{0.92,0.97,0.93,1},ox,oy,sc,"left",72)
-finalText("HT  "..memo.heightLabel,73,66,2.4,{0.70,0.84,0.78,1},ox,oy,sc)
-finalText("WT  "..memo.weightLabel,111,66,2.4,{0.70,0.84,0.78,1},ox,oy,sc)
-if def.id then
-local previewMon=state.__gen3uiDexPreviewMon
-if not previewMon or previewMon.species~=def.id
-or tonumber(previewMon.nationalDex)~=tonumber(def.dex) then
-previewMon={species=def.id,nationalDex=def.dex,dex=def.dex}
-state.__gen3uiDexPreviewMon=previewMon
-end
-G.push("all"); G.origin()
-pcall(GoldCompat.drawPokedexInformationPortrait,game,previewMon,
-ox+14*sc,oy+31*sc,47*sc,52*sc)
-G.pop()
-end
-local description=nil
-local e=def.dexEntry or {}
-if e.text then
-local tableText=game.data and game.data.text and game.data.text[e.text]
-description=tableText or tostring(e.text)
-end
-if e.text2 then
-local tableText2=game.data and game.data.text and game.data.text[e.text2]
-local second=tableText2 or tostring(e.text2)
-description=((description and tostring(description).." ") or "")..second
-end
-finalText("MEMO",15,97,2.0,{0.45,0.86,0.58,1},ox,oy,sc)
-local clean=GoldCompat.cleanWrappedText(description
-or (def.__colosseumDexStorageClass=="extended"
-and "ColosseumDex addition. Check LOCATION for the source encounter pools. No source description is supplied."
-or "Species data registered."))
-local wrapEpoch=GoldCompat.__optionValueEpoch or 0
-local wrapCache=state.__gen3uiDexMemoWrap
-if not wrapCache or wrapCache.text~=clean or wrapCache.epoch~=wrapEpoch then
-local f=font(2.65*UI_TEXT_SCALE*GoldCompat.userTextScale())
-local _,wrapped=f:getWrap(clean,128)
-wrapCache={text=clean,epoch=wrapEpoch,lines=wrapped}
-state.__gen3uiDexMemoWrap=wrapCache
-end
-local wrapped=wrapCache.lines or {}
-for i=1,math.min(3,#wrapped) do
-finalText(wrapped[i],15,104+(i-1)*6.5,2.65,{0.92,0.97,0.93,1},
-ox,oy,sc,"left",128)
-end
-finalText("B: BACK",118,134,2.1,{0.88,0.96,0.90,1},ox,oy,sc,"right",32)
-end
-
-
-function DexUI.draw(game,state)
-
-
-local previous=GoldCompat.dexActionRailActive
-GoldCompat.dexActionRailActive=previous or (state and state.__colosseumDexAction==true)
-local ok,a,b=pcall(DexUI.drawStrategyMemo,game,state)
-GoldCompat.dexActionRailActive=previous
-if not ok then error(a,0) end
-return a,b
-end
-DexUI.drawEntry=DexUI.drawStrategyEntry
-
-
 function DexUI.hudLayer(game,viewport)
-
-
-
-
-
 
 if not featureEnabled("revampedPokedex") then
 DexUI.active=nil
@@ -11651,19 +6941,9 @@ end
 
 function DexUI.hud(next,game,viewport)
 
-
-
-
-
-
 next(game,viewport)
 return DexUI.hudLayer(game,viewport)
 end
-
-
-
-
-
 
 function GoldCompat.starterSpeciesFromTextBox(box)
 if not box then return nil end
@@ -11685,97 +6965,26 @@ for _,line in ipairs(page or {}) do chunks[#chunks+1]=tostring(line or "") end
 end
 local all=table.concat(chunks," "):upper()
 
-
-
 return all:find("NICK",1,true)~=nil
 and (all:find("GIVE",1,true)~=nil or all:find("NICKNAME",1,true)~=nil)
-end
-
-local function starterTypeLabel(value)
-return GoldCompat.normalizeTypeLabel(value,"---")
 end
 
 function GoldCompat.drawStarterChoiceFinal(box)
 local game=box and box.game
 local species=box and box.__colosseumStarterSpecies
 if not (game and species) then return false end
-local def=game.data and game.data.pokemon and game.data.pokemon[species]
-local name=tostring((def and def.name) or GoldCompat.humanizeIdentifier(species)):upper()
-local types=(def and def.types) or {}
-local type1=starterTypeLabel(types[1])
-local type2=starterTypeLabel(types[2])
-local typeText=(type2~="---" and type2~=type1) and (type1.." / "..type2) or type1
-local selected=math.max(1,math.min(2,tonumber(box.index) or 1))
-
-
-
-
-
 if DexUI then DexUI.entry=nil end
-local world=game and (game.world or game.overworld)
-if world then
-world.pokePic=nil
-world.pokePicName=nil
-world.pokePicColors=nil
+local world=game.world or game.overworld
+if world then world.pokePic,world.pokePicName,world.pokePicColors=nil,nil,nil end
+local def=game.data and game.data.pokemon and game.data.pokemon[species] or {}
+local types={}
+for _,value in ipairs(def.types or {}) do
+local label=GoldCompat.normalizeTypeLabel(value)
+if label and label~=types[1] then types[#types+1]=label end
 end
-
-local ox,oy,sc=safeFullCanvas()
-local G=love.graphics
-
-
-local x,y,w,h=16,27,128,80
-
-
-
-local portraitX,portraitY,portraitW,portraitH=x+8,y+22,43,32
-local infoX=x+57
-local railY=y+57
-local railGap=5
-local railW=(w-16-railGap)/2
-
-G.push("all")
-G.translate(ox,oy); G.scale(sc,sc)
-G.setColor(0,0,0,0.38); roundedRect("fill",x+2,y+3,w,h,6)
-G.setColor(0.010,0.045,0.046,0.97); roundedRect("fill",x,y,w,h,6)
-G.setColor(0.24,0.55,0.52,0.98); G.setLineWidth(1.1)
-roundedRect("line",x,y,w,h,6)
-
-G.setColor(0.020,0.105,0.082,0.96); roundedRect("fill",x+4,y+4,w-8,14,4)
-G.setColor(0.31,0.72,0.65,0.92); G.rectangle("fill",x+8,y+19,w-16,0.8)
-
-G.setColor(0.004,0.025,0.027,0.98); roundedRect("fill",portraitX,portraitY,portraitW,portraitH,5)
-G.setColor(0.19,0.43,0.42,0.98); roundedRect("line",portraitX,portraitY,portraitW,portraitH,5)
-
-G.setColor(0.006,0.030,0.032,0.94); roundedRect("fill",infoX,y+23,62,27,4)
-G.setColor(0.16,0.38,0.37,0.94); roundedRect("line",infoX,y+23,62,27,4)
-
-for i=1,2 do
-local rx=x+8+(i-1)*(railW+railGap)
-local on=selected==i
-GoldCompat.setUIColor(on and "selection" or "surface",on and {0.060,0.275,0.255,0.99} or {0.004,0.025,0.027,0.96})
-roundedRect("fill",rx,railY,railW,15,3)
-GoldCompat.setUIColor(on and "accent" or "trim",on and {0.31,0.96,0.59,1} or {0.17,0.42,0.39,0.94})
-G.setLineWidth(on and 1.15 or 0.8); roundedRect("line",rx,railY,railW,15,3)
-if on then
-GoldCompat.setUIColor("accent",1.00,0.34,0.16,1)
-G.polygon("fill",rx+6,railY+7.5,rx+2,railY+4.5,rx+2,railY+10.5)
-end
-end
-G.pop()
-
-finalText("CHOOSE YOUR STARTER",x+10,y+7,2.65,{0.72,1.00,0.82,1},ox,oy,sc)
-finalText(name,infoX+4,y+27,3.25,{0.98,0.99,0.96,1},ox,oy,sc,"left",56)
-finalText("TYPE  "..typeText,infoX+4,y+39,1.95,{0.95,0.78,0.30,1},ox,oy,sc,"left",56)
-finalText("Take this POKéMON?",infoX+4,y+46,1.55,{0.62,0.79,0.74,1},ox,oy,sc,"left",56)
-finalText("YES",x+25,railY+4,2.55,selected==1 and {1,1,1,1} or {0.68,0.82,0.78,1},ox,oy,sc)
-finalText("NO",x+88,railY+4,2.55,selected==2 and {1,1,1,1} or {0.68,0.82,0.78,1},ox,oy,sc)
-finalText("LEFT / RIGHT   •   A CONFIRM   •   B BACK",
-x+9,y+75,1.35,{0.60,0.79,0.74,1},ox,oy,sc,"center",w-18)
-
-pcall(GoldCompat.drawCleanResolvedPortrait,game,
-{species=species,level=5},
-ox+(portraitX+2)*sc,oy+(portraitY+2)*sc,(portraitW-4)*sc,(portraitH-4)*sc,"party")
-return true
+GoldCompat.fieldView.starter(game,{species=species,level=5},
+tostring(def.name or GoldCompat.humanizeIdentifier(species)):upper(),types)
+return GoldCompat.drawSharedChoices({Strings("YES"),Strings("NO")},box.index or 1)
 end
 
 function GoldCompat.safariContext(game)
@@ -11784,63 +6993,6 @@ if game.save and game.save.safari then return true end
 local ow=game.overworld or game.world
 local mapId=ow and ow.map and (ow.map.id or ow.map.name)
 return tostring(mapId or ""):upper():find("SAFARI_ZONE",1,true)~=nil
-end
-
-function GoldCompat.drawSafariChoiceFinal(box)
-local selected=math.max(1,math.min(2,tonumber(box and box.index) or 1))
-local ox,oy,sc=safeFullCanvas()
-local G=love.graphics
-local x,y,w,h=49,48,62,42
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-G.setColor(0,0,0,0.34); roundedRect("fill",x+2,y+3,w,h,6)
-G.setColor(0.010,0.050,0.050,0.97); roundedRect("fill",x,y,w,h,6)
-G.setColor(0.24,0.55,0.52,0.98); G.setLineWidth(1.05)
-roundedRect("line",x,y,w,h,6)
-G.setColor(0.020,0.105,0.082,0.95); roundedRect("fill",x+4,y+4,w-8,10,3)
-for i=1,2 do
-local yy=y+17+(i-1)*10
-if selected==i then
-GoldCompat.setUIColor("selection",0.075,0.285,0.275,0.97)
-roundedRect("fill",x+7,yy,w-14,8,2)
-GoldCompat.setUIColor("accent",1.00,0.34,0.16,1)
-G.polygon("fill",x+10,yy+4,x+6,yy+1.5,x+6,yy+6.5)
-end
-end
-G.pop()
-finalText("SAFARI ZONE",x+9,y+7,2.0,{0.52,1.00,0.69,1},ox,oy,sc)
-finalText("YES",x+18,y+18.5,2.55,selected==1 and {1,1,1,1} or {0.68,0.82,0.78,1},ox,oy,sc)
-finalText("NO",x+18,y+28.5,2.55,selected==2 and {1,1,1,1} or {0.68,0.82,0.78,1},ox,oy,sc)
-return true
-end
-
-function GoldCompat.drawGen1ChoiceFinal(box)
-local selected=math.max(1,math.min(2,tonumber(box and box.index) or 1))
-local ox,oy,sc=safeFullCanvas()
-local G=love.graphics
-
-
-
-local x,y,w,h=104,43,45,48
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-G.setColor(0,0,0,0.34); roundedRect("fill",x+2,y+3,w,h,6)
-G.setColor(0.010,0.050,0.050,0.96); roundedRect("fill",x,y,w,h,6)
-G.setColor(0.24,0.55,0.52,0.98); G.setLineWidth(1.05)
-roundedRect("line",x,y,w,h,6)
-G.setColor(0.020,0.105,0.082,0.95); roundedRect("fill",x+4,y+4,w-8,10,3)
-for i=1,2 do
-local yy=y+17+(i-1)*11
-if selected==i then
-GoldCompat.setUIColor("selection",0.075,0.285,0.275,0.97)
-roundedRect("fill",x+7,yy,w-14,9,2)
-GoldCompat.setUIColor("accent",1.00,0.34,0.16,1)
-G.polygon("fill",x+10,yy+4.5,x+6,yy+1.5,x+6,yy+7.5)
-end
-end
-G.pop()
-finalText("CONFIRM",x+9,y+7,1.9,{0.52,1.00,0.69,1},ox,oy,sc)
-finalText("YES",x+17,y+18.5,2.5,selected==1 and {1,1,1,1} or {0.68,0.82,0.78,1},ox,oy,sc)
-finalText("NO",x+17,y+29.5,2.5,selected==2 and {1,1,1,1} or {0.68,0.82,0.78,1},ox,oy,sc)
-return true
 end
 
 function GoldCompat.drawChoiceThemeFinal(box)
@@ -11857,101 +7009,7 @@ if box and box.__colosseumStarterSpecies
 and GoldCompat.pokemonPresentationEnabled() then
 return GoldCompat.drawStarterChoiceFinal(box)
 end
-if box and (box.__colosseumSafariChoice or GoldCompat.safariContext(box.game))
-and featureEnabled("revampedDialogueBoxes") then
-return GoldCompat.drawSafariChoiceFinal(box)
-end
-if box and GoldCompat.generation=="gen1"
-and featureEnabled("revampedDialogueBoxes")
-and not battleStateInStack(box.game) then
-return GoldCompat.drawGen1ChoiceFinal(box)
-end
-local g = love.graphics
-local sw,sh = g.getDimensions()
-
-
-local mobile=featureEnabled("mobileBattleUI")
-
-
-
-
-if mobile then
-local portrait=sh>sw
-local w=math.floor(clamp(sw*(portrait and 0.29 or 0.20),180,290)+0.5)
-local h=math.floor(clamp(sh*(portrait and 0.066 or 0.105),78,112)+0.5)
-local dialogueH=clamp(sh*(portrait and 0.082 or 0.088),68,108)
-local dialogueY=(sh-dialogueH)*0.5
-local gap=clamp(sh*0.012,8,18)
-local x=math.floor((sw-w)*0.5+0.5)
-local y=math.floor(clamp(dialogueY-h-gap,12,sh-h-12)+0.5)
-local selected=box.index or 1
-
-g.push("all"); g.origin()
-g.setColor(0.04,0.04,0.04,0.36); roundedRect("fill",x+3,y+4,w,h,12)
-GoldCompat.setUIColor("surface",0.055,0.105,0.115,0.90); roundedRect("fill",x,y,w,h,12)
-GoldCompat.setUIColor("surface",0.025,0.045,0.050,0.90); roundedRect("fill",x+4,y+4,w-8,h-8,9)
-GoldCompat.setUIColor("trim",0.44,0.68,0.68,1); g.setLineWidth(2)
-roundedRect("line",x+4,y+4,w-8,h-8,9)
-local pad=8
-local gapY=6
-local rowH=(h-pad*2-gapY)/2
-for i=1,2 do
-local ry=y+pad+(i-1)*(rowH+gapY)
-local on=selected==i
-if on then
-g.setColor(0.68,0.12,0.08,0.98)
-roundedRect("fill",x+pad,ry,w-pad*2,rowH,math.min(10,rowH*0.32))
-end
-end
-g.pop()
-local fontSize=clamp(math.floor(h*0.18+0.5),16,24)
-printText(Strings("YES"),x+math.floor(w*0.22),y+math.floor(pad+rowH*0.18),fontSize,
-selected==1 and {1,1,1,1} or {0.80,0.86,0.83,1})
-printText(Strings("NO"),x+math.floor(w*0.22),
-y+math.floor(pad+rowH+gapY+rowH*0.18),fontSize,
-selected==2 and {1,1,1,1} or {0.80,0.86,0.83,1})
-return true
-end
-
-local sc = math.max(1,sh/144)
-local margin = math.floor(4*sc+0.5)
-local dialogueH = math.floor(24*sc+0.5)
-local w = math.floor(48*sc+0.5)
-local h = math.floor(34*sc+0.5)
-local x = sw-w-margin
-local y = sh-dialogueH-margin-h-math.floor(3*sc+0.5)
-
-g.push("all")
-g.origin()
-local colosseum=GoldCompat.colosseumPartyFlowActive(box and box.game)
-or featureEnabled("colosseumBattleUI")
-g.setColor(colosseum and {0.055,0.105,0.115,0.78} or {0.08,0.08,0.07,1})
-roundedRect("fill",x,y,w,h,6*sc)
-g.setColor(colosseum and {0.025,0.045,0.050,0.72} or {0.99,0.985,0.95,1})
-roundedRect("fill",x+2*sc,y+2*sc,w-4*sc,h-4*sc,5*sc)
-if colosseum then
-GoldCompat.setUIColor("trim",0.44,0.68,0.68,1)
-g.setLineWidth(math.max(1,sc))
-roundedRect("line",x+2*sc,y+2*sc,w-4*sc,h-4*sc,5*sc)
-else
-drawUnifiedBorder(x,y,w,h,0)
-end
-
-local row1 = math.floor(y+5*sc+0.5)
-local row2 = math.floor(y+18*sc+0.5)
-local selected = box.index or 1
-g.setColor(colosseum and {0.68,0.12,0.08,0.98} or {0.10,0.10,0.09,1})
-roundedRect("fill",x+5*sc,(selected==1 and row1 or row2)-sc,
-w-10*sc,11*sc,5*sc)
-
-local pxSize = math.max(12,math.floor(5*sc+0.5))
-printText(Strings("YES"),math.floor(x+10*sc),row1,pxSize,
-selected==1 and {1,1,1,1}
-or (colosseum and {0.80,0.86,0.83,1} or {0.04,0.04,0.04,1}))
-printText(Strings("NO"),math.floor(x+10*sc),row2,pxSize,
-selected==2 and {1,1,1,1}
-or (colosseum and {0.80,0.86,0.83,1} or {0.04,0.04,0.04,1}))
-g.pop()
+return GoldCompat.drawSharedChoices({Strings("YES"),Strings("NO")},box and box.index or 1)
 end
 function GoldCompat.clonePaletteZones(zones)
 if type(zones)~="table" then return zones end
@@ -11985,7 +7043,6 @@ end
 function GoldCompat.isDialogueTextState(state)
 if not state then return false end
 if state.isTextBox or getmetatable(state)==TextBox then return true end
-
 
 return type(state.pages)=="table" and type(state.shown)=="table"
 and state.boxTx~=nil and state.boxTy~=nil and state.game~=nil
@@ -12022,14 +7079,6 @@ or State.activeChoiceBox~=nil or GoldCompat.isDialogueTextState(top)
 or GoldCompat.isDialogueChoiceState(top,owner)
 end
 
-
-
-
-
-
-
-
-
 function GoldCompat.repairGen1TransientZones(game,zones)
 if GoldCompat.generation~="gen1" or type(zones)~="table" then return zones end
 if not featureEnabled("revampedDialogueBoxes") then
@@ -12043,25 +7092,12 @@ if type(stable)=="table" and #stable>0 then
 return GoldCompat.clonePaletteZones(stable)
 end
 
-
-
 return zones
 end
 
 GoldCompat.__lastStableGen1Zones=GoldCompat.clonePaletteZones(zones)
 return zones
 end
-
-
-
-
-
-
-
-
-
-
-
 
 function GoldCompat.installGen1WorldZoneSafety()
 if GoldCompat.__gen1WorldZoneSafetyInstalled then return end
@@ -12087,8 +7123,6 @@ worldZones=GoldCompat.clonePaletteZones(
 GoldCompat.__lastStableGen1WorldZones)
 elseif type(worldZones)=="table" then
 
-
-
 GoldCompat.__lastStableGen1WorldZones=
 GoldCompat.clonePaletteZones(worldZones)
 end
@@ -12101,29 +7135,33 @@ return originalEndFrame(renderer,zones,worldZones,...)
 end
 end
 
+-- Replaces a method only where this generation's module has it.
+function GoldCompat.wrapMethod(target,name,make)
+local native=type(target)=="table" and target[name]
+if type(native)~="function" then return false end
+target[name]=make(native)
+return true
+end
 function GoldCompat.installGen1TransientPaletteGuard()
 if GoldCompat.__gen1TransientPaletteGuard then return end
 GoldCompat.__gen1TransientPaletteGuard=true
 local ok,OverworldState=pcall(require,"src.world.OverworldController")
-if not (ok and OverworldState and type(OverworldState.stepHealAnim)=="function") then return end
-local nativeStepHealAnim=OverworldState.stepHealAnim
-OverworldState.stepHealAnim=function(ha,...)
-local result=nativeStepHealAnim(ha,...)
-
-
-
-
+GoldCompat.wrapMethod(ok and OverworldState,"stepHealAnim",function(native)
+return function(ha,...)
+local result=native(ha,...)
 if GoldCompat.generation=="gen1" and ha then ha.visible=true end
 return result
 end
+end)
+end
+function GoldCompat.drawPartyIcon(...)
+local draw=PartyMenu.drawIcon or nil
+if draw then return draw(...) end
 end
 
 local function installDialogueThemeDirect(mod)
 GoldCompat.installGen1TransientPaletteGuard()
 GoldCompat.installGen1WorldZoneSafety()
-
-
-
 
 TextBox.isOpaque=false
 ChoiceBox.isOpaque=false
@@ -12194,10 +7232,6 @@ end
 local originalTextUpdate=TextBox.update
 TextBox.update=function(self,dt)
 
-
-
-
-
 if GoldCompat.generation=="gen1" and GoldCompat.dialoguePresentationEnabled(self) then
 self.isOpaque=false
 State.activeDialogueBox=self
@@ -12208,10 +7242,6 @@ and GoldCompat.isGen1SavePromptBox(self) then
 GoldCompat.__activeSavePromptBox=self
 if not self.__colosseumSaveAuto then
 self.__colosseumSaveAuto=true
-
-
-
-
 
 local page=self.pages and self.pages[#self.pages] or {""}
 self.pageIndex=math.max(1,#(self.pages or {}))
@@ -12228,17 +7258,12 @@ self.auto=nil
 end
 end
 
-
-
 return originalTextUpdate(self,dt)
 end
 
 local originalChoiceNew=ChoiceBox.new
 ChoiceBox.new=function(game,onChoose,opts)
 local choice=originalChoiceNew(game,onChoose,opts)
-
-
-
 
 if choice and GoldCompat.dialoguePresentationEnabled(choice) then
 choice.isOpaque=false
@@ -12254,13 +7279,6 @@ owner.__colosseumNicknamePrompt=true
 choice.__colosseumNicknameChoice=true
 end
 
-
-
-
-
-
-
-
 local starterBox,starterSpecies=nil,nil
 if not choice.__colosseumNicknameChoice and owner
 and (owner.isTextBox or getmetatable(owner)==TextBox) then
@@ -12271,12 +7289,6 @@ if starterSpecies and GoldCompat.starterPresentationEnabled() then
 choice.__colosseumStarterSpecies=starterSpecies
 choice.__colosseumStarterTextBox=starterBox
 starterBox.__colosseumStarterChoiceOpen=true
-
-
-
-
-
-
 
 if DexUI then DexUI.entry=nil end
 local world=game and (game.world or game.overworld)
@@ -12313,7 +7325,6 @@ local input=self.game and self.game.input
 if self.__colosseumStarterSpecies
 and GoldCompat.starterPresentationEnabled() and input then
 
-
 if input:wasPressed("left") or input:wasPressed("up") then
 self.index=1
 return
@@ -12323,8 +7334,6 @@ return
 end
 elseif self.__colosseumNicknameChoice
 and GoldCompat.flowPresentationEnabled("naming") and input then
-
-
 
 if input:wasPressed("left") or input:wasPressed("up") then
 self.index=1
@@ -12342,7 +7351,6 @@ local originalTextBoxDraw = TextBox.draw
 TextBox.draw = function(self)
 if self.__colosseumStarterChoiceOpen and GoldCompat.starterPresentationEnabled() then
 
-
 State.activeDialogueBox=self
 return
 end
@@ -12351,14 +7359,10 @@ State.activeDialogueBox = nil
 return originalTextBoxDraw(self)
 end
 
-
-
 State.activeDialogueBox = self
 if GoldCompat.generation=="gen1" then
 GoldCompat.__gen1DialoguePaletteOwner=self
 end
-
-
 
 if self.scrollPx and self.scrollPx > 0 then
 self.scrollPx = self.scrollPx - 2
@@ -12388,7 +7392,6 @@ State.activeChoiceBox = nil
 return originalChoiceDraw(self)
 end
 
-
 State.activeChoiceBox = self
 if GoldCompat.generation=="gen1" then
 GoldCompat.__gen1DialoguePaletteOwner=self
@@ -12400,14 +7403,7 @@ mod.log:info("Colosseum Inspired UI Overhaul: dialogue overlay installed")
 end
 end
 
-
-
-
-
-
 local function installPCIntegration()
-
-
 
 local originalBoxMenuNew=BoxMenu.new
 BoxMenu.new=function(game,...)
@@ -12416,16 +7412,6 @@ if menu then
 menu.__gen3uiPCMain=true
 if featureEnabled("revampedPokemonPC") then menu.isOpaque=false end
 
-
-
-
-local nativeBoxDraw=menu.draw
-menu.draw=function(self)
-if not featureEnabled("revampedPokemonPC") then
-return nativeBoxDraw(self)
-end
-State.activePCMenu=self
-end
 end
 return menu
 end
@@ -12436,9 +7422,6 @@ local menu=originalMenuNew(game,items,opts,...)
 if menu then
 local first=shopMenuLabel(items and items[1])
 local second=shopMenuLabel(items and items[2])
-
-
-
 
 if type(items)=="table" and #items==2
 and first=="USE" and second=="TOSS" then
@@ -12454,9 +7437,6 @@ or label=="QUIT" or label=="CANCEL" then
 dexHits=dexHits+1
 end
 
-
-
-
 if GoldCompat.generation=="gen1" and label=="AREA"
 and not entry.__gen3uiLocationListPatched then
 entry.__gen3uiLocationListPatched=true
@@ -12464,8 +7444,7 @@ local nativeArea=entry.onSelect
 entry.onSelect=function(...)
 local dex=DexUI.active or activeDex
 if featureEnabled("revampedPokedex") and dex then
-dex.__gen3uiDexLocationList=true
-dex.__gen3uiDexLocationScroll=0
+DexUI.turnPage(dex,"area")
 return
 end
 if nativeArea then return nativeArea(...) end
@@ -12495,9 +7474,6 @@ if featureEnabled("revampedPokeMartUI") then menu.isOpaque=false end
 elseif pcItemRootItems(items) then
 menu.__gen3uiPCItemRoot=true
 if GoldCompat.itemPcPresentationEnabled() then menu.isOpaque=false end
-
-
-
 
 local nativePCItemRootUpdate=menu.update
 menu.update=function(self,dt)
@@ -12535,12 +7511,6 @@ end
 return menu
 end
 
-
-
-
-
-
-
 do
 local okPokedex,PokedexMenu=pcall(require,"src.ui.PokedexMenu")
 if okPokedex and PokedexMenu and type(PokedexMenu.new)=="function"
@@ -12570,7 +7540,7 @@ if type(list.update)=="function" and not list.__gen3uiDexUpdateWrapped then
 list.__gen3uiDexUpdateWrapped=true
 local nativeDexUpdate=list.update
 list.update=function(self,dt,...)
-if featureEnabled("revampedPokedex") and DexUI.handleGen1DexInput(self) then return end
+if featureEnabled("revampedPokedex") and DexUI.handleInput(self,1) then return end
 return nativeDexUpdate(self,dt,...)
 end
 end
@@ -12585,7 +7555,6 @@ and not self.__gen3uiPokedexRenderFailed then
 self.isOpaque=false
 DexUI.active=self
 State.activeBagMenu=nil
-State.activePCList=nil
 return
 end
 if DexUI.active==self then DexUI.active=nil end
@@ -12599,10 +7568,6 @@ local originalListMenuNew=ListMenu.new
 ListMenu.new=function(game,title,items,opts,...)
 local list=originalListMenuNew(game,title,items,opts,...)
 local upperTitle=tostring(title or ""):upper()
-
-
-
-
 
 if list and GoldCompat.generation=="gen1" and upperTitle=="WHICH MOVE?"
 and GoldCompat.pokemonPresentationEnabled() then
@@ -12641,14 +7606,14 @@ DexUI.active=list
 if GoldCompat.generation=="gen1" then
 local nativeDexUpdate=list.update
 list.update=function(self,dt,...)
-if featureEnabled("revampedPokedex") and DexUI.handleGen1DexInput(self) then return end
+if featureEnabled("revampedPokedex") and DexUI.handleInput(self,1) then return end
 return nativeDexUpdate(self,dt,...)
 end
 end
 elseif list and opts and opts.dialogue
-and (upperTitle=="BUY" or upperTitle=="SELL") then
+and (upperTitle=="BUY" or upperTitle=="SELL" or opts.itemBox and opts.money and not opts.kind) then
 list.__gen3uiShopList=true
-list.__gen3uiShopSell=(upperTitle=="SELL")
+list.__gen3uiShopSell=upperTitle=="SELL" or (type(items)=="table" and items[1]~=nil and items[1].count~=nil)
 if featureEnabled("revampedPokeMartUI") then list.isOpaque=false end
 elseif list and (GoldCompat.pcItemListTitle(title) or (opts and opts.kind
 and opts.kind:match("^pc_item_"))) then
@@ -12677,7 +7642,6 @@ if upperTitle=="CHANGE BOX" then
 return nativePCUpdate(self,dt)
 end
 if upperTitle:find("DEPOSIT",1,true) then
-
 
 return nativePCUpdate(self,dt)
 end
@@ -12736,7 +7700,6 @@ return list
 end
 end
 
-
 local function handleModOptionChanged(mod,payload)
 if not payload or payload.mod ~= mod.id then return end
 
@@ -12747,13 +7710,12 @@ clearPokemonUIState()
 DexUI.summary=nil
 elseif payload.key == "revampedOverworldMenus" and payload.value == false then
 clearOverworldMenuState()
-elseif payload.key == "revampedPokeMartUI" and payload.value == false then
-clearShopUIState()
 elseif payload.key == "revampedPokemonPC" and payload.value == false then
 clearPCUIState()
 elseif payload.key == "revampedEvolutionUI" and payload.value == false then
 if GoldCompat and type(GoldCompat.releaseStadiumUiActor)=="function" then
 GoldCompat.releaseStadiumUiActor("evolution")
+GoldCompat.releaseStadiumUiActor("evolution:new")
 GoldCompat.releaseStadiumUiActor("hatch")
 end
 elseif payload.key == "revampedPokedex" and payload.value == false then
@@ -12790,558 +7752,7 @@ State.locationBannerStarted=nil
 end
 end
 
-
 local goldBattleScrubInstalled=false
-
-function GoldCompat.cleanGearText(value)
-local text=tostring(value or "")
-text=text:gsub("<PK><MN>","POKEMON"):gsub("#MON","POKEMON")
-text=text:gsub("[%c]+"," "):gsub("%s+"," ")
-return (text:gsub("^%s+",""):gsub("%s+$",""))
-end
-
-function GoldCompat.drawGearWrapped(value,x,y,w,maxLines,size,color,lineGap)
-local text=GoldCompat.cleanGearText(value)
-local f=font(math.max(4,(tonumber(size) or 12)*UI_TEXT_SCALE*
-GoldCompat.userTextScale()))
-local _,lines=f:getWrap(text,math.max(1,w))
-local step=(tonumber(size) or 12)+(lineGap or 4)
-for i=1,math.min(maxLines or #lines,#lines) do
-printText(lines[i],x,y+(i-1)*step,size,color,"left",w)
-end
-end
-
-
-
-
-
-function GoldCompat.drawGearFitted(value,x,y,w,h,size,minSize,color,align)
-local text=GoldCompat.cleanGearText(value)
-local candidate=tonumber(size) or 12
-local floorSize=math.min(candidate,tonumber(minSize) or 7)
-local function metrics(s)
-local f=font(math.max(4,s*UI_TEXT_SCALE*GoldCompat.userTextScale()))
-return GoldCompat.measureFontWidth(f,text),f:getHeight()
-end
-local tw,th=metrics(candidate)
-local widthScale=math.max(1,w-2)/math.max(1,tw)
-local heightScale=math.max(1,h)/math.max(1,th)
-local fitScale=math.min(1,widthScale,heightScale)
-if fitScale<1 then
-
-
-
-candidate=math.max(floorSize,math.floor(candidate*fitScale*2)/2)
-tw,th=metrics(candidate)
-end
-printText(text,x,y+math.max(0,(h-th)*0.5),candidate,color,align or "left",w)
-end
-
-function GoldCompat.drawGearClock(self,x,y,w,h)
-local G=love.graphics
-local hour,minute,weekday=self:clockParts()
-hour=tonumber(hour) or 0
-minute=tonumber(minute) or 0
-weekday=tonumber(weekday) or 1
-local days={"SUNDAY","MONDAY","TUESDAY","WEDNESDAY",
-"THURSDAY","FRIDAY","SATURDAY"}
-local display=hour%12
-if display==0 then display=12 end
-local period=hour<12 and "AM" or "PM"
-local daytime=(hour>=4 and hour<10) and "MORNING"
-or (hour>=10 and hour<18) and "DAY" or "NIGHT"
-local region="JOHTO"
-if type(self.region)=="function" then
-local ok,value=pcall(self.region,self)
-if ok and value then region=tostring(value):upper() end
-end
-
-local leftW=math.floor(w*0.64)
-G.setColor(0.008,0.055,0.050,0.94)
-G.rectangle("fill",x+12,y+14,leftW-18,h-28,14,14)
-G.setColor(0.22,0.52,0.47,0.94)
-G.setLineWidth(2)
-G.rectangle("line",x+12,y+14,leftW-18,h-28,14,14)
-G.setColor(0.015,0.11,0.075,0.94)
-G.rectangle("fill",x+28,y+36,leftW-50,math.max(84,h*0.35),10,10)
-G.setColor(0.13,0.78,0.34,0.85)
-G.rectangle("line",x+28,y+36,leftW-50,math.max(84,h*0.35),10,10)
-
-GoldCompat.drawGearFitted(days[((weekday-1)%7)+1],x+30,y+47,leftW-54,42,
-math.max(18,math.floor(h*0.055)),11,{0.45,1.00,0.58,1},"center")
-GoldCompat.drawGearFitted(("%02d:%02d"):format(display,minute),x+28,y+78,
-leftW-50,112,math.max(42,math.floor(h*0.16)),24,
-{0.97,1.00,0.97,1},"center")
-printText(period,x+leftW-86,y+104,math.max(15,math.floor(h*0.052)),
-{0.98,0.72,0.31,1},"center",56)
-printText("GAME CLOCK",x+28,y+h-70,13,{0.43,0.68,0.61,1},"left",leftW-50)
-printText("Updates from the active save RTC.",x+28,y+h-48,13,
-{0.72,0.85,0.79,1},"left",leftW-50)
-
-local rx=x+leftW+8
-local rw=w-leftW-20
-local cards={{"TIME OF DAY",daytime},{"REGION",region},
-{"STATUS","CLOCK ONLINE"}}
-local cardH=(h-52)/#cards
-for i,row in ipairs(cards) do
-local yy=y+14+(i-1)*(cardH+6)
-G.setColor(0.008,0.047,0.051,0.90)
-G.rectangle("fill",rx,yy,rw,cardH,10,10)
-G.setColor(0.22,0.48,0.46,0.90)
-G.rectangle("line",rx,yy,rw,cardH,10,10)
-GoldCompat.drawGearFitted(row[1],rx+16,yy+8,rw-32,24,12,8,
-{0.38,0.89,0.54,1},"left")
-GoldCompat.drawGearFitted(row[2],rx+16,yy+33,rw-32,30,17,10,
-{0.96,0.99,0.96,1},"left")
-end
-end
-
-function GoldCompat.drawGearPhone(self,x,y,w,h)
-local G=love.graphics
-local okPhone,Phone=pcall(require,"src.core.gen2.Phone")
-local signal=true
-if okPhone and Phone and type(Phone.mapHasService)=="function" then
-local ok,value=pcall(Phone.mapHasService,self:phoneContext())
-if ok then signal=value==true end
-end
-
-local leftW=math.floor(w*0.55)
-local gap=14
-local rightX=x+leftW+gap
-local rightW=w-leftW-gap
-G.setColor(0.007,0.043,0.046,0.94)
-G.rectangle("fill",x,y,leftW,h,12,12)
-G.setColor(0.23,0.50,0.48,0.94)
-G.setLineWidth(2)
-G.rectangle("line",x,y,leftW,h,12,12)
-G.setColor(0.007,0.043,0.046,0.94)
-G.rectangle("fill",rightX,y,rightW,h,12,12)
-G.setColor(0.23,0.50,0.48,0.94)
-G.rectangle("line",rightX,y,rightW,h,12,12)
-
-printText("CONTACTS",x+18,y+14,15,{0.39,0.97,0.57,1},"left",leftW-36)
-printText(signal and "SIGNAL  GOOD" or "NO SERVICE",x+leftW-165,y+15,12,
-signal and {0.47,1.00,0.58,1} or {1.00,0.46,0.28,1},"right",145)
-G.setColor(signal and {0.22,0.87,0.42,1} or {0.58,0.22,0.17,1})
-for i=1,4 do G.rectangle("fill",x+leftW-26+i*5,y+41-i*4,3,i*4) end
-
-local list=self:phoneList() or {}
-local rowH=math.max(62,math.floor((h-78)/4))
-for visible=1,4 do
-local absolute=(self.phoneScroll or 0)+visible
-local id=list[absolute] or 0
-local label,className=self:contactRow(id)
-label=GoldCompat.cleanGearText(label):gsub(":$","")
-local yy=y+54+(visible-1)*rowH
-local selected=(visible-1)==(self.phoneCursor or 0)
-GoldCompat.setUIColor(selected and "selection" or "surface",selected and {0.035,0.29,0.23,0.98}
-or {0.010,0.075,0.069,0.82})
-G.rectangle("fill",x+12,yy,leftW-24,rowH-7,9,9)
-GoldCompat.setUIColor(selected and "accent" or "trim",selected and {0.96,0.34,0.15,1}
-or {0.16,0.39,0.37,0.84})
-G.rectangle("fill",x+12,yy,selected and 5 or 2,rowH-7,5,5)
-if selected then
-local cy=yy+(rowH-7)*0.5
-G.polygon("fill",x+4,cy,x+14,cy-8,x+14,cy+8)
-end
-GoldCompat.drawGearFitted(label,x+28,yy+6,leftW-50,26,16,9,
-selected and {1,1,1,1} or {0.75,0.87,0.82,1},"left")
-if className then
-GoldCompat.drawGearFitted(className,x+28,yy+31,leftW-50,20,12,8,
-{0.42,0.76,0.63,1},"left")
-end
-end
-
-local selectedId=self:phoneSelection()
-local selectedName,selectedClass=self:contactRow(selectedId)
-selectedName=GoldCompat.cleanGearText(selectedName):gsub(":$","")
-selectedClass=GoldCompat.cleanGearText(selectedClass)
-printText(self.call and "CALL CONNECTED" or "PHONE CONSOLE",
-rightX+18,y+15,15,self.call and {0.48,1.00,0.58,1}
-or {0.39,0.97,0.57,1},"left",rightW-36)
-G.setColor(0.01,0.09,0.075,0.90)
-G.rectangle("fill",rightX+14,y+50,rightW-28,82,9,9)
-G.setColor(0.20,0.44,0.41,0.90)
-G.rectangle("line",rightX+14,y+50,rightW-28,82,9,9)
-GoldCompat.drawGearFitted(selectedName,rightX+28,y+59,rightW-56,34,22,11,
-{0.98,1.00,0.98,1},"left")
-GoldCompat.drawGearFitted(selectedClass~="" and selectedClass or "POKEGEAR CONTACT",
-rightX+28,y+94,rightW-56,24,13,8,{0.48,0.81,0.66,1},"left")
-
-local message
-if self.call then message=self.call.text or "Call in progress."
-elseif not signal then message="Calls are unavailable from this location."
-elseif selectedId and selectedId~=0 then
-message="Press A to open the contact actions."
-else message="No phone number is stored in this slot." end
-G.setColor(0.006,0.028,0.032,0.92)
-G.rectangle("fill",rightX+14,y+147,rightW-28,h-166,9,9)
-G.setColor(0.18,0.40,0.39,0.88)
-G.rectangle("line",rightX+14,y+147,rightW-28,h-166,9,9)
-GoldCompat.drawGearWrapped(message,rightX+28,y+166,rightW-56,7,15,
-{0.86,0.94,0.89,1},7)
-
-local Pokegear=require("src.ui.gen2.Pokegear")
-local menu=Pokegear.PHONE_SUBMENUS and
-Pokegear.PHONE_SUBMENUS[self.phoneSubmenu or ""]
-if menu then
-local mh=18+#menu.entries*39
-local mx,my=rightX+rightW-188,y+h-mh-18
-G.setColor(0.012,0.040,0.043,0.99)
-G.rectangle("fill",mx,my,170,mh,10,10)
-G.setColor(0.30,0.62,0.57,1)
-G.rectangle("line",mx,my,170,mh,10,10)
-for i,label in ipairs(menu.entries) do
-local yy=my+12+(i-1)*39
-local selected=(i-1)==(self.phoneSubmenuCursor or 0)
-if selected then
-G.setColor(0.05,0.31,0.25,1)
-G.rectangle("fill",mx+8,yy,154,31,7,7)
-G.setColor(0.98,0.34,0.15,1)
-G.polygon("fill",mx+2,yy+15,mx+11,yy+8,mx+11,yy+22)
-end
-GoldCompat.drawGearFitted(label,mx+24,yy+3,128,27,14,8,
-selected and {1,1,1,1} or {0.66,0.82,0.76,1},"left")
-end
-end
-end
-
-function GoldCompat.drawGearRadio(self,x,y,w,h)
-local G=love.graphics
-if type(self.ensureTuned)=="function" then pcall(self.ensureTuned,self) end
-local station=self.currentStation and self:currentStation() or nil
-local stations=self.stations and self:stations() or {}
-local tuned=math.max(1,math.min(tonumber(self.station) or 1,math.max(1,#stations)))
-local dialW=math.floor(w*0.42)
-G.setColor(0.007,0.043,0.046,0.94)
-G.rectangle("fill",x,y,dialW,h,12,12)
-G.setColor(0.23,0.50,0.48,0.94)
-G.rectangle("line",x,y,dialW,h,12,12)
-G.setColor(0.007,0.043,0.046,0.94)
-G.rectangle("fill",x+dialW+14,y,w-dialW-14,h,12,12)
-G.setColor(0.23,0.50,0.48,0.94)
-G.rectangle("line",x+dialW+14,y,w-dialW-14,h,12,12)
-printText("TUNER",x+18,y+15,15,{0.39,0.97,0.57,1},"left",dialW-36)
-local first=math.max(1,math.min(tuned-3,math.max(1,#stations-6)))
-for row=1,7 do
-local idx=first+row-1
-local s=stations[idx]
-if s then
-local yy=y+54+(row-1)*math.max(43,math.floor((h-76)/7))
-local selected=idx==tuned
-if selected then
-G.setColor(0.045,0.31,0.24,0.98)
-G.rectangle("fill",x+12,yy-6,dialW-24,35,8,8)
-G.setColor(0.98,0.34,0.15,1)
-G.polygon("fill",x+4,yy+11,x+14,yy+3,x+14,yy+19)
-end
-printText(("%02d"):format(idx),x+24,yy,13,
-selected and {1,1,1,1} or {0.52,0.70,0.64,1})
-printText(GoldCompat.cleanGearText(s.name or "STATIC"),x+63,yy,14,
-selected and {1,1,1,1} or {0.67,0.82,0.76,1},"left",dialW-82)
-end
-end
-local rx=x+dialW+14
-local rw=w-dialW-14
-printText(station and GoldCompat.cleanGearText(station.name) or "DEAD AIR",
-rx+20,y+18,24,{0.97,1.00,0.97,1},"left",rw-40)
-printText(station and "LIVE BROADCAST" or "NO STATION",
-rx+20,y+55,13,station and {0.45,1.00,0.58,1}
-or {0.95,0.48,0.28,1},"left",rw-40)
-G.setColor(0.008,0.075,0.064,0.90)
-G.rectangle("fill",rx+18,y+92,rw-36,h-118,10,10)
-G.setColor(0.18,0.43,0.40,0.92)
-G.rectangle("line",rx+18,y+92,rw-36,h-118,10,10)
-local radio=self.radio
-local broadcast=radio and table.concat({radio.top or "",radio.bottom or ""}," ")
-or "Tune with UP and DOWN to find a station."
-GoldCompat.drawGearWrapped(broadcast,rx+36,y+116,rw-72,8,17,
-{0.88,0.95,0.90,1},8)
-end
-
-
-
-
-
-
-
-
-
-
-function GoldCompat.drawPokegearPanel(self)
-local G=love.graphics
-local W,H=160,144
-local card=self.card and self:card() or (self.cards and self.cards[self.cardIndex or 1])
-local id=card and card.id or "clock"
-
-G.push("all")
-G.origin()
-G.setColor(0.008,0.020,0.021,1); G.rectangle("fill",0,0,W,H)
-G.setColor(0.035,0.10,0.09,1); G.rectangle("fill",2,2,156,18,3,3)
-G.setColor(0.16,0.46,0.38,1); G.rectangle("line",2,2,156,140,3,3)
-G.setColor(0.18,0.82,0.38,1); G.rectangle("fill",4,19,152,1)
-printText("PokéGear",6,6,8,{0.42,1.00,0.57,1})
-
-local cards=self.cards or {}
-local tx=50
-local tw=math.max(20,math.floor((104-math.max(0,#cards-1)*2)/math.max(1,#cards)))
-for i,c in ipairs(cards) do
-local x=tx+(i-1)*(tw+2)
-local sel=i==(self.cardIndex or 1)
-GoldCompat.setUIColor(sel and "selection" or "surface",sel and {0.04,0.31,0.23,1} or {0.025,0.09,0.08,1})
-G.rectangle("fill",x,4,tw,14,2,2)
-if sel then G.setColor(0.98,0.35,0.14,1); G.rectangle("fill",x,4,2,14) end
-printText(tostring(c.label or c.id or ""):upper(),x,8,5.5,
-sel and {1,1,1,1} or {0.56,0.72,0.67,1},"center",tw)
-end
-
-local bx,by,bw,bh=5,25,150,105
-G.setColor(0.005,0.038,0.039,1); G.rectangle("fill",bx,by,bw,bh,3,3)
-G.setColor(0.18,0.44,0.41,1); G.rectangle("line",bx,by,bw,bh,3,3)
-
-if id=="phone" then
-printText("CONTACTS",10,31,7,{0.40,0.98,0.57,1})
-local list=self:phoneList() or {}
-for row=1,4 do
-local absolute=(self.phoneScroll or 0)+row
-local cid=list[absolute] or 0
-local label,className=self:contactRow(cid)
-label=GoldCompat.cleanGearText(label):gsub(":$","")
-local yy=43+(row-1)*18
-local sel=(row-1)==(self.phoneCursor or 0)
-if sel then
-G.setColor(0.035,0.27,0.21,1); G.rectangle("fill",9,yy-2,70,16,2,2)
-G.setColor(0.98,0.35,0.14,1); G.polygon("fill",6,yy+6,10,yy+2,10,yy+10)
-end
-printText(label,13,yy,6.5,sel and {1,1,1,1} or {0.72,0.84,0.79,1},"left",64)
-if className then printText(GoldCompat.cleanGearText(className),13,yy+8,4.7,{0.42,0.72,0.62,1},"left",64) end
-end
-G.setColor(0.008,0.075,0.064,1); G.rectangle("fill",84,39,66,76,3,3)
-local sid=self:phoneSelection()
-local name,className=self:contactRow(sid)
-name=GoldCompat.cleanGearText(name):gsub(":$","")
-printText(self.call and "CALL CONNECTED" or "PHONE",88,44,6.2,
-self.call and {0.48,1.00,0.58,1} or {0.40,0.98,0.57,1},"left",58)
-printText(name,88,58,8,{1,1,1,1},"left",58)
-if className then printText(GoldCompat.cleanGearText(className),88,69,5,{0.47,0.78,0.66,1},"left",58) end
-local msg=self.call and (self.call.text or "Call in progress.") or "A: CONTACT"
-GoldCompat.drawGearWrapped(msg,88,83,58,3,5.5,{0.82,0.91,0.86,1},2)
-elseif id=="clock" then
-local hour,minute,weekday=self:clockParts()
-hour=tonumber(hour) or 0; minute=tonumber(minute) or 0; weekday=tonumber(weekday) or 1
-local days={"SUNDAY","MONDAY","TUESDAY","WEDNESDAY","THURSDAY","FRIDAY","SATURDAY"}
-local display=hour%12; if display==0 then display=12 end
-printText(days[((weekday-1)%7)+1],15,43,8,{0.46,1.00,0.58,1},"center",130)
-printText(("%02d:%02d"):format(display,minute),15,61,22,{0.97,1,0.97,1},"center",130)
-printText(hour<12 and "AM" or "PM",112,66,7,{1.00,0.73,0.30,1})
-printText("A/B: CARDS   LEFT/RIGHT: SWITCH",15,105,5.7,{0.66,0.82,0.76,1},"center",130)
-elseif id=="radio" then
-printText("RADIO",12,34,8,{0.40,0.98,0.57,1})
-local station=self.currentStation and self:currentStation() or nil
-printText(station and GoldCompat.cleanGearText(station.name) or "DEAD AIR",12,51,10,{1,1,1,1},"left",136)
-local radio=self.radio
-local text=radio and table.concat({radio.top or "",radio.bottom or ""}," ") or "UP / DOWN TO TUNE"
-GoldCompat.drawGearWrapped(text,12,70,136,4,6.3,{0.82,0.91,0.86,1},3)
-else
-
-
-local ok,Pokegear=pcall(require,"src.ui.gen2.Pokegear")
-if ok and Pokegear.__gen3uiOriginalDrawPanel then
-G.pop()
-return Pokegear.__gen3uiOriginalDrawPanel(self)
-end
-end
-
-G.setColor(0.008,0.045,0.035,1); G.rectangle("fill",5,133,150,7,2,2)
-printText(tostring(card and (card.label or card.id) or "POKéGEAR"):upper(),8,134,4.8,{0.40,0.96,0.57,1})
-G.pop()
-end
-
-function GoldCompat.drawPokegearWidescreen(self,winW,winH)
-local Pokegear=require("src.ui.gen2.Pokegear")
-local G=love.graphics
-
-
-
-if self.fly and Pokegear.__gen3uiOriginalDrawWidescreen then
-return Pokegear.__gen3uiOriginalDrawWidescreen(self,winW,winH)
-end
-
-
-
-
-local activeCard=self.card and self:card()
-or (self.cards and self.cards[self.cardIndex or 1])
-
-winW=winW or G.getWidth()
-winH=winH or G.getHeight()
-
-
-local needsNativeMap=activeCard and activeCard.id=="map"
-if needsNativeMap and not self.__gen3uiGearCanvas then
-local ok,canvas=pcall(G.newCanvas,160,144)
-if ok then
-self.__gen3uiGearCanvas=canvas
-if canvas.setFilter then pcall(canvas.setFilter,canvas,"nearest","nearest") end
-end
-end
-
-local canvas=self.__gen3uiGearCanvas
-if needsNativeMap and not canvas then
-if Pokegear.__gen3uiOriginalDrawWidescreen then
-return Pokegear.__gen3uiOriginalDrawWidescreen(self,winW,winH)
-end
-return
-end
-
-
-
-if needsNativeMap then
-local oldCanvas=G.getCanvas()
-G.push("all")
-G.setCanvas(canvas)
-G.clear(0,0,0,0)
-G.origin()
-if Pokegear.__gen3uiOriginalDrawPanel then
-
-
-
-local oldModeArrow=self.drawModeArrow
-self.drawModeArrow=function() end
-Pokegear.__gen3uiOriginalDrawPanel(self)
-self.drawModeArrow=oldModeArrow
-end
-G.setCanvas(oldCanvas)
-G.pop()
-end
-
-G.push("all")
-G.origin()
-
-
-G.setColor(0.005,0.015,0.018,0.56)
-G.rectangle("fill",0,0,winW,winH)
-
-local margin=math.max(24,math.floor(math.min(winW,winH)*0.045))
-local panelX=margin
-local panelY=margin
-local panelW=winW-margin*2
-local panelH=winH-margin*2
-
-G.setColor(0.01,0.02,0.02,0.48)
-G.rectangle("fill",panelX+7,panelY+9,panelW,panelH,18,18)
-G.setColor(0.10,0.13,0.12,0.97)
-G.rectangle("fill",panelX,panelY,panelW,panelH,18,18)
-G.setColor(0.37,0.47,0.43,1)
-G.setLineWidth(3)
-G.rectangle("line",panelX,panelY,panelW,panelH,18,18)
-
-
-local headerH=math.max(58,math.floor(panelH*0.105))
-G.setColor(0.01,0.10,0.07,0.98)
-G.rectangle("fill",panelX+4,panelY+4,panelW-8,headerH,14,14)
-G.setColor(0.12,0.74,0.31,0.72)
-G.rectangle("fill",panelX+18,panelY+headerH-3,panelW-36,2)
-
-GoldCompat.drawGearFitted("PokéGear",panelX+24,panelY+10,
-math.max(130,math.floor(panelW*0.22)),headerH-15,
-math.max(16,math.floor(headerH*0.36)),11,{0.34,1.00,0.47,1},"left")
-
-
-local cards=self.cards or {}
-local tabX=panelX+math.max(190,math.floor(panelW*0.27))
-local tabGap=8
-local available=panelX+panelW-18-tabX
-local tabW=(available-math.max(0,#cards-1)*tabGap)/math.max(1,#cards)
-local tabH=headerH-16
-
-for i,card in ipairs(cards) do
-local x=tabX+(i-1)*(tabW+tabGap)
-local selected=(i==(self.cardIndex or 1))
-G.setColor(selected and 0.04 or 0.035,
-selected and 0.30 or 0.11,
-selected and 0.22 or 0.10,1)
-G.rectangle("fill",x,panelY+10,tabW,tabH,8,8)
-if selected then
-G.setColor(0.96,0.37,0.16,1)
-G.rectangle("fill",x,panelY+10,4,tabH,4,4)
-end
-GoldCompat.drawGearFitted(tostring(card.label or card.id or ""):upper(),
-x+20,panelY+12,tabW-40,tabH-4,
-math.max(11,math.floor(headerH*0.23)),8,
-selected and {0.98,1.00,0.98,1} or {0.56,0.72,0.66,1},"center")
-
-if selected and #cards>1 then
-G.setColor(0.96,0.37,0.16,1)
-local cy=panelY+10+tabH/2
-G.polygon("fill",x+10,cy, x+18,cy-7, x+18,cy+7)
-G.polygon("fill",x+tabW-10,cy, x+tabW-18,cy-7, x+tabW-18,cy+7)
-end
-end
-
-
-
-local bodyX=panelX+22
-local bodyY=panelY+headerH+18
-local footerH=math.max(44,math.floor(panelH*0.075))
-local bodyW=panelW-44
-local bodyH=panelH-headerH-footerH-50
-
-G.setColor(0.004,0.025,0.027,0.95)
-G.rectangle("fill",bodyX-5,bodyY-5,bodyW+10,bodyH+10,10,10)
-G.setColor(0.27,0.55,0.51,1)
-G.rectangle("line",bodyX-5,bodyY-5,bodyW+10,bodyH+10,10,10)
-
-local cardId=activeCard and activeCard.id or "clock"
-if cardId=="map" and canvas then
-if not self.__gen3uiGearQuad then
-self.__gen3uiGearQuad=G.newQuad(0,0,160,144,160,144)
-end
-local scale=math.min(bodyW/160,bodyH/144)
-local dw,dh=160*scale,144*scale
-G.setColor(1,1,1,1)
-G.draw(canvas,self.__gen3uiGearQuad,bodyX+(bodyW-dw)/2,
-bodyY+(bodyH-dh)/2,0,scale,scale)
-elseif cardId=="phone" then
-GoldCompat.drawGearPhone(self,bodyX,bodyY,bodyW,bodyH)
-elseif cardId=="radio" then
-GoldCompat.drawGearRadio(self,bodyX,bodyY,bodyW,bodyH)
-else
-GoldCompat.drawGearClock(self,bodyX,bodyY,bodyW,bodyH)
-end
-
-
-local card=self.card and self:card() or cards[self.cardIndex or 1]
-local label=card and tostring(card.label or card.id or ""):upper() or "POKéGEAR"
-local hint
-if self.mode=="strip" then
-hint="LEFT / RIGHT: SELECT    A: OPEN    B: BACK"
-elseif card and card.id=="radio" then
-hint="UP / DOWN: TUNE    B: CARDS"
-elseif card and card.id=="phone" then
-hint="UP / DOWN: CONTACTS    A: SELECT    B: CARDS"
-elseif card and card.id=="map" then
-hint="D-PAD: MAP    B: CARDS"
-else
-hint="B: CARDS"
-end
-
-G.setColor(0.008,0.045,0.035,0.98)
-G.rectangle("fill",panelX+8,panelY+panelH-footerH,
-panelW-16,footerH-8,8,8)
-printText(label,panelX+24,panelY+panelH-footerH+10,
-math.max(11,math.floor(footerH*0.28)),{0.38,0.96,0.56,1})
-printText(hint,panelX+170,panelY+panelH-footerH+10,
-math.max(9,math.floor(footerH*0.24)),{0.67,0.82,0.76,1},
-"right",panelW-194)
-
-G.pop()
-end
-
-
-
-
-
 
 GoldCompat.__cleanPortraitCache=GoldCompat.__cleanPortraitCache
 or setmetatable({}, {__mode="k"})
@@ -13380,12 +7791,6 @@ and math.abs(b-bb)<=0.18 and math.abs(a-ba)<=0.20 then
 matchingCorners=matchingCorners+1
 end
 end
-
-
-
-
-
-
 
 do
 local queueX,queueY,seen={},{},{}
@@ -13426,11 +7831,6 @@ if result.setFilter then pcall(result.setFilter,result,"nearest","nearest") end
 end
 end
 end
-
-
-
-
-
 
 do
 local seen={}
@@ -13496,16 +7896,6 @@ GoldCompat.__cleanPortraitCache[image]=prepared
 return prepared.image,prepared.meta
 end
 
-
-
-
-
-
-
-
-
-
-
 GoldCompat.__stadiumUiActors=GoldCompat.__stadiumUiActors or {}
 GoldCompat.__stadiumUiActorCache=GoldCompat.__stadiumUiActorCache or {}
 GoldCompat.__stadiumUiPending=GoldCompat.__stadiumUiPending or {}
@@ -13514,7 +7904,6 @@ GoldCompat.__loadedModCache=GoldCompat.__loadedModCache or {}
 GoldCompat.__stadiumUiDexCache=GoldCompat.__stadiumUiDexCache
 or setmetatable({}, {__mode="k"})
 GoldCompat.__informationHostOS=GoldCompat.__informationHostOS
-GoldCompat.__informationCanvasPool=GoldCompat.__informationCanvasPool or {}
 GoldCompat.__informationWarmRequests=GoldCompat.__informationWarmRequests or {}
 GoldCompat.__informationViewerTouchAt=GoldCompat.__informationViewerTouchAt or 0
 
@@ -13533,13 +7922,6 @@ function GoldCompat.invalidatePresentationProviders(clearHandles)
 GoldCompat.__presentationProviderEpoch=(GoldCompat.__presentationProviderEpoch or 0)+1
 GoldCompat.__stableInformationProvider=nil
 GoldCompat.__informationWarmRequests={}
-for _,pool in pairs(GoldCompat.__informationCanvasPool or {}) do
-if type(pool)=="table" then
-pool.owner=nil
-if type(pool.scan)=="table" then pool.scan.owner=nil end
-if type(pool.detail)=="table" then pool.detail.owner=nil end
-end
-end
 if clearHandles~=false then GoldCompat.__loadedModCache={} end
 end
 
@@ -13561,7 +7943,6 @@ pcall(entry.canvas.release,entry.canvas)
 end
 entry.actor=nil
 entry.canvas=nil
-entry.viewProjectionCache=nil
 end
 
 function GoldCompat.releaseStadiumUiActor(kind)
@@ -13586,18 +7967,12 @@ end
 
 GoldCompat.__stadiumUiCacheLimits=GoldCompat.__stadiumUiCacheLimits or (function()
 
-
-
-
-
 local android=GoldCompat.informationHostOS()=="Android"
 if android then return {pokedex=4,summary=3,pc=4,evolution=2,hatch=1} end
 return {pokedex=6,summary=4,pc=6,evolution=2,hatch=1}
 end)()
 
 function GoldCompat.stadiumUiCache(kind)
-
-
 
 local limit=GoldCompat.__stadiumUiCacheLimits[kind]
 if not limit then return nil end
@@ -13616,15 +7991,7 @@ function GoldCompat.stadiumUiRememberActor(kind,entry)
 local cache=GoldCompat.stadiumUiCache(kind)
 if not (cache and entry and entry.modelKey) then return end
 
-
-
-
-
-
-
 if tostring(entry.providerId or "")=="cbe:colosseum-pokemon" then
-
-
 
 return
 end
@@ -13661,16 +8028,8 @@ end
 
 function GoldCompat.stadiumUiSelectionSettled(kind,modelKey)
 
-
-
-
-
-
-local delay=(kind=="pc" and 0.18)
-or (kind=="pokedex" and 0.15)
-or (kind=="summary" and 0.05)
-or (kind=="evolution" and 0.04)
-or (kind=="hatch" and 0.04)
+-- Just long enough that holding a direction does not start a load for every row passed.
+local delay=GoldCompat.informationHostOS()=="Android" and .12 or .045
 if not delay then return true end
 local pendingRoot=GoldCompat.__stadiumUiPending
 local now=GoldCompat.stadiumUiClock()
@@ -13680,15 +8039,10 @@ pendingRoot[kind]={modelKey=modelKey,since=now}
 return false
 end
 
-
-
-
-
 return (now-(tonumber(pending.since) or now))>=delay
 end
 
 function GoldCompat.findLoadedMod(id)
-
 
 if modRef
 and (id=="COLOSSEUM_BATTLE_ENVIRONMENTS" or id=="colosseum_battle_environments")
@@ -13729,22 +8083,32 @@ GoldCompat.__compactSweepAt=now
 for kind,entry in pairs(GoldCompat.__stadiumUiActors or {}) do
 if tostring(kind):match("^portrait:") and now-(entry.lastUsed or 0)>1 then
 GoldCompat.releaseStadiumUiActor(kind)
-local pool=GoldCompat.__informationCanvasPool[kind]
-for _,target in pairs(pool or {}) do
-if type(target)=="table" and target.canvas and target.canvas.release then pcall(target.canvas.release,target.canvas) end
-end
-GoldCompat.__informationCanvasPool[kind]=nil
-if GoldCompat.__modelStatusCache then GoldCompat.__modelStatusCache[kind]=nil end
+local stage=GoldCompat.modelStage()
+if stage then stage.release("information:"..tostring(kind)) end
 end
 end
 end
-
-
 
 function GoldCompat.drawColosseumModelStatus(game,mon,x,y,w,h,kind,why)
 local UI=GoldCompat.ColosseumUI
 local img=UI and UI.portraitFrame and UI.portraitFrame(game,mon,true)
 if not (img and State.visualCache) then return false end
+-- Large panels hold a small, dim portrait until the model is ready.
+local room=math.min(w,h)
+local loading=room>120
+if loading then
+-- Most models arrive before the eye would register anything in their place.
+local since=GoldCompat.__statusSince or {}
+GoldCompat.__statusSince=since
+local key=GoldCompat.stadiumUiMonKey(mon)
+local now=GoldCompat.stadiumUiClock()
+local row=since[kind]
+if not row or row.key~=key or now-row.seen>.3 then row={key=key,at=now};since[kind]=row end
+row.seen=now
+if now-row.at<.18 then return true end
+local side=math.min(room*.36,150)
+x,y,w,h=x+(w-side)/2,y+(h-side)/2,side,side
+end
 local G=love.graphics
 G.push("all");G.origin();G.setShader()
 local sx,sy,sw,sh=G.getScissor()
@@ -13754,15 +8118,14 @@ cx=math.max(x,sx);cy=math.max(y,sy)
 cw=math.max(0,math.min(x+w,sx+sw)-cx);ch=math.max(0,math.min(y+h,sy+sh)-cy)
 end
 G.setScissor(cx,cy,cw,ch)
-local ok,drew=pcall(State.visualCache.drawPortrait,img,x,y,w,h)
+local ok,drew=pcall(State.visualCache.drawPortrait,img,x,y,w,h,loading and .45 or nil)
 G.pop()
 return ok and drew==true
 end
 
+GoldCompat.INFORMATION_SURFACES={summary=true,pokedex=true,pc=true,evolution=true,hatch=true,event=true,portrait=true}
 function GoldCompat.cbeInformationModelService(game,mon,kind)
-local supported=(kind=="summary" or kind=="pokedex" or kind=="pc"
-or kind=="evolution" or kind=="hatch" or tostring(kind):match("^portrait:"))
-if not supported then return nil,"not-information-surface" end
+if not GoldCompat.INFORMATION_SURFACES[tostring(kind):match("^[^:]+")] then return nil,"not-information-surface" end
 
 local request={game=game,mon=mon,kind=kind}
 local cbeOnly=GoldCompat.colosseumModelsSelected(game) or (kind=="pc" or kind=="evolution" or kind=="hatch")
@@ -13785,17 +8148,9 @@ local provider=GoldCompat.findLoadedMod("COLOSSEUM_BATTLE_ENVIRONMENTS")
 local bridge=provider and provider.exports and provider.exports.informationModels
 local bridgeVersion=type(bridge)=="table" and tonumber(bridge.version or 0) or 0
 
-
-
-
-
-
 if bridgeVersion>=1 then
 local candidates={}
 if cbeOnly then
-
-
-
 
 if type(bridge.resolveColosseum)=="function" then
 candidates[1]=bridge.resolveColosseum
@@ -13828,20 +8183,10 @@ return api,providerId,context,owner
 end
 end
 
-
-
 return nil,lastReason
 end
 
-
-
-
 if cbeOnly then return nil,"cbe-information-bridge-unavailable" end
-
-
-
-
-
 
 local stadium=GoldCompat.findLoadedMod("STADIUM_BATTLE_FX")
 local exports=stadium and stadium.exports
@@ -13866,19 +8211,16 @@ if provider==builtin or resolvedId=="stadium:default" then
 return api,tostring(resolvedId),context,stadium.id
 end
 
-
 if type(provider)=="table" and tonumber(provider.version or 0)>=1
 and type(provider.acquire)=="function" and type(provider.withRenderer)=="function"
 and provider.hostRender~=true then
 return provider,tostring(resolvedId),context,stadium.id
 end
 
-
 return nil,"stadium-selected-provider-is-not-portable-3d"
 end
 return nil,"stadium-provider-resolution-failed"
 end
-
 
 if type(api.selected)=="function" then
 local ok,value=pcall(api.selected,context)
@@ -13901,8 +8243,6 @@ local bridge=GoldCompat.cbeInformationBridge()
 if not (bridge and tonumber(bridge.version or 0)>=5 and type(bridge.touchViewer)=="function") then return false end
 local now=GoldCompat.stadiumUiClock()
 
-
-
 if now-(tonumber(GoldCompat.__informationViewerTouchAt) or 0)<0.08 then return true end
 GoldCompat.__informationViewerTouchAt=now
 local ok,value=pcall(bridge.touchViewer,bridge,0.42,"colosseum-ui:"..tostring(kind or "information"))
@@ -13919,8 +8259,6 @@ local key=tostring(kind or "information").."|"..tostring(modelKey or GoldCompat.
 local now=GoldCompat.stadiumUiClock()
 local prior=GoldCompat.__informationWarmRequests[key]
 
-
-
 if prior and now-(tonumber(prior.at) or 0)<8.0 then return true,prior.status or "queued" end
 local request={game=game,mon=mon,kind=kind}
 local ok,a,b,c=pcall(bridge.requestResident,bridge,request)
@@ -13936,8 +8274,6 @@ end
 
 function GoldCompat.stadiumUiDexNumber(game,mon)
 local species=mon and (mon.species or mon.id)
-
-
 
 local explicit=tonumber(mon and (mon.nationalDex or mon.dex or mon.dexNumber))
 if explicit and explicit%1==0 and explicit>=1 and explicit<=386 then
@@ -13958,8 +8294,6 @@ if cached~=nil then return cached~=false and cached or nil end
 local def=defs[species]
 local dex=def and tonumber(def.dex or def.index or def.number)
 if not dex and tonumber(species) then dex=tonumber(species) end
-
-
 
 if not dex then
 local wanted=speciesKey:upper()
@@ -13983,31 +8317,9 @@ function GoldCompat.stadiumUiVariant(mon)
 return GoldCompat.monIsShiny(mon) and "shiny" or "normal"
 end
 
-
 function GoldCompat.informationAnimationDwell(kind)
 
-
-
-
-if kind=="pc" then return 0.90 end
-if kind=="pokedex" then return 0.82 end
-if kind=="summary" then return 0.62 end
-if kind=="evolution" then return 0.28 end
-if kind=="hatch" then return 0.22 end
-return 0.75
-end
-
-function GoldCompat.informationQualityDwell(kind)
-
-
-
-
-if kind=="pc" then return 0.30 end
-if kind=="pokedex" then return 0.26 end
-if kind=="summary" then return 0.16 end
-if kind=="evolution" then return 0.08 end
-if kind=="hatch" then return 0.08 end
-return 0.24
+return GoldCompat.informationHostOS()=="Android" and .45 or .05
 end
 
 function GoldCompat.setCbeInformationAnimation(entry,enabled)
@@ -14018,8 +8330,6 @@ local ok,value=pcall(bridge.setAnimation,bridge,entry.actor,enabled==true)
 if not ok then ok,value=pcall(bridge.setAnimation,entry.actor,enabled==true) end
 if ok then return value~=false end
 end
-
-
 
 if type(entry.actor)=="table" then
 entry.actor.informationAnimation=enabled==true
@@ -14033,8 +8343,6 @@ if not entry then return end
 now=tonumber(now) or GoldCompat.stadiumUiClock()
 entry.animationPromoted=false
 entry.animationEligibleAt=now+GoldCompat.informationAnimationDwell(kind)
-entry.qualityPromoted=false
-entry.qualityEligibleAt=now+GoldCompat.informationQualityDwell(kind)
 entry.lastActorUpdate=now
 GoldCompat.setCbeInformationAnimation(entry,false)
 end
@@ -14042,94 +8350,16 @@ end
 function GoldCompat.stadiumUiMonKey(mon)
 if type(mon)~="table" then return tostring(mon or "?") end
 
-
-
-
 local species=mon.species or mon.id or mon.dex or mon.number or mon.index or "?"
 return tostring(species)..":"..GoldCompat.stadiumUiVariant(mon)
 end
 
-function GoldCompat.stadiumUiMatMul(a,b)
-local out={}
-for r=0,3 do
-local a0,a1=a[r*4+1],a[r*4+2]
-local a2,a3=a[r*4+3],a[r*4+4]
-for c=1,4 do
-out[r*4+c]=a0*b[c]+a1*b[4+c]+a2*b[8+c]+a3*b[12+c]
-end
-end
-return out
-end
-
-function GoldCompat.stadiumUiPerspective(fovY,aspect,near,far)
-local f=1/math.tan(fovY/2)
-local d=near-far
-return {f/aspect,0,0,0, 0,f,0,0,
-0,0,(far+near)/d,(2*far*near)/d, 0,0,-1,0}
-end
-
-function GoldCompat.stadiumUiLookAt(eye,target)
-local function sub(a,b) return {a[1]-b[1],a[2]-b[2],a[3]-b[3]} end
-local function norm(v)
-local len=math.sqrt(v[1]*v[1]+v[2]*v[2]+v[3]*v[3])
-if len<=1e-9 then return {0,0,0} end
-return {v[1]/len,v[2]/len,v[3]/len}
-end
-local function cross(a,b)
-return {a[2]*b[3]-a[3]*b[2],a[3]*b[1]-a[1]*b[3],
-a[1]*b[2]-a[2]*b[1]}
-end
-local function dot(a,b) return a[1]*b[1]+a[2]*b[2]+a[3]*b[3] end
-local forward=norm(sub(target,eye))
-local right=norm(cross(forward,{0,1,0}))
-local up=cross(right,forward)
-return {right[1],right[2],right[3],-dot(right,eye),
-up[1],up[2],up[3],-dot(up,eye),
--forward[1],-forward[2],-forward[3],dot(forward,eye),
-0,0,0,1}
-end
-
-function GoldCompat.stadiumUiActorMetric(actor,method,fallback)
-local target=actor
-if not (target and type(target[method])=="function") then
-target=actor and actor.mon
-end
-if target and type(target[method])=="function" then
-local ok,value=pcall(target[method],target)
-if ok and tonumber(value) then return tonumber(value) end
-end
-return fallback
-end
-
-function GoldCompat.stadiumUiActorBounds(actor)
-local scale=tonumber(actor and actor.worldScale) or 1
-local scene=actor and actor.scene
-local b=scene and scene.bounds
-local mn,mx=b and b.min,b and b.max
-if type(mn)=="table" and type(mx)=="table" then
-local h=math.abs((tonumber(mx[2]) or 0)-(tonumber(mn[2]) or 0))*scale
-local rx=math.abs((tonumber(mx[1]) or 0)-(tonumber(mn[1]) or 0))*scale*0.5
-local rz=math.abs((tonumber(mx[3]) or 0)-(tonumber(mn[3]) or 0))*scale*0.5
-if h>0.01 then return h,math.max(rx,rz,0.5) end
-end
-local rawH=tonumber(actor and actor.height)
-if rawH and rawH>0 then return rawH*scale,math.max(0.5,rawH*scale*0.35) end
-return 16,5.6
-end
-
 function GoldCompat.updateStadiumUiInteraction(entry,x,y,w,h)
-
-
-
-
 
 if not entry then return end
 local function inside(px,py)
 return px>=x and py>=y and px<=x+w and py<=y+h
 end
-
-
-
 
 local mouse=love and love.mouse
 if mouse and type(mouse.getPosition)=="function" and type(mouse.isDown)=="function" then
@@ -14157,8 +8387,6 @@ entry.orbitYaw,entry.orbitPitch,entry.zoom=0,0,1
 end
 entry.middleWasDown=middle
 end
-
-
 
 local touch=love and love.touch
 if touch and type(touch.getTouches)=="function" and type(touch.getPosition)=="function" then
@@ -14188,41 +8416,8 @@ end
 end
 end
 
-function GoldCompat.stadiumUiViewProjection(actor,width,height,entry)
-local zoom=math.max(0.62,math.min(1.70,tonumber(entry and entry.zoom) or 1))
-local pitch=math.max(-0.48,math.min(0.48,tonumber(entry and entry.orbitPitch) or 0))
-local cache=entry and entry.viewProjectionCache
-if cache and cache.actor==actor and cache.width==width and cache.height==height
-and cache.zoom==zoom and cache.pitch==pitch then
-return cache.vp,cache.eye,cache.focus
-end
-
-local fallbackH,fallbackRadius=GoldCompat.stadiumUiActorBounds(actor)
-local modelH=math.max(1,GoldCompat.stadiumUiActorMetric(actor,"worldHeight",fallbackH))
-local radius=math.max(0.5,GoldCompat.stadiumUiActorMetric(actor,"worldRadius",fallbackRadius))
-local aspect=math.max(0.2,width/math.max(1,height))
-local frameH=math.max(modelH*1.16,(radius*2.35)/aspect)
-local fov=math.rad(28)
-local distance=((frameH*0.5)/math.tan(fov*0.5))/zoom
-local focus={0,modelH*0.48,0}
-local eye={radius*0.26,focus[2]+math.sin(pitch)*distance,math.cos(pitch)*distance}
-local projection=GoldCompat.stadiumUiPerspective(
-fov,aspect,math.max(0.1,distance*0.02),distance*5)
-projection=GoldCompat.stadiumUiMatMul(
-{1,0,0,0, 0,-1,0,0, 0,0,1,0, 0,0,0,1},projection)
-local vp=GoldCompat.stadiumUiMatMul(
-projection,GoldCompat.stadiumUiLookAt(eye,focus))
-if entry then
-entry.viewProjectionCache={actor=actor,width=width,height=height,zoom=zoom,
-pitch=pitch,vp=vp,eye=eye,focus=focus}
-end
-return vp,eye,focus
-end
-
 function GoldCompat.drawStadiumUiModel(game,mon,x,y,w,h,kind,serviceKind)
-local supported=(kind=="summary" or kind=="pokedex" or kind=="pc"
-or kind=="evolution" or kind=="hatch" or tostring(kind):match("^portrait:"))
-if not supported then return false end
+if not GoldCompat.INFORMATION_SURFACES[tostring(kind):match("^[^:]+")] then return false end
 if not (game and mon and love and love.graphics) then return false end
 
 GoldCompat.expireCompactModelSlots()
@@ -14238,11 +8433,6 @@ local visualKey=GoldCompat.stadiumUiMonKey(mon)
 local now=GoldCompat.stadiumUiClock()
 local providerEpoch=GoldCompat.__presentationProviderEpoch or 0
 local api,providerId,context,dex,variant,modelKey,source
-
-
-
-
-
 
 if entry and entry.actor and entry.api and entry.visualKey==visualKey
 and entry.providerEpoch==providerEpoch then
@@ -14272,8 +8462,6 @@ local providerKey=tostring(providerId or "portable-actors")
 modelKey=providerKey.."|"..visualKey
 source=api.SELECTED or "selected"
 
-
-
 if entry and entry.modelKey==modelKey and entry.actor and entry.api==api then
 entry.monRef=mon
 entry.providerEpoch=providerEpoch
@@ -14288,7 +8476,6 @@ if type(battler)=="table" then battler.mon=mon end
 else
 if entry and tostring(entry.providerId or "")=="cbe:colosseum-pokemon" then
 
-
 GoldCompat.releaseStadiumUiEntry(entry)
 slots[kind]=nil
 entry=nil
@@ -14300,8 +8487,6 @@ elseif entry then
 GoldCompat.releaseStadiumUiActor(kind)
 entry=nil
 end
-
-
 
 entry=GoldCompat.stadiumUiCachedActor(kind,modelKey)
 if entry and entry.api==api then
@@ -14317,8 +8502,6 @@ local battler=context and context.sides and context.sides.player
 and context.sides.player.battler
 if type(battler)=="table" then battler.mon=mon end
 
-
-
 if type(entry.actor.idle)=="function" then pcall(entry.actor.idle,entry.actor) end
 entry.lastActorUpdate=now
 else
@@ -14333,13 +8516,8 @@ local cbeProvider=tostring(providerId or "")=="cbe:colosseum-pokemon"
 if cbeProvider then GoldCompat.touchCbeInformationViewer(kind) end
 if cbeProvider and variant=="shiny" and (tonumber(api.shinySupportVersion) or 0)<1 then
 
-
-
 return false
 end
-
-
-
 
 if cbeProvider and not (peek and peek.resident==true) then
 if GoldCompat.stadiumUiSelectionSettled(kind,modelKey) then
@@ -14347,7 +8525,6 @@ GoldCompat.requestCbeInformationResident(game,mon,serviceKind or kind,modelKey)
 end
 return false
 elseif peek and peek.resident~=true and not GoldCompat.stadiumUiSelectionSettled(kind,modelKey) then
-
 
 return "pending"
 end
@@ -14358,10 +8535,6 @@ context.sides=context.sides or {}
 context.sides.player=context.sides.player or {}
 context.sides.player.battler=battler
 end
-
-
-
-
 
 local acquireOk,actor=false,nil
 if peek and peek.resident==true and type(api.acquireCached)=="function" then
@@ -14381,7 +8554,6 @@ visualKey=visualKey,monRef=mon,providerId=providerId,api=api,
 providerEpoch=providerEpoch,source=source,context=context,
 canvas=nil,canvasW=0,canvasH=0,canvasReady=false,
 lastActorUpdate=nil,lastRenderTime=nil,
-qualityPromoted=false,qualityEligibleAt=nil,
 orbitYaw=0,orbitPitch=0,zoom=1,dragButton=nil,
 lastMouseX=nil,lastMouseY=nil,lastUsed=now}
 slots[kind]=entry
@@ -14390,8 +8562,6 @@ GoldCompat.__stadiumUiPending[kind]=nil
 if GoldCompat.stadiumUiCache(kind) then
 GoldCompat.stadiumUiRememberActor(kind,entry)
 end
-
-
 
 if type(actor.spawn)=="function" then pcall(actor.spawn,actor,1) end
 if type(actor.idle)=="function" then pcall(actor.idle,actor)
@@ -14404,17 +8574,8 @@ local cbeActive=tostring(providerId or (entry and entry.providerId) or "")=="cbe
 if cbeActive then
 GoldCompat.touchCbeInformationViewer(kind)
 
-
-
-
-
 if entry and entry.animationEligibleAt==nil then
 GoldCompat.armCbeStaticInformationActor(entry,kind,now)
-end
-if entry and not compact and not entry.qualityPromoted and now>=(tonumber(entry.qualityEligibleAt) or math.huge) then
-entry.qualityPromoted=true
-entry.canvasReady=false
-entry.viewProjectionCache=nil
 end
 if entry and not compact and not entry.animationPromoted and now>=(tonumber(entry.animationEligibleAt) or math.huge) then
 entry.animationPromoted=true
@@ -14430,9 +8591,6 @@ end
 local actor=entry and entry.actor
 if not actor then return "pending" end
 
-
-
-
 entry.hitRect={x=x,y=y,w=w,h=h}
 entry.hitSeenAt=now
 local oldYaw,oldPitch,oldZoom=entry.orbitYaw,entry.orbitPitch,entry.zoom
@@ -14441,167 +8599,52 @@ local interactionDirty=oldYaw~=entry.orbitYaw or oldPitch~=entry.orbitPitch
 or oldZoom~=entry.zoom
 entry.lastUsed=now
 
-local G=love.graphics
+local stage=GoldCompat.modelStage()
+if not stage then return false end
 local android=GoldCompat.informationHostOS()=="Android"
-local gen1=(GoldCompat.generation=="gen1")
-
-
-
-
-
-local groupCount=entry.groupCount
-if groupCount==nil then
-groupCount=type(actor.scene)=="table" and type(actor.scene.groups)=="table" and #actor.scene.groups or 0
-entry.groupCount=groupCount
-end
-local detailQuality=cbeActive and entry.qualityPromoted==true
-local resolutionScale,maxCanvas,minCanvas
-if detailQuality then
-if android then
-resolutionScale=gen1 and 0.64 or 0.72
-maxCanvas=groupCount>40 and 224 or 256
-else
-resolutionScale=gen1 and 0.92 or 1.00
-maxCanvas=groupCount>40 and 336 or 384
-end
-if groupCount>40 then resolutionScale=resolutionScale*.90
-elseif groupCount>24 then resolutionScale=resolutionScale*.95 end
-minCanvas=80
-else
-if android then resolutionScale=gen1 and 0.42 or 0.48
-else resolutionScale=gen1 and 0.60 or 0.68 end
-maxCanvas=android and 176 or 256
-minCanvas=64
-end
-if compact then resolutionScale=1;maxCanvas=android and 96 or 144;minCanvas=32 end
-local canvasW=math.max(minCanvas,math.min(maxCanvas,math.floor(math.abs(w)*resolutionScale+0.5)))
-local canvasH=math.max(minCanvas,math.min(maxCanvas,math.floor(math.abs(h)*resolutionScale+0.5)))
-
-local root=GoldCompat.__informationCanvasPool[kind]
-if not root or root.canvas then
-
-
-if root and root.canvas and type(root.canvas.release)=="function" then pcall(root.canvas.release,root.canvas) end
-root={scan=nil,detail=nil}
-GoldCompat.__informationCanvasPool[kind]=root
-end
-local tierName=detailQuality and "detail" or "scan"
-local pool=root[tierName]
-local canvasDirty=false
-if not pool or not pool.canvas or pool.w~=canvasW or pool.h~=canvasH then
-if pool and pool.canvas and type(pool.canvas.release)=="function" then pcall(pool.canvas.release,pool.canvas) end
-local canvasOk,canvas=pcall(G.newCanvas,canvasW,canvasH,{dpiscale=1})
-if not (canvasOk and canvas) then entry.renderError=tostring(canvas or "Model canvas unavailable");return false end
-if canvas.setFilter then
-pcall(canvas.setFilter,canvas,"linear","linear",android and 2 or 4)
-end
-pool={canvas=canvas,w=canvasW,h=canvasH,owner=nil}
-root[tierName]=pool
-canvasDirty=true
-end
-local priorTier=entry.canvasTier
-entry.canvas=pool.canvas
-entry.canvasW,entry.canvasH=canvasW,canvasH
-entry.sharedCanvas=true
-entry.canvasTier=tierName
-if priorTier~=tierName then
-entry.canvasReady=false
-entry.viewProjectionCache=nil
-canvasDirty=true
-end
-if pool.owner~=entry.modelKey then
-entry.canvasReady=false
-entry.viewProjectionCache=nil
-canvasDirty=true
-end
-
-local interacting=entry.pointerId~=nil or entry.dragButton~=nil
-or entry.touchId~=nil or interactionDirty
-local renderHz
-if android then
-renderHz=interacting and 22 or (detailQuality and 15 or 12)
-else
-renderHz=interacting and 36 or (detailQuality and 30 or 24)
-end
-
-
-
-if groupCount>40 then
-renderHz=math.min(renderHz,android and (interacting and 14 or (detailQuality and 11 or 9))
-or (interacting and 26 or (detailQuality and 20 or 16)))
-elseif groupCount>24 then
-renderHz=math.min(renderHz,android and (interacting and 18 or (detailQuality and 13 or 10))
-or (interacting and 32 or (detailQuality and 24 or 20)))
-end
-local renderInterval=1/math.max(1,renderHz)
-local animatedCadence=(not cbeActive) or entry.animationPromoted==true
-
-
-
-local renderDue=canvasDirty or interactionDirty or not entry.canvasReady
-or (animatedCadence and (not entry.lastRenderTime or (now-entry.lastRenderTime)>=renderInterval))
-
-
-
-
-
-
-if renderDue then
-local animateActor=(not cbeActive) or entry.animationPromoted==true
-if animateActor then
-local dt=entry.lastActorUpdate and math.max(0,math.min(0.12,now-entry.lastActorUpdate)) or 0
+local interacting=entry.dragButton~=nil or entry.touchId~=nil or interactionDirty
+local moving=entry.animationPromoted==true or not cbeActive
+local interval=android and 1/(compact and 12 or interacting and 30 or 24) or compact and 1/30 or 0
+local size=math.floor(w+.5).."x"..math.floor(h+.5)
+local due=not entry.canvas or entry.canvasSize~=size or GoldCompat.__stageOwner[kind]~=entry
+or interactionDirty or moving and now-(entry.lastRenderTime or 0)>=interval
+if due then
+local dt=entry.lastActorUpdate and math.max(0,math.min(.12,now-entry.lastActorUpdate)) or 0
 entry.lastActorUpdate=now
-if dt>0 and type(actor.update)=="function" then pcall(actor.update,actor,dt) end
-else
-entry.lastActorUpdate=now
+if moving and dt>0 and type(actor.update)=="function" then pcall(actor.update,actor,dt) end
+local canvas,why=stage.paint("information:"..tostring(kind),actor,math.min(w,1400),math.min(h,1400),{
+api=entry.api,yaw=entry.orbitYaw,pitch=entry.orbitPitch,zoom=1/math.max(.5,tonumber(entry.zoom) or 1),shadow=not compact})
+if not canvas then entry.renderError=why;return false end
+entry.renderError=nil;entry.canvas=canvas;entry.canvasSize=size;entry.sharedCanvas=true
+entry.canvasReady=true;entry.lastRenderTime=now
+GoldCompat.__stageOwner[kind]=entry
 end
+entry.shownAt=entry.shownAt or now
+local fade=compact and 1 or math.min(1,(now-entry.shownAt)/.16)
+-- The place is given in pixels, whatever the page around it is drawn with.
+love.graphics.push("all");love.graphics.origin()
+stage.present(entry.canvas,x,y,w,h,fade*fade*(3-2*fade))
+love.graphics.pop()
+if cbeActive and not compact and entry.animationPromoted then
+stage.ahead(game,mon,game.save and game.save.party)
 end
-
-if renderDue then
-local priorCanvas=G.getCanvas and G.getCanvas() or nil
-G.push("all")
-local renderOk,renderError=pcall(function()
-G.setCanvas({entry.canvas,depth=true})
-G.origin()
-G.clear(0,0,0,0,true,true)
-local vp,eye,focus=GoldCompat.stadiumUiViewProjection(actor,canvasW,canvasH,entry)
-local yaw=tonumber(entry.orbitYaw) or 0
-local matrix=actor.matrix and actor:matrix(0,0,0,math.sin(yaw),math.cos(yaw)) or nil
-if not matrix then error("information-model matrix unavailable") end
-local built=type(actor.build)~="function" or actor:build()~=false
-if not built then error("information-model build failed") end
-local accepted,err=api.withRenderer(vp,function()
-local drew=actor:draw(matrix,0)
-if drew==false then error("information-model draw failed") end
 return true
-end,{eye=eye,focus=focus,width=canvasW,height=canvasH,context=entry.context})
-if accepted==false then error(tostring(err or "information renderer declined")) end
-end)
-if priorCanvas then G.setCanvas(priorCanvas) else G.setCanvas() end
-G.pop()
-if not renderOk then entry.renderError=tostring(renderError);return false end
-entry.renderError=nil
-entry.canvasReady=true
-entry.lastRenderTime=now
-pool.owner=entry.modelKey
 end
-
-G.push("all")
-G.origin()
-G.setColor(1,1,1,1)
-G.draw(entry.canvas,x,y,0,w/canvasW,h/canvasH)
-G.pop()
-return true
+GoldCompat.__stageOwner=setmetatable({},{__mode="v"})
+function GoldCompat.modelStage()
+if GoldCompat.__modelStage==nil then
+local provider=GoldCompat.findLoadedMod("COLOSSEUM_BATTLE_ENVIRONMENTS")
+GoldCompat.__modelStage=provider and provider.exports and provider.exports.modelStage or false
+end
+return GoldCompat.__modelStage or nil
 end
 
 function GoldCompat.drawInformationPortrait(game,mon,x,y,w,h,modelKind,spriteKind,serviceKind)
-
 
 game=game or GoldCompat.game or (modRef and modRef.game)
 local modelOk,modelDrew=pcall(
 GoldCompat.drawStadiumUiModel,game,mon,x,y,w,h,modelKind,serviceKind)
 if modelOk and modelDrew==true then return true end
-
 
 if GoldCompat.colosseumModelsSelected(game) then
 return GoldCompat.drawColosseumModelStatus(game,mon,x,y,w,h,modelKind,
@@ -14617,13 +8660,9 @@ end
 
 function GoldCompat.drawPokedexInformationPortrait(game,mon,x,y,w,h)
 
-
 local result=GoldCompat.drawInformationPortrait(
 game,mon,x,y,w,h,"pokedex","dex")
 if result then return result end
-
-
-
 
 if mon and tonumber(mon.nationalDex or mon.dex)
 and GoldCompat.ColosseumUI and type(GoldCompat.ColosseumUI.drawPortrait)=="function" then
@@ -14635,9 +8674,6 @@ end
 
 function GoldCompat.drawPcInformationPortrait(game,mon,x,y,w,h)
 
-
-
-
 return GoldCompat.drawInformationPortrait(
 game,mon,x,y,w,h,"pc","pc","pc")
 end
@@ -14647,7 +8683,6 @@ if GoldCompat.colosseumModelsSelected(game) and mon and not mon.isEgg and not mo
 local slot=("portrait:%s:%d:%d:%d:%d"):format(tostring(kind or "menu"),math.floor(x+.5),math.floor(y+.5),math.floor(w+.5),math.floor(h+.5))
 return GoldCompat.drawInformationPortrait(game,mon,x,y,w,h,slot,kind,slot)
 end
-
 
 local ok,image,meta=pcall(spritePortraitResolver.resolve,game,mon,kind)
 if not (ok and image) then return false end
@@ -14669,8 +8704,6 @@ local dy=y+h*0.5-visibleCY*scale
 
 local G=love.graphics
 G.push("all"); G.origin(); G.setColor(1,1,1,1)
-
-
 
 local sx,sy,sw,sh=G.getScissor()
 local clipX,clipY,clipW,clipH=x,y,w,h
@@ -14714,8 +8747,6 @@ function GoldCompat.drawGenderIcon(x,y,size,gender)
 if gender~="male" and gender~="female" then return false end
 local G=love.graphics
 
-
-
 size=math.max(8,math.min(22,size or 11))
 local line=math.max(1.4,size*0.16)
 local r=size*0.25
@@ -14756,7 +8787,6 @@ return true
 end
 
 function GoldCompat.prepareGoldStartMenu(self)
-
 
 if not self.__gen3uiDisplayItems then
 self.__gen3uiDisplayItems={}
@@ -14841,7 +8871,6 @@ G.push("all")
 G.translate(ox,oy)
 G.scale(sc,sc)
 
-
 G.setColor(0.94,0.93,0.87,1)
 G.rectangle("fill",0,0,160,144)
 
@@ -14862,14 +8891,11 @@ local selected=math.max(1,math.min(self.index or 1,#party))
 local mon=party[selected]
 local def=mon and self.pokemon and self.pokemon[mon.species]
 
-
 local lx,ly,lw,lh=4,23,74,101
 G.push("all")
 G.translate(ox,oy)
 G.scale(sc,sc)
 partySlotPanel(lx,ly,lw,lh,true)
-
-
 
 if mon then
 G.pop()
@@ -14904,7 +8930,6 @@ local lv="Lv."..tostring(mon.level or "?")
 partyText(lv,lx+lw-7-partyTextWidth(lv,4),ly+6,4,
 {0.06,0.06,0.06,1})
 
-
 local hpMax=math.max(1,mon.maxHp or (mon.stats and mon.stats.hp) or 1)
 local hpNow=mon.hp or 0
 local hpText=tostring(hpNow).."/"..tostring(hpMax)
@@ -14933,9 +8958,6 @@ G.pop()
 
 partyText(hpText,hpValueX,hpY,3,{0.08,0.08,0.08,1})
 
-
-
-
 if gender then
 pcall(GoldCompat.drawGenderIcon,
 ox+(lx+14)*sc,oy+(ly+52)*sc,12,gender)
@@ -14945,8 +8967,6 @@ local rowData=self.rowFor and self.rowFor(mon) or nil
 if rowData and rowData.status then
 partyText(rowData.status,lx+9,ly+49,2.8,{0.44,0.14,0.14,1})
 end
-
-
 
 partyText("EXP",lx+9,ly+56,2.5,{0.34,0.45,0.50,1})
 G.push("all")
@@ -14962,9 +8982,6 @@ G.setColor(0.08,0.48,0.96,1)
 roundedRect("fill",lx+22,ly+58,(lw-31)*expRatio,2,1)
 end
 G.pop()
-
-
-
 
 local moves=mon.moves or {}
 local stripX=lx+6
@@ -14995,7 +9012,6 @@ local cx=stripX+(i-1)*(moveW+moveGap)
 local moveName=partyMoveName(self.game,entry)
 local pp=partyMovePP(self.game,entry)
 
-
 local nameSize=2.35
 while nameSize>1.45 and partyTextWidth(moveName,nameSize)>moveW-3 do
 nameSize=nameSize-0.12
@@ -15008,7 +9024,6 @@ partyText(pp,cx+1.5,stripY+13,1.8,
 {0.24,0.24,0.21,1},"center",moveW-3)
 end
 end
-
 
 local stats={
 {"ATK",partyStat(mon,"attack","atk")},
@@ -15050,7 +9065,6 @@ else
 partyText("EGG",lx+9,ly+49,4,{0.18,0.18,0.16,1})
 end
 end
-
 
 local rx,rw=80,76
 local slotH,gap=16,1
@@ -15121,7 +9135,6 @@ partyText(hp,rx+rw-4-partyTextWidth(hp,2.4),yy+9,2.4,
 end
 end
 
-
 G.push("all")
 G.translate(ox,oy)
 G.scale(sc,sc)
@@ -15135,7 +9148,6 @@ or tostring(self.prompt or "Choose a POKéMON.")
 prompt=prompt:gsub("<PK><MN>","POKéMON")
 if #prompt>34 then prompt=prompt:sub(1,33).."." end
 partyText(prompt,8,130,3.6,{1,1,1,1})
-
 
 if self.submenu and self.submenu.items then
 local count=#self.submenu.items
@@ -15193,14 +9205,6 @@ return tostring(mapId or "UNKNOWN")
 :gsub("^MAP_",""):gsub("_"," "):gsub("%s+"," ")
 end
 
-
-
-
-
-
-
-
-
 function GoldCompat.locationBannerMapId(game)
 local world=game and (game.overworld or game.world)
 local map=world and world.map
@@ -15208,11 +9212,6 @@ local mapId=map and (map.id or map.name)
 if mapId==nil or tostring(mapId)=="" then return nil end
 return tostring(mapId)
 end
-
-
-
-
-
 
 GoldCompat.LOCATION_BANNER_WORDS=GoldCompat.LOCATION_BANNER_WORDS or {
 
@@ -15222,7 +9221,6 @@ CINNABAR=true,SAFFRON=true,INDIGO=true,PLATEAU=true,
 NEW=true,BARK=true,CHERRYGROVE=true,VIOLET=true,AZALEA=true,GOLDENROD=true,
 ECRUTEAK=true,OLIVINE=true,CIANWOOD=true,MAHOGANY=true,BLACKTHORN=true,
 SILVER=true,
-
 
 ROUTE=true,TOWN=true,CITY=true,ISLAND=true,ISLANDS=true,ROAD=true,PATH=true,
 FOREST=true,CAVE=true,CAVES=true,TUNNEL=true,MOUNTAIN=true,MT=true,MOON=true,
@@ -15234,7 +9232,6 @@ ILEX=true,BURNED=true,SPROUT=true,TIN=true,BELL=true,WHIRL=true,ICE=true,
 DRAGON=true,DRAGONS=true,DEN=true,MORTAR=true,TOHJO=true,FALLS=true,
 DARK=true,ROCK=true,RECEIVING=true,
 
-
 CENTER=true,CENTRE=true,POKE=true,POKEMON=true,MART=true,GYM=true,LAB=true,
 TOWER=true,LIGHTHOUSE=true,MANSION=true,DEPT=true,STORE=true,SHOP=true,
 UNDERGROUND=true,BASEMENT=true,FLOOR=true,ROOF=true,ROOM=true,HALL=true,
@@ -15244,7 +9241,6 @@ GAME=true,CORNER=true,PRIZE=true,THEATER=true,THEATRE=true,DANCE=true,
 RESTAURANT=true,CAFE=true,WARDEN=true,HEADQUARTERS=true,HQ=true,
 ELEVATOR=true,LIFT=true,LOBBY=true,RECEPTION=true,
 
-
 OAK=true,OAKS=true,ELM=true,ELMS=true,BILL=true,BILLS=true,FUJI=true,FUJIS=true,
 MR=true,PSYCHIC=true,NAME=true,RATER=true,MOVE=true,DELETER=true,RELEARNER=true,
 FAN=true,ROCKET=true,HIDEOUT=true,SILPH=true,CO=true,ANNE=true,SS=true,
@@ -15252,7 +9248,6 @@ COPYCAT=true,FIGHTING=true,DOJO=true,TRADE=true,BADGE=true,FISHING=true,
 GOOD=true,ROD=true,OLD=true,MAN=true,REDS=true,BLUES=true,PLAYERS=true,
 MOMS=true,KURTS=true,EARLS=true,KENYAS=true,KIMONO=true,CHARCOAL=true,KILN=true,
 BATTLE=true,FRONTIER=true,TRAINER=true,HOUSE=true,
-
 
 POKEGEAR=true,BUG=true,CONTEST=true,HAIRCUT=true,BROTHERS=true,COM=true,SEER=true,SEERS=true,
 GOLDENROD=true,DEPARTMENT=true,STORE=true,UNDERGROUND=true,
@@ -15273,11 +9268,6 @@ word=tostring(word or "")
 if word=="" or word:find("%d") or GoldCompat.LOCATION_BANNER_WORDS[word] then
 return word
 end
-
-
-
-
-
 
 local n=#word
 local best={[1]={text="",unknownChars=0,unknownRuns=0,parts=0,score=0}}
@@ -15319,9 +9309,6 @@ if better(row,best[j+1]) then best[j+1]=row end
 end
 end
 
-
-
-
 for j=i,n do
 if j==n or knownStartsAt(j+1) then
 local token=word:sub(i,j)
@@ -15344,8 +9331,6 @@ local aliasKey=label:gsub("[^A-Z0-9]","")
 local alias=GoldCompat.LOCATION_BANNER_ALIASES[aliasKey]
 if alias then return alias end
 
-
-
 label=label:gsub("(%a)(%d)","%1 %2"):gsub("(%d)(%a)","%1 %2")
 label=label:gsub("([A-Z])B%s+(%d+)%s+F","%1 B%2F")
 label=label:gsub("(%d+)%s+F","%1F")
@@ -15357,17 +9342,9 @@ end
 label=table.concat(parts," ")
 :gsub("%s+"," "):gsub("^%s+",""):gsub("%s+$","")
 
-
-
 if label:find("GATE",1,true) then label=label:gsub("%s+1F$","") end
 return label
 end
-
-
-
-
-
-
 
 function GoldCompat.locationBannerArea(game,mapId)
 if not (game and game.data and mapId) then return nil,nil end
@@ -15410,14 +9387,7 @@ if label=="" or label=="UNKNOWN" or label=="N/A" then label=nil end
 return "g1-map:"..tostring(mapId),label
 end
 
-
-
-
-
-
 GoldCompat.LOCATION_BANNER_GEN1_SURFACES=GoldCompat.LOCATION_BANNER_GEN1_SURFACES or {
-
-
 
 OVERWORLD=true, PLATEAU=true, FOREST=true, CAVERN=true, UNDERGROUND=true,
 }
@@ -15429,10 +9399,8 @@ local map=game.data.gen2Maps and game.data.gen2Maps[mapId]
 if not map then return false end
 local env=tostring(map.environment or ""):upper()
 
-
 if env:find("INDOOR",1,true) or env:find("GATE",1,true) then return false end
 if env~="" then return true end
-
 
 local id=tostring(mapId):upper()
 for _,word in ipairs({"_HOUSE","HOUSE_","_MART","MART_","CENTER","_GYM","GYM_",
@@ -15451,11 +9419,9 @@ end
 
 function GoldCompat.locationBannerForeground(game)
 
-
 if battleStateInStack(game) then return false end
 local top=topState(game)
 if not top then
-
 
 return GoldCompat.isGen2Game(game) and game.world~=nil
 end
@@ -15475,10 +9441,6 @@ roundedRect=roundedRect,setUIColor=GoldCompat.setUIColor},name,alpha)
 end
 
 function GoldCompat.installNativeLocationBannerSuppression()
-
-
-
-
 
 local ok,MapNameSign=pcall(require,"src.world.gen2.MapNameSign")
 if not (ok and type(MapNameSign)=="table" and type(MapNameSign.draw)=="function") then
@@ -15520,8 +9482,6 @@ local visibleMap=GoldCompat.locationBannerMapVisible(game,mapId)
 
 if not GoldCompat.locationBannerPresentationEnabled() then
 
-
-
 if visibleMap and areaKey then State.locationBannerLastMap=areaKey end
 State.locationBannerName=nil
 State.locationBannerPending=nil
@@ -15530,8 +9490,6 @@ return
 end
 
 if not visibleMap then
-
-
 
 State.locationBannerName=nil
 State.locationBannerPending=nil
@@ -15571,438 +9529,42 @@ end
 GoldCompat.drawLocationBanner(State.locationBannerName,alpha)
 end
 
-function GoldCompat.dexSlotHasSpecies(slots,species)
-if type(slots)~="table" then return false end
-
-for _,slot in ipairs(slots) do
-if type(slot)=="table" and slot.species==species then return true end
+function GoldCompat.drawGoldPokedex(self)
+local view,game=GoldCompat.recordsView,self.game
+self.__colosseumDexGen2=true
+local function lines(label)
+local list=label and self:romLines(label) or {}
+return GoldCompat.cleanWrappedText(table.concat(list," "))
 end
-
-for _,list in pairs(slots) do
-if type(list)=="table" then
-for _,slot in ipairs(list) do
-if type(slot)=="table" and slot.species==species then return true end
-end
-end
-end
-return false
-end
-
-function GoldCompat.dexCatchLocations(self,species)
-local added=DexUI.addedHabitats(self and self.game,species)
-if added and #added>0 then return added end
-local data=self and self.data or {}
-local enc=data.gen2Encounters or {}
-local byMap={}
-
-local function add(mapId,method)
-if not mapId or not method then return end
-local row=byMap[mapId]
-if not row then
-row={map=mapId,name=GoldCompat.dexMapLabel(data,mapId),methods={},seen={}}
-byMap[mapId]=row
-end
-if not row.seen[method] then
-row.seen[method]=true
-row.methods[#row.methods+1]=method
-end
-end
-
-local function grassTable(tbl,label)
-for mapId,entry in pairs(tbl or {}) do
-local times={}
-for _,tod in ipairs({"MORN","DAY","NITE"}) do
-if GoldCompat.dexSlotHasSpecies(entry and entry.slots
-and entry.slots[tod],species) then
-times[#times+1]=tod
-end
-end
-if #times>0 then
-add(mapId,label.." "..table.concat(times,"/"))
-end
-end
-end
-grassTable(enc.grass,"GRASS")
-grassTable(enc.swarmGrass,"SWARM GRASS")
-
-for mapId,entry in pairs(enc.water or {}) do
-if GoldCompat.dexSlotHasSpecies(entry and entry.slots,species) then
-add(mapId,"SURF")
-end
-end
-for mapId,entry in pairs(enc.swarmWater or {}) do
-if GoldCompat.dexSlotHasSpecies(entry and entry.slots,species) then
-add(mapId,"SWARM SURF")
-end
-end
-
-
-for mapId,map in pairs(data.gen2Maps or {}) do
-local group=map and map.fishGroup
-local fish=group and enc.fishGroups and enc.fishGroups[group]
-if fish then
-if GoldCompat.dexSlotHasSpecies(fish.old,species) then
-add(mapId,"OLD ROD")
-end
-if GoldCompat.dexSlotHasSpecies(fish.good,species) then
-add(mapId,"GOOD ROD")
-end
-if GoldCompat.dexSlotHasSpecies(fish.super,species) then
-add(mapId,"SUPER ROD")
-end
-end
-end
-
-for mapId,setId in pairs(enc.trees or {}) do
-local set=enc.treeSets and enc.treeSets[setId]
-if set then
-if GoldCompat.dexSlotHasSpecies(set.common,species) then
-add(mapId,"HEADBUTT")
-end
-if GoldCompat.dexSlotHasSpecies(set.rare,species) then
-add(mapId,"HEADBUTT RARE")
-end
-end
-end
-
-for mapId,setId in pairs(enc.rocks or {}) do
-local set=enc.treeSets and enc.treeSets[setId]
-if set and (GoldCompat.dexSlotHasSpecies(set.common,species)
-or GoldCompat.dexSlotHasSpecies(set.rare,species)) then
-add(mapId,"ROCK SMASH")
-end
-end
-
-for _,slot in ipairs(enc.bugContest or {}) do
-if slot and slot.species==species then
-add("NATIONAL_PARK","BUG CONTEST")
-break
-end
-end
-
-
-for _,slot in ipairs((self.save and self.save.roamers) or {}) do
-if slot and slot.species==species and slot.map then
-add(slot.map,"ROAMING")
-end
-end
-
+if self.newEntry then
+local entry=DexUI.entries(self)[tonumber(self.index) or 1]
+local def=entry and entry.def
+if not def then return false end
+return view.entry(game,{def=def,title="NEW POKéDEX ENTRY",plain=true,caught=true,
+text=DexUI.memoText(game,def,true,self.page or 1)})
+elseif self.view=="option" then
 local rows={}
-for _,row in pairs(byMap) do
-table.sort(row.methods)
-row.method=table.concat(row.methods," / ")
-rows[#rows+1]=row
+local list=self:optionRows()
+for i,row in ipairs(list) do rows[i]=GoldCompat.cleanPcText(self:romLines(row.label)[row.line] or row.mode or "") end
+local current=list[self.optionIndex or 1]
+return view.order(game,{rows=rows,index=self.optionIndex or 1,text=current and lines(current.description)})
+elseif self.view=="search" then
+local names={}
+for slot=1,2 do names[slot]=GoldCompat.cleanPcText(self:searchTypeName(slot)):gsub("%s+$","") end
+return view.search(game,{index=self.searchIndex or 1,
+rows={{"TYPE 1",names[1]},{"TYPE 2",names[2]},{"BEGIN SEARCH"},{"CANCEL"}},
+text=self.searchMessage and lines(self.searchMessage) or "Find the POKéMON you have seen by type."})
+elseif self.view=="unown" then
+local Unown=require("src.core.gen2.Unown")
+local list,letters=self:unownDex(),{}
+for i,value in ipairs(list) do letters[i]=GoldCompat.cleanPcText(Unown.name(value) or "?") end
+local index=math.min((self.unownIndex or 0)+1,math.max(1,#list))
+local letter=list[index]
+return view.unown(game,{letters=letters,index=index,word=letter and Unown.word(letter),
+picture=letter and function() self:drawUnownPic(letter,0,0) end})
 end
-table.sort(rows,function(a,b)
-if a.name==b.name then return a.method<b.method end
-return a.name<b.name
-end)
-return rows
+return DexUI.draw(game,self)
 end
-
-function GoldCompat.drawGoldDexLocations(self,row)
-local ox,oy,sc=safeFullCanvas()
-local G=love.graphics
-local source=self.pokemon and self.pokemon[row.species]
-local dexEntry=self.dex and self.dex.entries and self.dex.entries[row.species]
-local name=tostring((source and source.name) or row.species or "POKéMON")
-local locations=GoldCompat.dexCatchLocations(self,row.species)
-
-G.push("all")
-G.translate(ox,oy)
-G.scale(sc,sc)
-
-
-
-
-
-GoldCompat.setUIColor("surface",0.018,0.040,0.044,1.00)
-roundedRect("fill",3,3,154,128,5)
-GoldCompat.setUIColor("trim",0.34,0.53,0.52,0.96)
-roundedRect("line",3,3,154,128,5)
-GoldCompat.setUIColor("surface",0.015,0.075,0.054,0.90)
-roundedRect("fill",6,6,148,12,4)
-GoldCompat.setUIColor("trim",0.12,0.75,0.32,1)
-G.rectangle("fill",9,16,142,1)
-GoldCompat.setUIColor("surface",0.025,0.085,0.085,0.90)
-roundedRect("fill",7,22,146,20,4)
-GoldCompat.setUIColor("trim",0.27,0.45,0.43,0.95)
-roundedRect("line",7,22,146,20,4)
-GoldCompat.setUIColor("surface",0.012,0.030,0.033,0.86)
-roundedRect("fill",7,46,146,80,4)
-GoldCompat.setUIColor("trim",0.28,0.43,0.42,0.95)
-roundedRect("line",7,46,146,80,4)
-GoldCompat.setUIColor("surface",0.030,0.130,0.115,0.80)
-G.rectangle("fill",10,49,140,9)
-G.pop()
-
-finalText(self.__colosseumDexAdditions and "ColosseumDex / HABITAT DATA" or "PokéDex / HABITAT DATA",10,9,3.1,
-{0.42,1.00,0.52,1},ox,oy,sc)
-finalText(name,12,27,3.65,{0.98,0.99,0.96,1},ox,oy,sc,"left",83)
-if dexEntry and dexEntry.dex then
-finalText(("No. %03d"):format(tonumber(dexEntry.dex) or 0),
-122,28,2.45,{0.68,0.84,0.77,1},ox,oy,sc,"right",24)
-end
-finalText(("%d KNOWN AREA%s"):format(#locations,#locations==1 and "" or "S"),
-103,35,1.75,{0.45,0.86,0.58,1},ox,oy,sc,"right",43)
-finalText("LOCATION",12,51,1.85,{0.45,0.86,0.58,1},ox,oy,sc)
-finalText("ENCOUNTER METHOD",82,51,1.85,{0.45,0.86,0.58,1},ox,oy,sc)
-
-self.__gen3uiDexLocationRows=locations
-local visible=7
-local maxScroll=math.max(0,#locations-visible)
-self.__gen3uiDexLocationScroll=math.max(0,
-math.min(self.__gen3uiDexLocationScroll or 0,maxScroll))
-local first=(self.__gen3uiDexLocationScroll or 0)+1
-
-if #locations==0 then
-finalText("NO WILD LOCATION DATA",12,70,3.0,
-{0.68,0.78,0.74,1},ox,oy,sc)
-else
-for i=0,visible-1 do
-local loc=locations[first+i]
-if not loc then break end
-local yy=62+i*8.4
-if i%2==1 then
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-GoldCompat.setUIColor("surface",0.035,0.080,0.078,0.55)
-G.rectangle("fill",10,yy-1.2,140,7.6)
-G.pop()
-end
-
-
-
-local locName=tostring(loc.name or "")
-local locSize=(#locName>=13) and 2.35 or 2.65
-finalTextFitted(locName,12,yy,locSize,1.35,{0.92,0.97,0.93,1},
-ox,oy,sc,"left",66,6.6)
-local method=tostring(loc.method or "WILD")
-local methodSize=2.20
-while methodSize>1.45 and finalTextWidth(method,methodSize,sc)>66 do
-methodSize=methodSize-0.10
-end
-finalTextFitted(method,82,yy,methodSize,1.35,{0.95,0.76,0.28,1},
-ox,oy,sc,"left",64,6.6)
-end
-if first>1 then
-finalText("▲",145,59,2.5,{0.42,1.00,0.52,1},ox,oy,sc)
-end
-if first+visible-1<#locations then
-finalText("▼",145,117,2.5,{0.42,1.00,0.52,1},ox,oy,sc)
-end
-end
-
-finalText("↑/↓ SCROLL",9,134,1.95,
-{0.70,0.86,0.78,1},ox,oy,sc)
-local dexBackLabel="A/B: BACK TO DEX"
-local dexBackSize=2.05
-local dexBackX=151-finalTextWidth(dexBackLabel,dexBackSize,sc)
-finalText(dexBackLabel,dexBackX,134,dexBackSize,
-{0.88,0.96,0.90,1},ox,oy,sc)
-return true
-end
-
-function GoldCompat.drawGoldDexAction(self)
-local ox,oy,sc=safeFullCanvas()
-local G=love.graphics
-
-
-
-
-
-
-local labels=DexUI.actionLabels(self)
-local x,y,w,h=-52,48,47,8+#labels*12
-local selected=clamp(self.__colosseumDexActionIndex or 1,1,#labels)
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-drawColosseumRunoffPanel(x,y,w,h,0)
-for i,label in ipairs(labels) do
-local yy=y+5+(i-1)*12
-if i==selected then
-drawColosseumRunoffSelection(x+3,yy-2,w-6,9)
-end
-end
-G.pop()
-for i,label in ipairs(labels) do
-local yy=y+5+(i-1)*12
-finalTextFitted(label,x+12,yy,2.55,1.55,
-i==selected and {0.98,1.00,0.98,1} or {0.64,0.79,0.75,1},
-ox,oy,sc,"left",w-15,8)
-end
-end
-
-function GoldCompat.drawGoldPokedex(self,winW,winH)
-local row=self.current and self:current() or nil
-
-if self.view=="list" then
-
-
-local items={}
-local index={}
-for i,r in ipairs(self.rows or {}) do
-items[i]={label=r.species}
-local serviceEntry=self.__colosseumDexDisplayBySpecies
-and self.__colosseumDexDisplayBySpecies[r.species]
-if serviceEntry then
-index[i]=serviceEntry
-else
-local source=self.pokemon and self.pokemon[r.species]
-local dexEntry=self.dex and self.dex.entries and self.dex.entries[r.species]
-local def={}
-if type(source)=="table" then
-for k,v in pairs(source) do def[k]=v end
-end
-def.id=r.species
-def.name=(source and source.name) or r.species
-def.dex=(dexEntry and dexEntry.dex) or r.dex or i
-def.dexEntry={
-kind=dexEntry and dexEntry.kind,
-gen2Height=dexEntry and dexEntry.height,
-gen2Weight=dexEntry and dexEntry.weight,
-}
-index[i]={id=r.species,def=def,dex=def.dex}
-end
-end
-
-local facade={
-items=items,
-index=self.index or 1,
-__gen3uiDexIndex=index,
-__gen2Dex=true,
-__colosseumDexAdditions=self.__colosseumDexAdditions,
-__colosseumDexStandalone=self.__colosseumDexStandalone,
-__colosseumDexError=self.__colosseumDexError,
-__colosseumDexView=self.__colosseumDexView==true,
-__colosseumDexCounts=self.__colosseumDexCounts,
-__gen3uiDexCounts=self.__colosseumDexCounts,
-}
-
-
-local game=self.game
-local proxy=setmetatable({
-data=game.data,
-__gen2PokedexMenu=self,
-save=setmetatable({
-pokedex={
-seen=(self.save and self.save.pokedex and self.save.pokedex.seen) or {},
-owned=(self.save and self.save.pokedex and
-(self.save.pokedex.caught or self.save.pokedex.owned)) or {},
-}
-},{__index=game.save})
-},{__index=game})
-
-GoldCompat.dexActionRailActive=self.__colosseumDexAction==true
-DexUI.draw(proxy,facade)
-if self.__colosseumDexAction then GoldCompat.drawGoldDexAction(self) end
-GoldCompat.dexActionRailActive=nil
-return
-end
-
-if self.view=="locations" and row then
-return GoldCompat.drawGoldDexLocations(self,row)
-end
-
-if self.view=="entry" and row then
-local serviceEntry=self.__colosseumDexDisplayBySpecies
-and self.__colosseumDexDisplayBySpecies[row.species]
-if serviceEntry and serviceEntry.storageClass=="extended" then
-
-
-DexUI.drawEntry(self.game,{def=serviceEntry.def,forceOwned=row.caught==true,
-__colosseumDexDisplayOnly=true})
-return
-end
-local source=self.pokemon and self.pokemon[row.species]
-local dexEntry=self.dex and self.dex.entries and self.dex.entries[row.species]
-
-if source and dexEntry then
-
-local def={}
-for k,v in pairs(source) do def[k]=v end
-def.id=row.species
-def.dex=dexEntry.dex
-def.dexEntry={
-kind=dexEntry.kind,
-gen2Height=dexEntry.height,
-gen2Weight=dexEntry.weight,
-text=dexEntry.text,
-text2=dexEntry.text2,
-}
-
-local proxy=setmetatable({
-data=self.game.data,
-__gen2PokedexMenu=self,
-save=setmetatable({
-pokedex={owned={[row.species]=row.caught==true}}
-},{__index=self.game.save})
-},{__index=self.game})
-
-
-
-DexUI.drawEntry(proxy,{def=def,forceOwned=row.caught==true})
-return
-end
-end
-
-
-
-local PokedexMenu=require("src.ui.gen2.PokedexMenu")
-local G=love.graphics
-winW=winW or G.getWidth()
-winH=winH or G.getHeight()
-
-if not self.__gen3uiDexCanvas then
-local ok,canvas=pcall(G.newCanvas,160,144)
-if ok then
-self.__gen3uiDexCanvas=canvas
-if canvas.setFilter then pcall(canvas.setFilter,canvas,"nearest","nearest") end
-end
-end
-
-local canvas=self.__gen3uiDexCanvas
-if not canvas or not PokedexMenu.__gen3uiOriginalDrawPanel then
-return PokedexMenu.__gen3uiOriginalDrawWidescreen(self,winW,winH)
-end
-
-local oldCanvas=G.getCanvas()
-G.push("all")
-G.setCanvas(canvas)
-G.clear(0,0,0,1)
-G.origin()
-PokedexMenu.__gen3uiOriginalDrawPanel(self)
-G.setCanvas(oldCanvas)
-G.pop()
-
-G.push("all")
-G.origin()
-G.setColor(0.94,0.93,0.87,1)
-G.rectangle("fill",0,0,winW,winH)
-
-local margin=24
-local x,y=margin,margin
-local w,h=winW-margin*2,winH-margin*2
-G.setColor(0.08,0.08,0.07,1)
-G.rectangle("fill",x,y,w,h)
-G.setColor(0.99,0.985,0.95,1)
-G.rectangle("fill",x+4,y+4,w-8,h-8)
-G.setColor(0.18,0.17,0.15,1)
-G.setLineWidth(2)
-G.rectangle("line",x+4,y+4,w-8,h-8)
-
-local bodyX=x+18
-local bodyY=y+54
-local bodyW=w-36
-local bodyH=h-84
-local scale=math.min(bodyW/160,bodyH/144)
-local dw,dh=160*scale,144*scale
-G.setColor(1,1,1,1)
-G.draw(canvas,bodyX+(bodyW-dw)/2,bodyY+(bodyH-dh)/2,0,scale,scale)
-G.pop()
-
-printText("POKéDEX  "..tostring(self.view or ""):upper(),
-x+18,y+14,16,{0.06,0.06,0.06,1})
-end
-
 
 function GoldCompat.cleanWrappedText(text)
 local clean=tostring(text or "")
@@ -16012,10 +9574,6 @@ local clean=tostring(text or "")
 :gsub("%s+"," ")
 :gsub("^%s+","")
 :gsub("%s+$","")
-
-
-
-
 
 local previous
 repeat
@@ -16091,12 +9649,10 @@ G.scale(sc,sc)
 G.setColor(0.94,0.93,0.87,1)
 G.rectangle("fill",0,0,160,144)
 
-
 G.setColor(0.08,0.08,0.08,1)
 G.rectangle("fill",4,4,152,17)
 G.setColor(0.99,0.985,0.955,1)
 G.rectangle("fill",5,5,150,15)
-
 
 G.setColor(0.12,0.12,0.11,1)
 roundedRect("fill",4,33,65,95,3)
@@ -16109,10 +9665,8 @@ setCurrentBorderColor(1)
 roundedRect("line",7,36,59,89,2)
 roundedRect("line",75,36,78,89,2)
 
-
 G.setColor(0.08,0.08,0.08,1)
 G.rectangle("fill",4,132,152,8)
-
 
 local tabs={"INFO","MOVES","STATS"}
 local page=math.max(1,math.min(3,summary.page or 1))
@@ -16193,7 +9747,6 @@ finalText(name,10,39,4.2,{0.07,0.07,0.07,1},ox,oy,sc,"left",47)
 finalText("Lv."..tostring(mon.level or "?"),10,46,3.0,
 {0.20,0.20,0.18,1},ox,oy,sc)
 
-
 local G=love.graphics
 G.push("all")
 G.origin()
@@ -16215,8 +9768,6 @@ local types=type1 or "N/A"
 if type2 and type2~=type1 then types=types.." / "..type2 end
 finalText(types,10,102,2.9,{0.12,0.12,0.11,1},
 ox,oy,sc,"left",53)
-
-
 
 local status=owStatus(mon) or "OK"
 finalText("STATUS",10,110,2.25,{0.40,0.40,0.37,1},ox,oy,sc)
@@ -16274,7 +9825,6 @@ finalText("WT",116,46,2.5,{0.40,0.40,0.37,1},ox,oy,sc)
 finalText(DexUI.weightLabel(pseudo),126,46,2.8,
 {0.08,0.08,0.08,1},ox,oy,sc,"left",24)
 
-
 local hpMax=math.max(1,mon.maxHp or stats.hp or 1)
 finalText("HP",79,57,2.6,{0.40,0.40,0.37,1},ox,oy,sc)
 local G=love.graphics
@@ -16294,7 +9844,6 @@ math.max(0,(hw-1.4*sc)*ratio),math.max(1,hh-1.4*sc),hh*0.35)
 G.pop()
 finalText(("%d/%d"):format(mon.hp or 0,hpMax),
 116,64,2.65,{0.08,0.08,0.08,1},ox,oy,sc,"right",28)
-
 
 finalText("EXP POINTS",79,74,2.45,{0.40,0.40,0.37,1},ox,oy,sc)
 finalText(tostring(mon.experience or 0),119,74,2.8,
@@ -16323,7 +9872,6 @@ finalText("HELD ITEM",79,100,2.45,{0.40,0.40,0.37,1},ox,oy,sc)
 finalText(held or "NONE",79,106,3.0,{0.08,0.08,0.08,1},
 ox,oy,sc,"left",31)
 
-
 finalText("POKéMON FAINTED",116,100,1.80,{0.40,0.40,0.37,1},
 ox,oy,sc,"left",33)
 finalText(tostring(tonumber(mon.gen3uiFainted) or 0),126,106,3.0,
@@ -16338,8 +9886,6 @@ local def=summary and summary.pokemon and mon
 and summary.pokemon[mon.species]
 local compatible={}
 if not def then return compatible end
-
-
 
 for _,moveId in ipairs(def.tmhm or {}) do
 local md=summary.moves and summary.moves[moveId]
@@ -16365,11 +9911,6 @@ and summary.pokemon[mon.species]
 local learned={}
 if not def then return learned end
 
-
-
-
-
-
 for _,entry in ipairs(def.levelMoves or {}) do
 local level=tonumber(entry and entry.level)
 local moveId=entry and entry.move
@@ -16392,7 +9933,6 @@ return learned
 end
 
 function GoldCompat.drawGoldSummaryMoves(summary,ox,oy,sc)
-
 
 finalText("TM / HM COMPATIBILITY",79,38,2.65,{0.40,0.40,0.37,1},ox,oy,sc)
 
@@ -16533,10 +10073,6 @@ rows[#rows+1]=row
 byId[id]=row
 end
 
-
-
-
-
 local visited={}
 local function collect(species)
 if not species or visited[species] then return end
@@ -16565,20 +10101,11 @@ collect(mon.species)
 
 if mtBattlePrep then
 
-
-
-
-
-
 local currentDef=defs[mon.species]
 for _,id in ipairs((currentDef and currentDef.tmhm) or {}) do
 add(id,nil,"TM/HM",false)
 end
 end
-
-
-
-
 
 for _,id in ipairs(mon.__colosseumMoveHistory or {}) do
 add(id,nil,"HISTORY",true)
@@ -16598,28 +10125,6 @@ local function moveManagerSourceBadge(entry)
 if entry and entry.recorded then return "PAST" end
 if entry and entry.source=="TM/HM" then return "TM/HM" end
 return "Lv."..tostring(entry and entry.level or "--")
-end
-
-function GoldCompat.openMoveManager(summary)
-local mon=summary and summary.mon
-if not mon or mon.isEgg then return false end
-mon.moves=mon.moves or {}
-for _,mv in ipairs(mon.moves) do
-GoldCompat.moveManagerRememberId(mon,GoldCompat.moveManagerMoveId(mv))
-end
-local count=#mon.moves
-local index=math.max(1,math.min(count>0 and count or 1,
-tonumber(summary.moveIndex) or 1))
-summary.__colosseumMoveManager={
-phase="current",
-currentIndex=index,
-targetSlot=nil,
-historyIndex=1,
-historyScroll=0,
-message=nil,
-}
-summary.moveIndex=index
-return true
 end
 
 local function moveManagerMaxPp(summary,mv)
@@ -16643,322 +10148,125 @@ end
 return entry
 end
 
-local function moveManagerHistoryVisible(manager,total,visible)
-manager.historyIndex=math.max(1,math.min(total,manager.historyIndex or 1))
-local scroll=math.max(0,tonumber(manager.historyScroll) or 0)
-if manager.historyIndex<=scroll then
-scroll=manager.historyIndex-1
-elseif manager.historyIndex>scroll+visible then
-scroll=manager.historyIndex-visible
+-- "TM06 TOXIC" lines for the profile page, built once per species.
+function GoldCompat.machineList(game,summary)
+local species=summary.mon and summary.mon.species
+if summary.__colosseumMachinesFor~=species then
+local out={}
+for i,row in ipairs(modRef.exports.dexSources.moves(game,GoldCompat.isGen2Game(game) and 2 or 1,species,"machine")) do out[i]=row.tag.." "..row.name end
+summary.__colosseumMachinesFor,summary.__colosseumMachines=species,out
 end
-manager.historyScroll=math.max(0,math.min(scroll,math.max(0,total-visible)))
+return summary.__colosseumMachines
 end
-
-function GoldCompat.updateMoveManager(summary,input)
-local manager=summary and summary.__colosseumMoveManager
-local mon=summary and summary.mon
-if not (manager and mon and input) then return end
-local moves=mon.moves or {}
-
-if manager.phase=="current" then
-local count=#moves
-if input:wasPressed("b") then
-summary.__colosseumMoveManager=nil
-return
-end
-if count<1 then
-manager.message="NO CURRENT MOVE TO MANAGE"
-return
-end
-if input:wasPressed("up") then
-manager.currentIndex=manager.currentIndex>1 and manager.currentIndex-1 or count
-elseif input:wasPressed("down") then
-manager.currentIndex=manager.currentIndex<count and manager.currentIndex+1 or 1
-elseif input:wasPressed("a") then
-manager.targetSlot=manager.currentIndex
-manager.phase="history"
-manager.historyIndex=1
-manager.historyScroll=0
-manager.message=nil
-end
-summary.moveIndex=manager.currentIndex
-return
-end
-
-local remembered=GoldCompat.moveManagerRemembered(summary)
-local total=#remembered+1
-moveManagerHistoryVisible(manager,total,5)
-
-if input:wasPressed("b") or input:wasPressed("left") then
-manager.phase="current"
-manager.targetSlot=nil
-manager.message=nil
-return
-elseif input:wasPressed("up") then
-manager.historyIndex=manager.historyIndex>1 and manager.historyIndex-1 or total
-moveManagerHistoryVisible(manager,total,5)
-return
-elseif input:wasPressed("down") then
-manager.historyIndex=manager.historyIndex<total and manager.historyIndex+1 or 1
-moveManagerHistoryVisible(manager,total,5)
-return
-elseif not input:wasPressed("a") then
-return
-end
-
-local slot=math.max(1,math.min(#moves,tonumber(manager.targetSlot) or 1))
-local old=moves[slot]
-if not old then
-manager.phase="current"
-manager.message="MOVE SLOT IS EMPTY"
-return
-end
-
-if manager.historyIndex==1 then
-
-
-
-if #moves<=1 then
-manager.message="THE LAST MOVE CAN'T BE DELETED"
-return
-end
-local oldId=GoldCompat.moveManagerMoveId(old)
-local oldName=GoldCompat.moveManagerMoveName(summary,old)
-GoldCompat.moveManagerRememberId(mon,oldId)
-table.remove(moves,slot)
-manager.currentIndex=math.max(1,math.min(slot,#moves))
-summary.moveIndex=manager.currentIndex
-manager.phase="current"
-manager.targetSlot=nil
-manager.message="DELETED "..oldName
-return
-end
-
-local choice=remembered[manager.historyIndex-1]
-if not choice then return end
-local oldId=GoldCompat.moveManagerMoveId(old)
-GoldCompat.moveManagerRememberId(mon,oldId)
-GoldCompat.moveManagerRememberId(mon,choice.id)
-moves[slot]=moveManagerNewMove(summary,choice.id)
-manager.currentIndex=slot
-summary.moveIndex=slot
-manager.phase="current"
-manager.targetSlot=nil
-manager.message="RELEARNED "..choice.name
-
-
-
-pcall(function()
-require("src.mods.Runtime").emit("pokemon.move_learned",{
-mon=mon,pokemon=mon,moveId=choice.id,move=choice.id,
-source="colosseum_move_manager",
-})
-end)
-end
-
-function GoldCompat.drawGoldMoveManager(summary)
-if not GoldCompat.moveManagerPresentationEnabled() then return false end
-local mon=summary and summary.mon
-local manager=summary and summary.__colosseumMoveManager
-if not (mon and manager) then return end
-
-local ox,oy,sc=safeFullCanvas()
-local G=love.graphics
-local white={0.96,1.00,0.97,1}
-local muted={0.58,0.73,0.70,1}
-local dim={0.34,0.48,0.46,1}
-local steel={0.29,0.55,0.54,0.96}
-local gold={1.00,0.79,0.27,1}
-local cyan={0.22,0.95,0.68,1}
-local danger={1.00,0.39,0.25,1}
-local card={0.010,0.030,0.034,0.97}
-
+function GoldCompat.moveManagerHost(summary)
+local mon=summary.mon
 local game=summary.game
-local defs=(summary.pokemon) or (game and game.data and game.data.pokemon) or {}
+local defs=summary.pokemon or (game and game.data and game.data.pokemon) or {}
 local def=defs[mon.species] or {}
-local monName=tostring(mon.nickname or mon.name or def.name or mon.species or "POKéMON")
-local moves=mon.moves or {}
-local remembered=GoldCompat.moveManagerRemembered(summary)
-local total=#remembered+1
-moveManagerHistoryVisible(manager,total,5)
-
-local x,y,w,h=5,5,150,134
-local leftX,leftY,leftW,leftH=8,27,61,88
-local rightX,rightY,rightW,rightH=72,27,80,88
-
-G.push("all")
-G.translate(ox,oy)
-G.scale(sc,sc)
-G.setColor(0.005,0.015,0.020,0.36)
-G.rectangle("fill",0,0,160,144)
-drawColosseumRunoffPanel(x,y,w,h,17)
-G.setColor(0.007,0.024,0.027,0.985)
-roundedRect("fill",x+4,y+18,w-8,h-24,4)
-
-G.setColor(0.008,0.028,0.031,0.995)
-roundedRect("fill",x+5,y+4,w-10,12,3)
-G.setColor(card)
-roundedRect("fill",leftX,leftY,leftW,leftH,4)
-roundedRect("fill",rightX,rightY,rightW,rightH,4)
-G.setColor(steel)
-roundedRect("line",leftX,leftY,leftW,leftH,4)
-roundedRect("line",rightX,rightY,rightW,rightH,4)
-
-G.setColor(0.024,0.105,0.100,0.97)
-roundedRect("fill",leftX+2,leftY+2,leftW-4,9,2)
-roundedRect("fill",rightX+2,rightY+2,rightW-4,9,2)
-
-
-G.setColor(0.008,0.026,0.030,0.98)
-roundedRect("fill",8,118,144,11,2.5)
-G.setColor(steel)
-roundedRect("line",8,118,144,11,2.5)
-G.pop()
-
-finalText("MOVE MANAGER",11,10,3.05,white,ox,oy,sc)
-finalText(monName,117,9,2.15,white,ox,oy,sc,"right",46)
-finalText("Lv"..tostring(mon.level or "?"),148,9,1.85,gold,ox,oy,sc,"right",24)
-finalText("CURRENT MOVES",13,31,1.95,cyan,ox,oy,sc)
-finalText(manager.phase=="history" and "REPLACEMENT MOVES" or "MOVE OPTIONS",
-78,31,1.95,cyan,ox,oy,sc,"left",66)
-
-
-for i=1,4 do
-local mv=moves[i]
-local rowY=40+(i-1)*17.2
-local selected=(manager.currentIndex or 1)==i
-local target=manager.phase=="history" and manager.targetSlot==i
-
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-if selected and manager.phase=="current" then
-drawColosseumRunoffSelection(leftX+4,rowY-3,leftW-8,14)
-elseif target then
-G.setColor(0.28,0.19,0.050,0.96)
-roundedRect("fill",leftX+5,rowY-3,leftW-10,14,2)
-G.setColor(gold)
-roundedRect("line",leftX+5,rowY-3,leftW-10,14,2)
-else
-G.setColor(0.013,0.038,0.042,0.94)
-roundedRect("fill",leftX+5,rowY-3,leftW-10,14,2)
+local function row(entry,badge)
+local md=GoldCompat.moveManagerMoveDef(summary,entry) or {}
+local maxPp=moveManagerMaxPp(summary,entry)
+return {id=GoldCompat.moveManagerMoveId(entry),name=GoldCompat.cleanPcText(GoldCompat.moveManagerMoveName(summary,entry)),
+type=GoldCompat.moveTypeName(md),pp=not badge and tonumber(entry.pp) or nil,maxPp=maxPp,
+power=md.power,accuracy=md.accuracy,text=GoldCompat.cleanWrappedText(md.description),badge=badge}
 end
-G.pop()
-
-local name=GoldCompat.moveManagerMoveName(summary,mv)
-finalText(name,leftX+12,rowY,2.10,mv and white or dim,ox,oy,sc,"left",43)
-if mv then
-local md=GoldCompat.moveManagerMoveDef(summary,mv)
-local pp=type(mv)=="table" and tonumber(mv.pp) or nil
-local maxpp=moveManagerMaxPp(summary,mv)
-finalText(GoldCompat.moveTypeName(md),leftX+12,rowY+6.4,1.34,gold,
-ox,oy,sc,"left",23)
-finalText(("PP %s/%s"):format(tostring(pp or "?"),tostring(maxpp)),
-leftX+35,rowY+6.4,1.30,muted,ox,oy,sc,"right",20)
-else
-finalText("EMPTY SLOT",leftX+12,rowY+6.4,1.30,dim,ox,oy,sc)
+local host={mon=mon,owner="moves",name=GoldCompat.monDisplayName(game,mon),level=mon.level,types={}}
+for _,value in ipairs(def.types or {}) do
+local label=GoldCompat.normalizeTypeLabel(value)
+if label and label~=host.types[1] then host.types[#host.types+1]=label end
+end
+function host.moves()
+local rows={}
+for i,entry in ipairs(mon.moves or {}) do
+if type(entry)~="table" then entry={id=entry};mon.moves[i]=entry end
+rows[i]=row(entry)
+end
+return rows
+end
+function host.pool()
+local rows={}
+for i,entry in ipairs(GoldCompat.moveManagerRemembered(summary)) do rows[i]=row(entry,moveManagerSourceBadge(entry)) end
+return rows
+end
+function host.learn(slot,choice)
+local old=mon.moves[slot]
+if old then GoldCompat.moveManagerRememberId(mon,GoldCompat.moveManagerMoveId(old)) end
+GoldCompat.moveManagerRememberId(mon,choice.id)
+mon.moves[slot]=moveManagerNewMove(summary,choice.id)
+pcall(function()
+require("src.mods.Runtime").emit("pokemon.move_learned",{mon=mon,pokemon=mon,moveId=choice.id,
+move=choice.id,source="colosseum_move_manager"})
+end)
+return true
+end
+function host.forget(slot)
+if #mon.moves<=1 then return false,"A POKéMON has to know at least one move." end
+GoldCompat.moveManagerRememberId(mon,GoldCompat.moveManagerMoveId(mon.moves[slot]))
+table.remove(mon.moves,slot)
+return true
+end
+function host.swap(a,b) mon.moves[a],mon.moves[b]=mon.moves[b],mon.moves[a] end
+return host
+end
+function GoldCompat.openMoveManager(summary,direct)
+local mon=summary and summary.mon
+if not mon or mon.isEgg or mon.egg then return false end
+mon.moves=mon.moves or {}
+for _,mv in ipairs(mon.moves) do
+GoldCompat.moveManagerRememberId(mon,GoldCompat.moveManagerMoveId(mv))
+end
+local state=modRef.exports.moveManager.new(GoldCompat.moveManagerHost(summary))
+state.slot=math.max(1,math.min(math.max(1,#mon.moves),tonumber(summary.moveIndex) or 1))
+state.direct=direct
+summary.__colosseumMoveManager=state
+return true
+end
+-- Opened from the party menu there is no summary to fall back to.
+function GoldCompat.updateMoveManager(summary,input)
+local state=summary and summary.__colosseumMoveManager
+if not (state and input) then return end
+local done=modRef.exports.moveManager.update(state,input)
+summary.moveIndex=state.slot
+if not done then return end
+summary.__colosseumMoveManager=nil
+if state.direct then
+if type(summary.close)=="function" and summary.onClose then summary:close()
+elseif summary.game.stack:top()==summary then summary.game.stack:pop() end
 end
 end
-
-if manager.phase=="current" then
-finalText("SELECT A CURRENT MOVE",rightX+7,41,1.82,white,ox,oy,sc,"left",64)
-finalText("A: MANAGE / RELEARN",rightX+7,49,1.48,muted,ox,oy,sc,"left",64)
-finalText("B: RETURN TO SUMMARY",rightX+7,55,1.48,muted,ox,oy,sc,"left",64)
-
-finalText("AVAILABLE PAST MOVES",rightX+7,67,1.55,gold,ox,oy,sc,"left",64)
-if #remembered==0 then
-finalText("NONE RECORDED YET",rightX+9,77,1.58,dim,ox,oy,sc,"left",60)
-else
-for i=1,math.min(3,#remembered) do
-local entry=remembered[i]
-local md=GoldCompat.moveManagerMoveDef(summary,entry)
-local badge=moveManagerSourceBadge(entry)
-local rowY=76+(i-1)*10
-finalText(entry.name,rightX+9,rowY,1.70,{0.72,0.86,0.82,1},
-ox,oy,sc,"left",43)
-finalText(badge.."  "..GoldCompat.moveTypeName(md),rightX+9,rowY+5,1.24,muted,
-ox,oy,sc,"left",58)
+function GoldCompat.drawGoldMoveManager(summary)
+local state=summary and summary.__colosseumMoveManager
+if not (state and GoldCompat.moveManagerPresentationEnabled()) then return false end
+local manager=modRef.exports.moveManager
+return GoldCompat.serviceView.paint(summary.game,manager.title,manager.page,manager.view(state))
 end
-if #remembered>3 then
-finalText(("+%d MORE"):format(#remembered-3),rightX+58,107,1.25,dim,
-ox,oy,sc,"right",15)
+-- "REMEMBER MOVES" on the party's own action list, as in the Gen 3 games.
+function GoldCompat.addRememberMoves(game,items,mon,ctx)
+if (ctx and ctx.battle) or type(items)~="table" or not GoldCompat.moveManagerPresentationEnabled()
+or not mon or mon.isEgg or mon.egg then return items end
+local at
+for i,entry in ipairs(items) do
+if entry.__colosseumRemember then return items end
+local label=tostring(entry.label or ""):upper()
+if entry.id=="STATS" or entry.action=="stats" or label=="STATS" then at=i+1 end
 end
+table.insert(items,at or #items+1,{label="REMEMBER MOVES",__colosseumRemember=true,onSelect=function(target,owner)
+owner=owner or game
+local summary
+if GoldCompat.isGen2Game(owner) then
+summary=require("src.ui.gen2.SummaryMenu").new(owner,{party=owner.save.party,mon=target,
+index=GoldCompat.partyIndexOf(owner.save.party,target),onClose=function() owner.stack:pop() end})
+else summary=require("src.ui.SummaryMenu").new(owner,target) end
+summary.page=2
+owner.stack:push(summary)
+if not GoldCompat.openMoveManager(summary,true) then owner.stack:pop() end
+end})
+return items
 end
-else
-local first=(manager.historyScroll or 0)+1
-for row=1,5 do
-local index=first+row-1
-if index>total then break end
-local rowY=39+(row-1)*14.5
-local selected=index==manager.historyIndex
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-if selected then
-drawColosseumRunoffSelection(rightX+4,rowY-2.5,rightW-8,13.5)
-else
-G.setColor(0.013,0.038,0.042,0.72)
-roundedRect("fill",rightX+5,rowY-2.5,rightW-10,13.5,1.5)
+function GoldCompat.partyIndexOf(party,mon)
+for i,member in ipairs(party or {}) do if member==mon then return i end end
+return 1
 end
-G.pop()
-
-if index==1 then
-finalText("DELETE CURRENT MOVE",rightX+13,rowY,1.78,
-selected and white or danger,ox,oy,sc,"left",57)
-finalText("REMOVE WITHOUT REPLACEMENT",rightX+13,rowY+5.2,1.18,
-selected and {0.90,0.63,0.58,1} or dim,ox,oy,sc,"left",57)
-else
-local entry=remembered[index-1]
-local md=GoldCompat.moveManagerMoveDef(summary,entry)
-local badge=moveManagerSourceBadge(entry)
-local maxpp=moveManagerMaxPp(summary,entry)
-finalText(entry.name,rightX+13,rowY,1.76,
-selected and white or {0.73,0.85,0.81,1},ox,oy,sc,"left",49)
-finalText(badge.."  "..GoldCompat.moveTypeName(md).."  PP "..tostring(maxpp),
-rightX+13,rowY+5.2,1.18,selected and gold or muted,
-ox,oy,sc,"left",57)
-end
-end
-end
-
-
-local detailEntry
-local detailMode="CURRENT"
-if manager.phase=="history" then
-if manager.historyIndex==1 then
-detailEntry=moves[manager.targetSlot or manager.currentIndex or 1]
-detailMode="DELETE"
-else
-detailEntry=remembered[manager.historyIndex-1]
-detailMode="RELEARN"
-end
-else
-detailEntry=moves[manager.currentIndex or 1]
-end
-local md=GoldCompat.moveManagerMoveDef(summary,detailEntry)
-local detailName=GoldCompat.moveManagerMoveName(summary,detailEntry)
-if md then
-local power=tonumber(md.power) or 0
-local acc=tonumber(md.accuracy) or 0
-local pp=type(detailEntry)=="table" and tonumber(detailEntry.pp) or nil
-local maxpp=moveManagerMaxPp(summary,detailEntry)
-finalText(detailName,12,121,1.67,white,ox,oy,sc,"left",34)
-finalText(detailMode,47,121,1.22,detailMode=="DELETE" and danger or cyan,
-ox,oy,sc,"left",16)
-finalText(GoldCompat.moveTypeName(md),64,121,1.30,gold,ox,oy,sc,"left",20)
-finalText("PP "..tostring(pp or maxpp).."/"..tostring(maxpp),84,121,1.22,muted,ox,oy,sc)
-finalText("PWR "..(power>1 and tostring(power) or "—"),111,121,1.22,muted,ox,oy,sc)
-finalText("ACC "..(acc>0 and tostring(acc) or "—"),135,121,1.22,muted,ox,oy,sc)
-else
-finalText("SELECT A MOVE",12,121,1.60,muted,ox,oy,sc)
-end
-
-if manager.message then
-finalText(manager.message,11,132,1.70,{0.48,0.98,0.62,1},ox,oy,sc,
-"left",84)
-end
-local help=manager.phase=="history"
-and "↑/↓ OPTION   A APPLY   B BACK"
-or "↑/↓ MOVE   A MANAGE   B BACK"
-finalText(help,149,132,1.58,white,ox,oy,sc,"right",79)
-end
-
 function GoldCompat.summaryAbilityName(game,mon,def)
 return GoldCompat.abilityLabel(game,mon,def)
 end
@@ -16988,8 +10296,6 @@ end
 
 function GoldCompat.drawGoldSummary(summary,winW,winH)
 if not (summary and summary.mon) then return end
-
-
 
 if summary.mon.isEgg then
 return GoldCompat.drawColosseumEggSummary(summary)
@@ -17024,20 +10330,19 @@ GoldCompat.drawGoldSummaryInfo(summary,ox,oy,sc)
 end
 end
 
-
 function GoldCompat.panelText(text,x,y,size,color,align,width)
 local ox,oy,sc=finalCanvas()
 return finalText(tostring(text or ""),x,y,size,color,ox,oy,sc,align,width)
 end
 
-function GoldCompat.drawGoldPack(pack,winW,winH,embedded)
-return GoldCompat.sharedMenus().bag(pack,winW,winH,embedded)
+function GoldCompat.drawGoldPack(pack,winW,winH)
+return GoldCompat.sharedMenus().bag(pack,winW,winH)
 end
 
 function GoldCompat.sharedMenus()
 if not GoldCompat.__sharedMenus then
 GoldCompat.__sharedMenus=modRef.exports.menuPresentation.bind({
-graphics=love.graphics,presentation=modRef.exports.uiPresentation,compat=GoldCompat,state=State,partyMenu=PartyMenu,dexUI=DexUI,
+graphics=love.graphics,presentation=modRef.exports.uiPresentation,style=modRef.exports.uiStyle,compat=GoldCompat,state=State,partyMenu=PartyMenu,dexUI=DexUI,
 roundedRect=roundedRect,finalCanvas=finalCanvas,font=font,
 finalText=finalText,finalTextFitted=finalTextFitted,finalTextWidth=finalTextWidth,
 partyCanvas=partyLogicalCanvas,partyText=partyText,partyTextWidth=partyTextWidth,
@@ -17049,49 +10354,8 @@ end
 return GoldCompat.__sharedMenus
 end
 
-local FLOW_TITLES={
-["held-item"]="HELD ITEM", ["mail"]="MAIL", ["mailbox"]="MAILBOX",
-["mail-read"]="READ MAIL", ["mail-compose"]="WRITE MAIL",
-["bank"]="MOM'S BANK", ["daycare"]="DAY-CARE", ["elevator"]="ELEVATOR",
-["decoration"]="DECORATION", ["prize"]="PRIZE EXCHANGE",
-["contest"]="BUG-CATCHING CONTEST", ["move-deleter"]="MOVE DELETER",
-["script-menu"]="SELECTION", ["trade"]="TRADE CENTER",
-["trade-animation"]="POKéMON TRADE", ["photo"]="PHOTO STUDIO",
-["unown"]="UNOWN REPORT", ["naming"]="NAME ENTRY",
-["evolution"]="EVOLUTION", ["egg-hatch"]="EGG HATCH",
-["hall-of-fame"]="HALL OF FAME", ["diploma"]="DIPLOMA",
-["clock"]="SET THE CLOCK", ["name-pick"]="CHOOSE A NAME",
-["map-radio"]="POKéGEAR RADIO",
-}
-
-function GoldCompat.flowLines(value)
-if type(value)=="string" then return {GoldCompat.cleanWrappedText(value)} end
-if type(value)~="table" then return nil end
-if value.pages then
-return GoldCompat.flowLines(value.pages[value.page or 1])
-end
-local out={}
-for i=1,#value do
-local line=value[i]
-if type(line)=="string" then out[#out+1]=GoldCompat.cleanWrappedText(line) end
-end
-return #out>0 and out or nil
-end
-
-function GoldCompat.flowCurrentLines(flow)
-if not flow then return nil end
-return GoldCompat.flowLines(flow.message)
-or GoldCompat.flowLines(flow.confirm)
-or GoldCompat.flowLines(flow.lines)
-or GoldCompat.flowLines(flow.prompt)
-or GoldCompat.flowLines(flow.entry and
-(flow.entry.message or flow.entry.text or flow.entry.lines))
-end
-
 function GoldCompat.flowRows(flow)
 if not flow then return {} end
-
-
 
 for _,key in ipairs({"rows","entries","items","categories","prizes",
 "team","party"}) do
@@ -17108,69 +10372,10 @@ if type(flow.moves)=="table" and #flow.moves>0 then return flow.moves end
 return {}
 end
 
-function GoldCompat.flowRowLabel(row)
-if type(row)=="string" or type(row)=="number" then return tostring(row) end
-if type(row)~="table" then return "" end
-local label=row.label or row.name or row.text or row.id or row.item or row.species
-if type(label)=="function" then
-local ok,value=pcall(label,row)
-if ok then label=value end
-end
-local rawId=row.label==nil and row.name==nil and row.text==nil and row.id
-label=rawId and GoldCompat.humanizeIdentifier(label) or tostring(label or "")
-if row.count then label=label.."  ×"..tostring(row.count) end
-if row.price then label=label.."  ¥"..tostring(row.price) end
-return label
-end
-
 function GoldCompat.flowSelectedIndex(flow)
 return math.max(1,tonumber(flow and (flow.index or flow.listIndex or
 flow.cursor or flow.row or flow.cursorY or flow.optionIndex or
 flow.modeIndex)) or 1)
-end
-
-function GoldCompat.drawFlowShell(title,x,y,w,h,ox,oy,sc)
-local G=love.graphics
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-drawColosseumRunoffPanel(x,y,w,h,14)
-G.setColor(0.015,0.045,0.048,0.76)
-G.polygon("fill",x+5,y+18,x+w+4,y+18,x+w+4,y+h-8,
-x+9,y+h-8,x+5,y+h-12)
-G.setColor(0.20,0.45,0.43,0.78)
-G.line(x+8,y+h-8,x+w+3,y+h-8)
-G.pop()
-finalTextFitted(title or "MENU",x+9,y+5.5,3.35,2.15,
-{0.88,1.00,0.94,1},ox,oy,sc,"left",w-18,7.5)
-end
-
-function GoldCompat.drawFlowMessage(lines,confirm,x,y,w,ox,oy,sc)
-if not lines then return end
-local G=love.graphics
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-G.setColor(0.006,0.025,0.028,0.94)
-G.polygon("fill",x+3,y,x+w,y,x+w+3,y+4,x+w,y+25,x+3,y+25,x,y+21,x,y+4)
-G.setColor(0.32,0.62,0.60,0.94)
-G.line(x+4,y,x+w-1,y)
-G.line(x+4,y+25,x+w-1,y+25)
-G.pop()
-local textWidth=confirm and (w-61) or (w-14)
-for i=1,math.min(2,#lines) do
-finalTextFitted(lines[i],x+7,y+6+(i-1)*7,2.55,1.70,
-{0.94,0.99,0.96,1},ox,oy,sc,"left",textWidth,6.5)
-end
-if confirm and confirm.page>=(#(confirm.pages or {})) then
-local choice=confirm.choice or 1
-for i,label in ipairs({"YES","NO"}) do
-local bx=x+w-47+(i-1)*22
-local G=love.graphics
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-if i==choice then drawColosseumRunoffSelection(bx,y+14,20,8) end
-G.pop()
-finalText(label,bx+2,y+16,2.1,
-i==choice and {0.95,1.00,0.96,1} or {0.55,0.70,0.68,1},
-ox,oy,sc,"center",15)
-end
-end
 end
 
 function GoldCompat.flowStateBelow(game,flow,kind)
@@ -17183,489 +10388,7 @@ end
 return nil
 end
 
-function GoldCompat.drawHeldItemFlow(flow)
-local game=flow and flow.game
-local party=GoldCompat.flowStateBelow(game,flow,"party")
-if party then pcall(GoldCompat.drawGoldPartyMenu,party,
-love.graphics.getWidth(),love.graphics.getHeight()) end
-
-local ox,oy,sc=finalCanvas()
-local x,y,w,h=4,39,46,45
-GoldCompat.drawFlowShell("HELD ITEM",x,y,w,h,ox,oy,sc)
-if not flow.message and not flow.confirm then
-for i,label in ipairs({"GIVE","TAKE"}) do
-local yy=y+22+(i-1)*11
-local G=love.graphics
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-if i==(flow.index or 1) then drawColosseumRunoffSelection(x+3,yy-3,w-7,9) end
-G.pop()
-finalText(label,x+11,yy,2.8,
-i==(flow.index or 1) and {0.96,1.00,0.97,1} or {0.64,0.78,0.75,1},
-ox,oy,sc)
-end
-end
-local lines=GoldCompat.flowCurrentLines(flow)
-GoldCompat.drawFlowMessage(lines,flow.confirm,8,105,144,ox,oy,sc)
-end
-
-function GoldCompat.drawElevatorFlow(flow)
-local ox,oy,sc=finalCanvas()
-local x,y,w,h=61,17,94,111
-GoldCompat.drawFlowShell("ELEVATOR",x,y,w,h,ox,oy,sc)
-
-local okElevator,ElevatorMenu=pcall(require,"src.ui.gen2.ElevatorMenu")
-local function floorName(row)
-if type(row)~="table" then return "?" end
-local floorId=row.floorId
-if okElevator and ElevatorMenu and type(ElevatorMenu.floorName)=="function" then
-local ok,name=pcall(ElevatorMenu.floorName,flow.floorNames,floorId)
-if ok and name then return tostring(name) end
-end
-local fallback={"B4F","B3F","B2F","B1F","1F","2F","3F","4F",
-"5F","6F","7F","8F","9F","10F","11F","ROOF"}
-return tostring(fallback[(tonumber(floorId) or 0)+1] or "?")
-end
-
-local floors=type(flow.floors)=="table" and flow.floors or {}
-local selected=math.max(1,math.min(tonumber(flow.index) or 1,math.max(1,#floors)))
-local scroll=math.max(0,tonumber(flow.scroll) or 0)
-local origin=flow.origin and floors[flow.origin] or nil
-local now=floorName(origin)
-
-local G=love.graphics
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-GoldCompat.setUIColor("surface",0.006,0.030,0.033,0.94)
-roundedRect("fill",x+6,y+21,w-12,19,3)
-G.setColor(0.22,0.50,0.47,0.94)
-roundedRect("line",x+6,y+21,w-12,19,3)
-G.pop()
-finalTextFitted("NOW ON",x+11,y+25,2.05,1.35,
-{0.51,0.75,0.69,1},ox,oy,sc,"left",31,5.5)
-finalTextFitted(now,x+w-36,y+24,3.25,2.0,
-{0.94,1.00,0.96,1},ox,oy,sc,"right",25,7.0)
-
-local listY=y+47
-local visible=math.min(4,#floors)
-if visible==0 then
-finalTextFitted("NO FLOORS AVAILABLE",x+11,listY+7,2.3,1.4,
-{0.72,0.86,0.81,1},ox,oy,sc,"center",w-22,7)
-else
-
-
-
-local first=math.max(1,math.min(scroll+1,math.max(1,#floors-visible+1)))
-if selected<first then first=selected end
-if selected>first+visible-1 then first=selected-visible+1 end
-first=math.max(1,math.min(first,math.max(1,#floors-visible+1)))
-for slot=1,visible do
-local idx=first+slot-1
-local row=floors[idx]
-local yy=listY+(slot-1)*10
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-if idx==selected then
-drawColosseumRunoffSelection(x+8,yy-2,w-16,9)
-end
-G.pop()
-finalTextFitted(floorName(row),x+17,yy,2.8,1.7,
-idx==selected and {0.98,1.00,0.98,1} or {0.66,0.82,0.77,1},
-ox,oy,sc,"left",w-34,6.5)
-if flow.origin==idx then
-finalTextFitted("CURRENT",x+w-37,yy+0.6,1.45,1.0,
-idx==selected and {0.74,0.98,0.81,1} or {0.42,0.66,0.59,1},
-ox,oy,sc,"right",27,4.5)
-end
-end
-end
-
-finalTextFitted("A: SELECT",x+9,y+h-7,1.7,1.05,
-{0.51,0.72,0.68,1},ox,oy,sc,"left",38,5.5)
-finalTextFitted("B: BACK",x+w-37,y+h-7,1.7,1.05,
-{0.51,0.72,0.68,1},ox,oy,sc,"right",29,5.5)
-return true
-end
-
-function GoldCompat.spriteProxy(mon,species)
-local proxy={species=species}
-for k,v in pairs(mon or {}) do proxy[k]=v end
-proxy.species=species
-return proxy
-end
-
-function GoldCompat.drawEvolutionFlow(flow,egg)
-local game=flow and flow.game
-local ox,oy,sc=safeFullCanvas()
-local x,y,w,h=18,7,124,128
-GoldCompat.drawFlowShell(egg and "EGG HATCH" or "EVOLUTION",x,y,w,h,ox,oy,sc)
-local oldSpecies=flow.__colosseumOldSpecies or flow.oldSpecies
-or (flow.mon and flow.mon.species)
-local newSpecies=flow.newSpecies or flow.species
-or (flow.evolved and flow.evolved.species)
-local showNew=flow.showNew
-if showNew==nil and flow.t then
-local period=math.max(4,28-math.floor((flow.t or 0)/40)*6)
-showNew=math.floor((flow.t or 0)/period)%2==1
-end
-if flow.done and not flow.canceled then showNew=true end
-if egg then showNew=flow.showMon==true end
-
-local G=love.graphics
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-
-
-G.setColor(0.004,0.025,0.029,0.82)
-roundedRect("fill",x+8,y+21,w-16,67,5)
-G.setColor(0.23,0.48,0.47,0.92)
-roundedRect("line",x+8,y+21,w-16,67,5)
-G.setColor(0.02,0.15,0.16,0.60)
-G.ellipse("fill",x+w*0.5,y+76,42,10)
-G.setColor(0.16,0.82,0.63,0.38)
-G.ellipse("line",x+w*0.5,y+76,42,10)
-G.setColor(0.22,0.95,0.67,0.16)
-G.ellipse("fill",x+w*0.5,y+75,31,6)
-G.setColor(0.24,0.95,0.53,0.55)
-G.line(x+19,y+27,x+w-19,y+27)
-G.pop()
-
-if egg and not showNew then
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-G.setColor(0.95,0.96,0.84,1); G.ellipse("fill",x+w*0.5,y+52,13,18)
-G.setColor(0.35,0.58,0.52,1)
-for _,dot in ipairs({{-6,-5},{5,-2},{-2,7}}) do
-G.circle("fill",x+w*0.5+dot[1],y+52+dot[2],2.5)
-end
-G.pop()
-else
-local activeSpecies=(showNew and newSpecies) or oldSpecies or newSpecies
-local activeMon=showNew and (flow.evolved or flow.mon) or flow.mon
-local presentationMon=GoldCompat.spriteProxy(activeMon,activeSpecies)
-if showNew then presentationMon.isEgg=nil end
-G.push("all"); G.origin()
-local modelKind=egg and "hatch" or "evolution"
-pcall(GoldCompat.drawInformationPortrait,game,presentationMon,
-ox+(x+34)*sc,oy+(y+29)*sc,56*sc,48*sc,modelKind,"flow")
-G.pop()
-end
-
-local function speciesName(id)
-local def=game and game.data and game.data.pokemon and game.data.pokemon[id]
-return tostring((def and def.name) or id or "POKéMON")
-end
-local stageLabel
-if egg then
-stageLabel=showNew and speciesName(newSpecies) or "THE EGG IS HATCHING"
-elseif showNew then
-stageLabel=speciesName(newSpecies)
-else
-stageLabel=speciesName(oldSpecies)
-end
-finalTextFitted(stageLabel,x+14,y+15,2.45,1.65,
-{0.78,0.98,0.87,1},ox,oy,sc,"center",w-28,7.0)
-local phase=tostring(flow.phase or (flow.done and "complete") or "transforming")
-finalTextFitted(phase:upper(),x+12,y+91,2.0,1.35,
-{0.29,0.94,0.52,1},ox,oy,sc,"left",w-43,6.0)
-local lines=GoldCompat.flowCurrentLines(flow)
-if not lines then
-local name=flow.nick or flow.oldName or
-(flow.mon and (flow.mon.nickname or flow.mon.name)) or "POKéMON"
-lines=egg and {tostring(name).." is hatching!"}
-or {"What? "..tostring(name),"is evolving!"}
-end
-GoldCompat.drawFlowMessage(lines,nil,x+6,y+97,w-12,ox,oy,sc)
-if not egg and not flow.force and flow.cancelable~=false and not flow.done then
-finalText("B: CANCEL",x+w-31,y+90,1.75,{0.65,0.77,0.74,1},ox,oy,sc)
-end
-end
-
-function GoldCompat.drawNamingFlow(flow,kind)
-
-
-
-
-local ox,oy,sc=safeFullCanvas()
-local G=love.graphics
-
-
-local x,y,w,h=18,20,124,104
-
-
-
-
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-local right=x+w
-G.setColor(0,0,0,0.25)
-G.polygon("fill",x+5,y+4,right+4,y+4,right+4,y+h+4,
-x+7,y+h+4,x,y+h-3,x,y+8)
-G.setColor(0.025,0.095,0.098,0.67)
-G.polygon("fill",x+5,y,right,y,right,y+h,x+7,y+h,x,y+h-6,x,y+6)
-G.setColor(0.035,0.19,0.18,0.48)
-G.polygon("fill",x+4,y+3,right,y+3,right,y+15,x+7,y+15,x+3,y+11)
-G.setColor(0.36,0.68,0.65,0.92)
-G.setLineWidth(1.1)
-G.line(x+6,y,right,y)
-G.line(x,y+7,x,y+h-6)
-G.line(x+7,y+h,right,y+h)
-G.setColor(0.19,0.55,0.51,0.78)
-G.line(x+8,y+35,x+w-6,y+35)
-G.pop()
-
-local isGen1=type(flow.glyphs)=="table"
-local maxLen=tonumber(flow.maxLen or flow.maxLength) or 7
-local value=""
-local glyphCount=0
-if isGen1 then
-value=table.concat(flow.glyphs or {})
-glyphCount=#(flow.glyphs or {})
-else
-value=tostring(flow.text or flow.pendingName or "")
-
-
-glyphCount=math.min(maxLen,#value)
-end
-
-local title=flow.title or flow.prompt
-if not title or tostring(title)=="" then
-title=(flow.monName and "NICKNAME?") or "NAME ENTRY"
-end
-finalText(tostring(title),x+10,y+6,3.05,{0.88,1.00,0.94,1},ox,oy,sc,
-"left",w-20)
-if flow.monName and tostring(flow.monName)~="" then
-finalText(tostring(flow.monName),x+w-60,y+7,2.0,{0.56,0.76,0.72,1},
-ox,oy,sc,"right",50)
-end
-
-
-
-
-
-
-
-if flow.phase=="choose" and type(flow.presets)=="table" and #flow.presets>0 then
-local options={Strings("NEW NAME")}
-for _,preset in ipairs(flow.presets) do options[#options+1]=tostring(preset) end
-local selected=math.max(1,math.min(#options,tonumber(flow.choiceIndex) or 1))
-local listX,listY,listW=x+14,y+26,w-28
-local rowH=13
-local listH=math.max(42,#options*rowH+8)
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-G.setColor(0.004,0.024,0.026,0.48)
-roundedRect("fill",listX,listY,listW,listH,4)
-G.setColor(0.18,0.43,0.42,1)
-roundedRect("line",listX,listY,listW,listH,4)
-G.pop()
-finalText("SELECT A NAME",listX+7,listY+5,1.75,{0.56,0.78,0.73,1},
-ox,oy,sc,"left",listW-14)
-for i,label in ipairs(options) do
-local yy=listY+13+(i-1)*rowH
-local active=i==selected
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-if active then drawColosseumRunoffSelection(listX+5,yy-2,listW-10,9) end
-G.pop()
-finalText(tostring(label),listX+12,yy,2.55,
-active and {0.98,1.00,0.98,1} or {0.68,0.84,0.79,1},
-ox,oy,sc,"left",listW-24)
-end
-finalText("A SELECT",x+10,y+h-7,1.65,{0.50,0.70,0.66,1},ox,oy,sc,
-"center",w-20)
-return
-end
-
-
-
-local fieldX,fieldY,fieldW,fieldH=x+7,y+18,w-14,14
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-G.setColor(0.004,0.020,0.023,0.52)
-roundedRect("fill",fieldX,fieldY,fieldW,fieldH,3)
-G.setColor(0.25,0.58,0.56,1)
-roundedRect("line",fieldX,fieldY,fieldW,fieldH,3)
-local railLeft=fieldX+8
-local railRight=fieldX+fieldW-38
-G.setColor(0.36,0.66,0.62,0.62)
-G.line(railLeft,fieldY+fieldH-4,railRight,fieldY+fieldH-4)
-G.pop()
-finalText(value~="" and value or "_",fieldX+8,fieldY+4,3.05,
-{0.96,1.00,0.98,1},ox,oy,sc,"left",fieldW-42)
-finalText(("%d/%d"):format(glyphCount,maxLen),fieldX+fieldW-34,fieldY+5,1.8,
-{0.52,0.72,0.68,1},ox,oy,sc,"right",27)
-
-local rows={}
-local rowIndex,colIndex=1,1
-local bottomSelected=nil
-if isGen1 then
-local ok,grid=pcall(function() return flow:grid() end)
-if ok and type(grid)=="table" then rows=grid end
-rowIndex=math.max(1,tonumber(flow.row) or 1)
-colIndex=math.max(1,tonumber(flow.col) or 1)
-else
-local ok,grid=pcall(function() return flow:rows() end)
-if ok and type(grid)=="table" then rows=grid end
-
-
-
-
-
-
-
-rowIndex=(tonumber(flow.row) or 0)+1
-colIndex=(tonumber(flow.col) or 0)+1
-if (tonumber(flow.row) or 0)==#rows then
-local nativeCol=tonumber(flow.col) or 0
-bottomSelected=nativeCol<3 and 1 or (nativeCol<6 and 2 or 3)
-end
-end
-
-local caseRow=nil
-if isGen1 then
-for r,row in ipairs(rows) do
-if #row==1 then
-local label=tostring(row[1] or ""):lower()
-if label:find("lower",1,true) or label:find("upper",1,true) then
-caseRow=r
-break
-end
-end
-end
-end
-
-local keyboardRows={}
-for r,row in ipairs(rows) do
-if r~=caseRow then keyboardRows[#keyboardRows+1]={nativeRow=r,cells=row} end
-end
-local maxRows=math.min(5,#keyboardRows)
-local kbX,kbY,kbW,kbH=x+6,y+39,w-12,45
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-G.setColor(0.004,0.024,0.026,0.43)
-roundedRect("fill",kbX,kbY,kbW,kbH,4)
-G.setColor(0.18,0.43,0.42,1)
-roundedRect("line",kbX,kbY,kbW,kbH,4)
-
-
-G.pop()
-
-local rowGap=maxRows>=5 and 7.3 or 8.7
-local startY=kbY+4
-
-
-local gridInset=5
-local gridW=kbW-gridInset*2
-local slotW=gridW/9
-local function displayCell(cell,nativeRow,col)
-local raw=tostring(cell or "")
-
-
-
-if not isGen1 and not flow.isBox and not flow.lower and nativeRow==4 then
-if col==8 then return "♂" end
-if col==9 then return "♀" end
-end
-if raw==" " then return "SP" end
-if raw=="ED" then return "END" end
-if raw=="<PK>" then return "PK" end
-if raw=="<MN>" then return "MN" end
-local ok,res=pcall(Strings,raw)
-if ok and res then return tostring(res) end
-return raw
-end
-
-for displayRow=1,maxRows do
-local entry=keyboardRows[displayRow]
-local nativeRow=entry.nativeRow
-local cells=entry.cells or {}
-local cy=startY+(displayRow-1)*rowGap
-for c=1,math.min(9,#cells) do
-local selected=(not bottomSelected and nativeRow==rowIndex and c==colIndex)
-
-
-local cellX=kbX+gridInset+(c-1)*slotW
-local label=displayCell(cells[c],nativeRow,c)
-local metricSize=(label=="♂" or label=="♀") and 2.55
-or ((#label>=3) and 1.55 or ((#label==2) and 1.95 or 2.55))
-while metricSize>1.20
-and finalTextWidth(label,metricSize,sc)>slotW-1.2 do
-metricSize=metricSize-0.10
-end
-local measuredW=math.min(slotW-1.2,
-math.max(1,finalTextWidth(label,metricSize,sc)))
-local metricPx=math.max(4,math.floor(metricSize*sc+0.5))
-local measuredH=font(metricPx*UI_TEXT_SCALE*GoldCompat.userTextScale())
-:getHeight()/math.max(sc,0.001)
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-if selected then
-
-
-local selectW=clamp(measuredW+3.0,6.5,slotW-0.7)
-local selectH=clamp(measuredH+1.8,5.8,rowGap-0.6)
-local sx=cellX+slotW*0.5-selectW*0.5
-local sy=cy+(measuredH-selectH)*0.5
-GoldCompat.setUIColor("selection",0.075,0.285,0.275,0.96)
-roundedRect("fill",sx,sy,selectW,selectH,1.7)
-G.setColor(0.31,0.96,0.59,0.88)
-roundedRect("line",sx,sy,selectW,selectH,1.7)
-GoldCompat.setUIColor("accent",1.00,0.34,0.16,1)
-
-G.polygon("fill",sx+0.9,sy+selectH*0.50,
-sx-1.8,sy+selectH*0.24,sx-1.8,sy+selectH*0.76)
-end
-G.pop()
-finalText(label,cellX,cy,metricSize,
-selected and {0.98,1.00,0.98,1} or {0.68,0.84,0.79,1},
-ox,oy,sc,"center",slotW)
-end
-end
-
-
-
-
-local actionY=y+87
-if isGen1 then
-local label=flow.lower and "UPPER" or "LOWER"
-local selected=(caseRow and rowIndex==caseRow)
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-if selected then drawColosseumRunoffSelection(x+9,actionY-3,38,8) end
-G.pop()
-finalText(label,x+14,actionY,1.9,
-selected and {0.98,1.00,0.98,1} or {0.59,0.78,0.73,1},ox,oy,sc)
-finalText("A INPUT   B DELETE",x+54,actionY,1.7,{0.58,0.76,0.72,1},ox,oy,sc)
-else
-local labels={flow.lower and "UPPER" or "LOWER","DEL","END"}
-local targetX={x+10,x+58,x+96}
-local targetW={40,31,35}
-for i,label in ipairs(labels) do
-local selected=bottomSelected==i
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-if selected then drawColosseumRunoffSelection(targetX[i]-2,actionY-3,targetW[i],8) end
-G.pop()
-finalText(label,targetX[i]+2,actionY,1.9,
-selected and {0.98,1.00,0.98,1} or {0.59,0.78,0.73,1},
-ox,oy,sc,"center",targetW[i]-5)
-end
-end
-
-local footer=isGen1
-and "SELECT: CASE     START: DONE"
-or "SELECT: CASE     START: END"
-finalText(footer,x+10,y+h-6,1.55,{0.50,0.70,0.66,1},ox,oy,sc,
-"center",w-20)
-end
-
-function GoldCompat.flowMoveLabel(flow,row)
-local id
-if type(row)=="table" then
-id=row.id or row.move or row.moveId or row.name or row.label
-else
-id=row
-end
-local def=flow and flow.game and flow.game.data and flow.game.data.moves
-and flow.game.data.moves[id]
-local label=(def and def.name) or id or "---"
-return GoldCompat.humanizeIdentifier(label):upper()
-end
-
 function GoldCompat.drawMoveDeleterFlow(flow)
-
-
-
-
-if GoldCompat.pokemonPresentationEnabled() and flow and flow.mon then
 local game=flow.game
 local party=(game and game.save and game.save.party) or {}
 local selected=1
@@ -17676,6 +10399,7 @@ local pending=State.pendingGen2FieldLearn
 local adapter={
 game=game,mon=flow.mon,
 newMoveId=(pending and pending.mon==flow.mon and pending.moveId) or "MOVE",
+forgetOnly=not (pending and pending.mon==flow.mon) or nil,
 index=math.max(1,tonumber(flow.row) or 1),selecting=true,
 __gen2FieldMoveLearn=true,
 }
@@ -17683,62 +10407,9 @@ local partyState={
 game=game,party=party,index=selected,selected=selected,blink=0,
 keepOpen=true,__gen3uiFieldMoveParty=true,
 }
-function partyState:bottomMessage() return "Choose a move to replace." end
+function partyState:bottomMessage() return pending and "Choose a move to replace." or "Choose a move to forget." end
 State.activeMoveLearn=adapter
 return GoldCompat.drawColosseumParty(game,partyState)
-end
-
-local ox,oy,sc=safeFullCanvas()
-local x,y,w,h=25,7,110,129
-GoldCompat.drawFlowShell("MOVE DELETER",x,y,w,h,ox,oy,sc)
-local G=love.graphics
-
-
-
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-G.setColor(0.006,0.032,0.035,0.91)
-roundedRect("fill",x+37,y+20,36,35,4)
-G.setColor(0.28,0.57,0.55,0.96)
-roundedRect("line",x+37,y+20,36,35,4)
-G.setColor(0.008,0.030,0.033,0.94)
-roundedRect("fill",x+8,y+63,w-16,37,4)
-G.setColor(0.22,0.45,0.43,0.94)
-roundedRect("line",x+8,y+63,w-16,37,4)
-G.pop()
-
-local mon=flow.mon or flow.pokemon
-if type(mon)=="table" and mon.species then
-pcall(GoldCompat.drawCleanResolvedPortrait,flow.game,mon,
-ox+(x+40)*sc,oy+(y+23)*sc,30*sc,29*sc,"flow")
-local def=flow.game and flow.game.data and flow.game.data.pokemon
-and flow.game.data.pokemon[mon.species]
-local name=mon.nickname or mon.name or (def and def.name) or mon.species
-finalText(tostring(name or "POKéMON"),x+12,y+56,2.25,
-{0.74,0.91,0.84,1},ox,oy,sc,"center",w-24)
-end
-
-local rows=GoldCompat.flowRows(flow)
-local selected=GoldCompat.flowSelectedIndex(flow)
-local visible=math.min(4,#rows)
-local first=math.max(1,math.min(selected-1,math.max(1,#rows-visible+1)))
-for slot=1,visible do
-local idx=first+slot-1
-local row=rows[idx]
-local yy=y+67+(slot-1)*8
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-if idx==selected then drawColosseumRunoffSelection(x+12,yy-2,w-24,7.5) end
-G.pop()
-finalText(GoldCompat.flowMoveLabel(flow,row),x+19,yy,2.35,
-idx==selected and {0.98,1.00,0.98,1} or {0.67,0.82,0.78,1},
-ox,oy,sc,"left",w-34)
-end
-if #rows==0 then
-finalText("NO MOVES",x+19,y+75,2.5,{0.62,0.76,0.72,1},ox,oy,sc)
-end
-
-local lines=GoldCompat.flowCurrentLines(flow)
-or {"Which move should be forgotten?"}
-GoldCompat.drawFlowMessage(lines,flow.confirm,x+5,y+102,w-10,ox,oy,sc)
 end
 
 function GoldCompat.clockDisplay12(hour,minute)
@@ -17774,161 +10445,6 @@ end
 return question
 end
 
-function GoldCompat.drawClockFlow(flow)
-local ox,oy,sc=safeFullCanvas()
-local G=love.graphics
-local x,y,w,h=22,15,116,112
-local isDay=flow.mode=="day"
-local phase=tostring(flow.phase or "")
-local title=isDay and "SET THE DAY" or "SET THE CLOCK"
-GoldCompat.drawFlowShell(title,x,y,w,h,ox,oy,sc)
-
-local question=""
-if type(flow.question)=="function" then
-local ok,value=pcall(flow.question,flow)
-if ok and value then question=tostring(value) end
-end
-question=GoldCompat.cleanWrappedText(question)
-question=GoldCompat.cleanClockQuestion(flow,question)
-
-local display=nil
-if type(flow.display)=="function" then
-local ok,value=pcall(flow.display,flow)
-if ok then display=value end
-end
-
-
-
-if phase=="hour" then
-display=GoldCompat.clockDisplay12(flow.hour,0)
-elseif phase=="minute" then
-display=GoldCompat.clockDisplay12(flow.hour,flow.minute)
-end
-
-local confirming=false
-if type(flow.confirming)=="function" then
-local ok,value=pcall(flow.confirming,flow)
-confirming=ok and value==true
-end
-
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-G.setColor(0.004,0.024,0.027,0.98)
-roundedRect("fill",x+7,y+25,w-14,49,5)
-G.setColor(0.20,0.46,0.44,0.98)
-roundedRect("line",x+7,y+25,w-14,49,5)
-G.setColor(0.020,0.105,0.082,0.93)
-roundedRect("fill",x+11,y+29,w-22,11,3)
-G.pop()
-
-if question~="" then
-finalTextFitted(question,x+14,y+32,2.05,1.35,
-{0.69,0.88,0.82,1},ox,oy,sc,"center",w-28,6.0)
-end
-
-if display then
-local label=tostring(display):upper()
-finalText("UP",x+53,y+46,1.8,{0.48,0.96,0.72,1},ox,oy,sc,"center",10)
-finalTextFitted(label,x+18,y+54,4.25,2.30,
-{0.98,1.00,0.97,1},ox,oy,sc,"center",w-36,11.0)
-finalText("DOWN",x+48,y+67,1.65,{0.48,0.96,0.72,1},ox,oy,sc,"center",20)
-finalTextFitted("UP / DOWN OR LEFT / RIGHT: CHANGE",x+13,y+80,1.45,1.05,
-{0.53,0.73,0.69,1},ox,oy,sc,"center",w-26,5.0)
-elseif confirming then
-local selected=math.max(1,math.min(2,tonumber(flow.yesNo) or 1))
-local ry=y+51
-local gap=5
-local rw=(w-26-gap)/2
-for i=1,2 do
-local rx=x+13+(i-1)*(rw+gap)
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-G.setColor(i==selected and {0.060,0.275,0.255,0.99} or {0.004,0.025,0.027,0.96})
-roundedRect("fill",rx,ry,rw,16,3)
-G.setColor(i==selected and {0.31,0.96,0.59,1} or {0.17,0.42,0.39,0.94})
-roundedRect("line",rx,ry,rw,16,3)
-if i==selected then
-GoldCompat.setUIColor("accent",1.00,0.34,0.16,1)
-G.polygon("fill",rx+6,ry+8,rx+2,ry+5,rx+2,ry+11)
-end
-G.pop()
-finalText(i==1 and "YES" or "NO",rx+10,ry+5,2.55,
-i==selected and {1,1,1,1} or {0.68,0.82,0.78,1},ox,oy,sc,"center",rw-16)
-end
-finalTextFitted("LEFT / RIGHT: CHOOSE",x+13,y+80,1.55,1.05,
-{0.53,0.73,0.69,1},ox,oy,sc,"center",w-26,5.0)
-else
-
-
-finalText("A: CONTINUE",x+31,y+61,2.35,{0.65,0.88,0.80,1},ox,oy,sc,"center",54)
-end
-
-local footer=confirming and "A: CONFIRM   B: BACK" or "A: SELECT"
-if phase=="intro" or phase=="response" then footer="A: CONTINUE" end
-finalTextFitted(footer,x+10,y+h-7,1.65,1.05,
-{0.50,0.70,0.66,1},ox,oy,sc,"center",w-20,5.5)
-end
-
-function GoldCompat.drawGenericFlow(flow,kind)
-if kind=="clock" then return GoldCompat.drawClockFlow(flow) end
-if kind=="held-item" then return GoldCompat.drawHeldItemFlow(flow) end
-if kind=="elevator" then return GoldCompat.drawElevatorFlow(flow) end
-if kind=="evolution" then return GoldCompat.drawEvolutionFlow(flow,false) end
-if kind=="egg-hatch" then return GoldCompat.drawEvolutionFlow(flow,true) end
-if kind=="move-deleter" then return GoldCompat.drawMoveDeleterFlow(flow) end
-if kind=="naming" or kind=="mail-compose" then
-return GoldCompat.drawNamingFlow(flow,kind)
-end
-
-local ox,oy,sc=finalCanvas()
-local x,y,w,h=31,13,126,121
-local title=FLOW_TITLES[kind] or tostring(kind or "MENU"):upper()
-GoldCompat.drawFlowShell(title,x,y,w,h,ox,oy,sc)
-local preview=flow.mon or flow.pokemon
-if type(preview)=="table" and preview.species then
-local G=love.graphics
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-G.setColor(0.01,0.04,0.045,0.90)
-roundedRect("fill",x+w-43,y+23,35,35,3)
-G.setColor(0.27,0.59,0.57,0.92)
-roundedRect("line",x+w-43,y+23,35,35,3)
-G.pop()
-G.push("all"); G.origin()
-pcall(GoldCompat.drawCleanResolvedPortrait,flow.game,preview,
-ox+(x+w-40)*sc,oy+(y+26)*sc,29*sc,28*sc,"flow")
-G.pop()
-end
-local rows=GoldCompat.flowRows(flow)
-local selected=GoldCompat.flowSelectedIndex(flow)
-local visible=math.min(8,math.max(1,#rows))
-local first=math.max(1,math.min(selected-3,math.max(1,#rows-visible+1)))
-for slot=1,visible do
-local idx=first+slot-1
-local row=rows[idx]
-if not row then break end
-local yy=y+24+(slot-1)*10
-local G=love.graphics
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-if idx==selected then drawColosseumRunoffSelection(x+5,yy-3,w-10,9) end
-G.pop()
-finalTextFitted(GoldCompat.flowRowLabel(row),x+13,yy,2.65,1.65,
-idx==selected and {0.96,1.00,0.97,1} or {0.65,0.79,0.76,1},
-ox,oy,sc,"left",w-27,6.5)
-end
-if #rows==0 then
-local value=flow.text or flow.stationName or flow.pendingDeco or flow.mode
-or flow.phase or "READY"
-finalTextFitted(tostring(value):upper(),x+12,y+29,3.0,1.65,
-{0.72,0.92,0.84,1},ox,oy,sc,"left",w-24,8.0)
-end
-local lines=GoldCompat.flowCurrentLines(flow)
-GoldCompat.drawFlowMessage(lines,flow.confirm,x+5,y+h-35,w-10,ox,oy,sc)
-finalTextFitted("A: SELECT",x+8,y+h-6,1.75,1.10,
-{0.51,0.72,0.68,1},ox,oy,sc,"left",42,5.5)
-if kind~="name-pick" then
-finalTextFitted("B: BACK",x+w-35,y+h-6,1.75,1.10,
-{0.51,0.72,0.68,1},ox,oy,sc,"right",27,5.5)
-end
-end
-
 function GoldCompat.flowPresentationEnabled(kind)
 if kind=="evolution" or kind=="egg-hatch" then
 return GoldCompat.evolutionPresentationEnabled()
@@ -17942,10 +10458,11 @@ end
 if kind=="clock" then
 return GoldCompat.clockPresentationEnabled()
 end
-
-
-
-
+if kind=="bindings" then return featureEnabled("revampedOptionsUI") end
+if kind=="pokegear" then return goldScreenEnabled("revampedPokegearUI") end
+if kind=="town-map" or kind=="pic-box" or kind=="quarantine" then
+return featureEnabled("revampedOverworldMenus")
+end
 
 if not GoldCompat.serviceFlowPresentationEnabled() then return false end
 if kind=="mail-compose" or kind=="mail" or kind=="mail-read"
@@ -17956,7 +10473,7 @@ if kind=="bank" then return featureEnabled("revampedBankUI") end
 if kind=="daycare" then return featureEnabled("revampedDayCareUI") end
 if kind=="elevator" then return featureEnabled("revampedElevatorUI") end
 if kind=="decoration" then return featureEnabled("revampedDecorationUI") end
-if kind=="prize" then return featureEnabled("revampedPrizeUI") end
+if kind=="password" then return featureEnabled("revampedPrizeUI") end
 if kind=="contest" then return featureEnabled("revampedContestUI") end
 if kind=="move-deleter" then return featureEnabled("revampedMoveDeleterUI") end
 if kind=="script-menu" then return featureEnabled("revampedScriptMenuUI") end
@@ -17971,11 +10488,8 @@ if kind=="map-radio" then return featureEnabled("revampedMapRadioUI") end
 return true
 end
 
-
-
-
 function GoldCompat.remapHorizontalConfirmInput(owner)
-local confirm=owner and owner.confirm
+local confirm=owner and type(owner.confirm)=='table' and owner.confirm
 local input=owner and owner.game and owner.game.input
 if not (confirm and input) then return false end
 local pages=confirm.pages or {}
@@ -18030,15 +10544,6 @@ end
 return true
 end
 
-
-
-
-
-
-
-
-
-
 local SAFE_INTRO_GRID_UPPER={
 {"A","B","C","D","E","F","G","H","I"},
 {"J","K","L","M","N","O","P","Q","R"},
@@ -18073,9 +10578,6 @@ self.glyphs={}
 self.row,self.col=1,1
 self.lower=false
 
-
-
-
 self.phase=(self.presets and #self.presets>0) and "choose" or "input"
 self.choiceIndex=1
 self.__colosseumFlowKind="naming"
@@ -18100,8 +10602,6 @@ if data then require("src.core.Sound").play(data,"Press_AB") end
 end)
 if self.game and self.game.stack then self.game.stack:pop() end
 
-
-
 if self.onDone then self.onDone(name,true) end
 end
 
@@ -18124,7 +10624,6 @@ return
 elseif input:wasPressed("a") or input:wasPressed("start") then
 if self.choiceIndex==1 then
 
-
 self.phase="input"
 self.row,self.col=1,1
 self.lower=false
@@ -18137,7 +10636,6 @@ if self.game and self.game.stack then self.game.stack:pop() end
 if self.onDone then self.onDone(value,false) end
 return
 end
-
 
 return
 end
@@ -18193,9 +10691,6 @@ self.glyphs[#self.glyphs+1]=cell
 if #self.glyphs>=self.maxLen then self:jumpToEnd() end
 end
 
-
-
-
 function SafeIntroNaming:draw() end
 function SafeIntroNaming:drawWidescreen() end
 function SafeIntroNaming:drawsWidescreen() return false end
@@ -18219,7 +10714,6 @@ end
 
 local game=self.game
 if not (game and game.stack) then return original(self,step) end
-
 
 if type(game.save)~="table" then game.save={} end
 if type(game.save.player)~="table" then game.save.player={} end
@@ -18254,10 +10748,6 @@ if type(self.recordAnswer)=="function" then
 self:recordAnswer(step,1,name,name)
 end
 
-
-
-
-
 if type(self.closeHoldBox)=="function" then
 self:closeHoldBox()
 elseif self.holdBox and game.stack and game.stack.top
@@ -18272,7 +10762,6 @@ self.picSlide=0
 self:advance()
 elseif type(self.slidePic)=="function" then
 
-
 self:slidePic(-1,function() self:advance() end,13)
 else
 self.picSlide=0
@@ -18283,9 +10772,6 @@ end,
 game.stack:push(state)
 end
 
-
-
-
 if type(self.slidePic)=="function" then
 self:slidePic(1,openNaming)
 else
@@ -18293,9 +10779,6 @@ openNaming()
 end
 end
 end
-
-
-
 
 function GoldCompat.patchFlowClass(moduleName,kind,captureOldSpecies)
 local ok,class=pcall(require,moduleName)
@@ -18310,10 +10793,22 @@ class.__colosseumOriginalDraw=class.draw
 class.__colosseumOriginalDrawWidescreen=class.drawWidescreen
 class.__colosseumOriginalDrawsWidescreen=class.drawsWidescreen
 class.__colosseumOriginalWantsFillScale=class.wantsFillScale
-
-
-
-
+class.__colosseumOriginalPalettes=class.sgbPalettes
+if type(class.sgbPalettes)=="function" then
+-- The field keeps its own colours under a page.
+class.sgbPalettes=function(self,game)
+if not GoldCompat.flowPresentationEnabled(kind) or self.__colosseumRenderFailed then
+return class.__colosseumOriginalPalettes(self,game)
+end
+local states=game and game.stack and game.stack.states or {}
+local under=false
+for i=#states,1,-1 do
+if under and states[i].sgbPalettes then return states[i]:sgbPalettes(game) end
+under=under or states[i]==self
+end
+return nil
+end
+end
 
 if kind=="naming" then class.isOpaque=false end
 
@@ -18431,6 +10926,9 @@ return callOriginal(class.__colosseumOriginalDraw,self,...)
 end
 if GoldCompat.flowPresentationEnabled(kind) then
 self.__colosseumFlowKind=kind
+if self.phase=="intro" and kind=="hall-of-fame" then
+return callOriginal(class.__colosseumOriginalDraw,self,...)
+end
 self.isOpaque=false
 return
 end
@@ -18464,18 +10962,10 @@ GoldCompat.crossgenFlowUiInstalled=true
 if GoldCompat.generation=="gen1" then
 GoldCompat.installSafeGen1IntroNaming()
 
-
-
-
-
-
-
-
-
 if NamingScreen and type(NamingScreen.new)=="function"
 and not NamingScreen.__colosseumGiftNamingPatched then
 NamingScreen.__colosseumGiftNamingPatched=true
-NamingScreen.__colosseumOriginalNew=NamingScreen.new
+local originalNamingNew=NamingScreen.new
 NamingScreen.new=function(game,opts)
 opts=opts or {}
 local title=tostring(opts.title or ""):upper()
@@ -18486,17 +10976,9 @@ local state=SafeIntroNaming.new(game,opts)
 state.__colosseumGiftNaming=true
 return state
 end
-return NamingScreen.__colosseumOriginalNew(game,opts)
+return originalNamingNew(game,opts)
 end
 end
-
-
-
-
-
-
-
-
 
 if BattleState and type(BattleState.askNicknameUI)=="function"
 and not BattleState.__colosseumCaughtNamingPatched then
@@ -18513,28 +10995,18 @@ end
 
 self.lockedBall=nil
 
-
-
 self.blankForAskName=false
-local text=self:romText("_DoYouWantToNicknameText",
-"Do you want to\ngive a nickname\nto %s?",displayName)
-local label=game.data and game.data.text
-and game.data.text._DoYouWantToNicknameText
-if type(label)=="string" and label~="" then
-text=label:gsub("\t","\n"):gsub("{RAM:?[%w_]*}",tostring(displayName or ""))
-end
+local text=self:romLine("_DoYouWantToNicknameText",displayName):gsub("\t","\n")
 
 local prompt=TextBox.new(game,text,nil,{
-
-
 
 instant=true,
 choice=function(yes)
 self.blankForAskName=false
 if not yes then return end
 local state=SafeIntroNaming.new(game,{
-title=Strings("NICKNAME?"),
-maxLen=10,
+title=self:romLine("NicknameTextString"),
+maxLen=10,mon=mon,
 onDone=function(name)
 if name and #name>0 then mon.nickname=name end
 end,
@@ -18545,7 +11017,6 @@ game.stack:push(state)
 end,
 })
 
-
 prompt.__colosseumNicknamePrompt=true
 return prompt
 end
@@ -18555,9 +11026,6 @@ GoldCompat.patchFlowClass("src.ui.EvolutionState","evolution",true)
 GoldCompat.patchFlowClass("src.ui.NamingScreen","naming",false)
 return
 end
-
-
-
 
 local okGame2,Game2=pcall(require,"src.core.Game2")
 if okGame2 and Game2 and type(Game2.learnMoveOn)=="function"
@@ -18580,16 +11048,6 @@ end
 return Game2.__gen3uiOriginalLearnMoveOn(self,mon,moveId,finished)
 end
 end
-
-
-
-
-
-
-
-
-
-
 
 local okNaming2,Naming2=pcall(require,"src.ui.gen2.NamingScreen")
 if okNaming2 and Naming2 and type(Naming2.characterAt)=="function"
@@ -18616,7 +11074,10 @@ local flows={
 {"src.ui.gen2.DayCareMenu","daycare"},
 {"src.ui.gen2.ElevatorMenu","elevator"},
 {"src.ui.gen2.DecorationMenu","decoration"},
-{"src.ui.gen2.PrizeMenu","prize"},
+{"src.ui.gen2.BattleTowerMenu","battle-tower"},
+{"src.ui.gen2.BuenaPassword","password"},
+{"src.ui.gen2.MoveTutor","move-tutor"},
+{"src.ui.gen2.GenderSelect","gender"},
 {"src.ui.gen2.ContestMenu","contest"},
 {"src.ui.gen2.MoveDeleter","move-deleter"},
 {"src.ui.gen2.ScriptMenu","script-menu"},
@@ -18632,169 +11093,13 @@ local flows={
 {"src.ui.gen2.NamingScreen","naming"},
 {"src.ui.gen2.EvolutionAnim","evolution",true},
 {"src.ui.gen2.EggHatchAnim","egg-hatch",true},
+{"src.ui.BindingsMenu","bindings"},
+{"src.ui.QuarantineReport","quarantine"},
 }
 for _,entry in ipairs(flows) do
 GoldCompat.patchFlowClass(entry[1],entry[2],entry[3])
 end
 end
-
-function GoldCompat.drawGoldMart(mart,winW,winH)
-local ox,oy,sc=finalCanvas()
-local G=love.graphics
-local phase=mart.phase
-
-local function panel(x,y,w,h)
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-G.setColor(0.01,0.02,0.02,0.34)
-roundedRect("fill",x+2,y+2,w,h,6)
-GoldCompat.setUIColor("surface",0.025,0.065,0.068,0.94)
-roundedRect("fill",x,y,w,h,6)
-GoldCompat.setUIColor("trim",0.38,0.58,0.56,0.96)
-roundedRect("line",x,y,w,h,6)
-GoldCompat.setUIColor("surface",0.015,0.035,0.036,0.96)
-roundedRect("fill",x+5,y+5,w-10,h-10,4)
-G.pop()
-end
-
-local function selection(x,y,w,h)
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-GoldCompat.setUIColor("selection",0.64,0.13,0.075,0.94)
-roundedRect("fill",x,y,w,h,4)
-G.pop()
-end
-
-
-if phase=="top" or phase=="outro" then
-local labels={"BUY","SELL","EXIT"}
-local x,y,w,h=94,25,58,49
-panel(x,y,w,h)
-if phase=="top" then
-local yy=y+8+((mart.topIndex or 1)-1)*13
-selection(x+5,yy-1,w-10,10)
-end
-for i,label in ipairs(labels) do
-finalTextFitted(label,x+12,y+9+(i-1)*13,3.65,2.20,
-i==(mart.topIndex or 1) and phase=="top"
-and {1,1,1,1} or {0.73,0.86,0.81,1},
-ox,oy,sc,"left",w-24,8.0)
-end
-
-
-elseif (phase=="sell" or phase=="sellQuantity") and mart.pack then
-GoldCompat.drawGoldPack(mart.pack,winW,winH,false)
-
-
-else
-local px,py,pw,ph=63,20,92,91
-panel(px,py,pw,ph)
-GoldCompat.panelText("POKé MART — BUY",px+9,py+7,3.3,{0.72,0.92,0.85,1})
-local money=("¥%d"):format(mart.money and mart:money() or 0)
-GoldCompat.panelText(money,px+pw-33,py+7,3.05,{0.72,0.92,0.85,1},"right",25)
-
-local entries=mart.entries or {}
-local first=(mart.scroll or 0)+1
-local total=#entries+1
-for r=1,5 do
-local idx=first+r-1
-if idx>total then break end
-local yy=py+22+(r-1)*12
-local selected=idx==(mart.index or 1)
-if selected then selection(px+5,yy-1,pw-10,10) end
-if idx<=#entries then
-local entry=entries[idx]
-local def=mart.items and mart.items[entry.id]
-local machineMove=GoldCompat.machineMoveName(mart.game,entry.id,def)
-finalTextFitted(entry.name or entry.id,px+10,yy,2.8,1.75,
-selected and {1,1,1,1} or {0.73,0.86,0.81,1},
-ox,oy,sc,"left",machineMove and 20 or 53,7.0)
-if machineMove then
-finalTextFitted(machineMove,px+31,yy,2.15,1.35,
-selected and {0.94,1.00,0.95,1} or {0.50,0.73,0.66,1},
-ox,oy,sc,"left",31,7.0)
-end
-finalTextFitted(("¥%d"):format(entry.price or 0),px+pw-30,yy,2.45,1.65,
-selected and {1,1,1,1} or {0.58,0.76,0.70,1},
-ox,oy,sc,"right",22,7.0)
-else
-GoldCompat.panelText("CANCEL",px+10,yy,2.8,
-selected and {1,1,1,1} or {0.73,0.86,0.81,1})
-end
-end
-
-
-
-if not (mart.message or mart.confirm) and phase~="buyQuantity" and mart.description then
-local ok,d=pcall(mart.description,mart)
-if ok and d and d~="" then
-d=GoldCompat.cleanItemDescription(d)
-local dx,dy,dw,dh=px,py+ph+3,pw,25
-panel(dx,dy,dw,dh)
-local pages=TextBox.paginate(d,28)
-local page=(pages and pages[1]) or {d}
-for i=1,math.min(2,#page) do
-GoldCompat.panelText(tostring(page[i]),dx+9,dy+6+(i-1)*8,2.55,
-{0.84,0.94,0.90,1},"left",dw-18)
-end
-end
-end
-end
-
-
-
-
-local lines=nil
-if mart.message and mart.message.pages then
-lines=mart.message.pages[mart.message.page or 1]
-elseif mart.confirm and mart.confirm.pages then
-lines=mart.confirm.pages[mart.confirm.page or 1]
-elseif (phase=="top" or phase=="outro") and mart.topLines then
-lines=mart.topLines
-end
-
-if lines then
-if type(lines)=="string" then lines={lines} end
-local bx,by,bw,bh=8,108,144,29
-panel(bx,by,bw,bh)
-for i,line in ipairs(lines) do
-if i<=2 then
-GoldCompat.panelText(tostring(line),bx+8,by+7+(i-1)*8,3.15,
-{0.88,0.96,0.93,1},"left",bw-16)
-end
-end
-end
-
-
-
-if phase=="buyQuantity" or phase=="sellQuantity" then
-local qx,qy,qw,qh=92,73,59,27
-panel(qx,qy,qw,qh)
-GoldCompat.panelText("HOW MANY?",qx+7,qy+5,2.35,{0.55,0.78,0.69,1})
-GoldCompat.panelText(("×%02d"):format(mart.qty or 1),qx+7,qy+13,3.8,
-{0.94,0.99,0.97,1})
-if mart.qtyItem and mart.qtyItem.price then
-local totalPrice
-if phase=="sellQuantity" then
-totalPrice=math.floor((mart.qtyItem.price or 0)*(mart.qty or 1)/2)
-else
-totalPrice=(mart.qtyItem.price or 0)*(mart.qty or 1)
-end
-GoldCompat.panelText(("¥%d"):format(totalPrice),qx+qw-30,qy+13,2.65,
-{0.72,0.92,0.85,1},"right",23)
-end
-end
-
-if mart.confirm and mart.confirm.page>=#(mart.confirm.pages or {}) then
-local cx,cy,cw,ch=109,84,42,24
-panel(cx,cy,cw,ch)
-local c=mart.confirm.choice or 1
-selection(cx+5,cy+4+(c-1)*8,cw-10,8)
-GoldCompat.panelText("YES",cx+11,cy+5,2.55,
-c==1 and {1,1,1,1} or {0.73,0.86,0.81,1})
-GoldCompat.panelText("NO",cx+11,cy+13,2.55,
-c==2 and {1,1,1,1} or {0.73,0.86,0.81,1})
-end
-end
-
 
 function GoldCompat.cleanPcText(value,playerName)
 local text=tostring(value or "")
@@ -18803,351 +11108,6 @@ text=text:gsub("#MON","POKéMON")
 text=text:gsub("#DEX","POKéDEX")
 text=text:gsub("<PK><MN>","POKéMON")
 return text
-end
-
-function GoldCompat.drawGoldCenterPc(pc,winW,winH)
-do
-local player=(pc.playerName and pc:playerName()) or "GOLD"
-if pc.message then
-local page=pc.message.pages and pc.message.pages[pc.message.page or 1] or {}
-local lines={}
-for i,line in ipairs(page or {}) do
-lines[i]=GoldCompat.cleanPcText(line,player)
-end
-local ox,oy,sc=finalCanvas()
-GoldCompat.drawFlowMessage(lines,nil,8,108,144,ox,oy,sc)
-if lines[3] then
-finalText(lines[3],15,128,2.45,{0.94,0.99,0.96,1},ox,oy,sc,
-"left",130)
-end
-return
-end
-
-drawPCAccessFinal(pc.game,{
-items=pc.entries or {},
-index=pc.index or 1,
-prompt="Access whose PC?",
-},pc.confirm~=nil)
-if pc.confirm then
-local lines={}
-for i,line in ipairs(pc.confirm.prompt or {}) do
-lines[i]=GoldCompat.cleanPcText(line,player)
-end
-local confirm={choice=pc.confirm.choice or 1,page=1,pages={{}}}
-local ox,oy,sc=finalCanvas()
-GoldCompat.drawFlowMessage(lines,confirm,8,108,144,ox,oy,sc)
-end
-return
-end
-local ox,oy,sc=finalCanvas()
-local G=love.graphics
-local player=(pc.playerName and pc:playerName()) or "GOLD"
-
-
-
-if pc.message then
-local page=pc.message.pages and pc.message.pages[pc.message.page or 1] or {}
-local x,y,w,h=8,108,144,29
-
-G.push("all")
-G.translate(ox,oy)
-G.scale(sc,sc)
-G.setColor(0.04,0.04,0.04,0.34)
-roundedRect("fill",x+2,y+2,w,h,3)
-G.setColor(0.08,0.08,0.07,1)
-roundedRect("fill",x,y,w,h,3)
-G.setColor(0.99,0.985,0.95,1)
-roundedRect("fill",x+2,y+2,w-4,h-4,2)
-drawUnifiedBorder(x,y,w,h,0)
-G.pop()
-
-for i,line in ipairs(page or {}) do
-if i<=3 then
-GoldCompat.panelText(
-GoldCompat.cleanPcText(line,player),
-x+8,y+6+(i-1)*7,3.25,{0.06,0.06,0.06,1},"left",w-16)
-end
-end
-if pc.message.page and pc.message.pages
-and pc.message.page<#pc.message.pages then
-GoldCompat.panelText("▼",x+w-13,y+h-10,2.8,{0.12,0.12,0.11,1})
-end
-return
-end
-
-
-local entries=pc.entries or {}
-local w=67
-local h=10+#entries*13
-local x=88
-local y=13
-
-G.push("all")
-G.translate(ox,oy)
-G.scale(sc,sc)
-G.setColor(0.04,0.04,0.04,0.34)
-roundedRect("fill",x+2,y+2,w,h,3)
-G.setColor(0.08,0.08,0.07,1)
-roundedRect("fill",x,y,w,h,3)
-G.setColor(0.99,0.985,0.95,1)
-roundedRect("fill",x+2,y+2,w-4,h-4,2)
-drawUnifiedBorder(x,y,w,h,0)
-
-for i,_ in ipairs(entries) do
-local yy=y+5+(i-1)*13
-if i==(pc.index or 1) then
-G.setColor(0.10,0.10,0.09,1)
-roundedRect("fill",x+5,yy-1,w-10,10,1.5)
-end
-end
-G.pop()
-
-for i,entry in ipairs(entries) do
-local yy=y+5+(i-1)*13
-local selected=i==(pc.index or 1)
-GoldCompat.panelText(
-GoldCompat.cleanPcText(entry.label,player),
-x+9,yy+1,3.25,
-selected and {1,1,1,1} or {0.06,0.06,0.06,1},
-"left",w-18)
-end
-
-
-local prompt=pc.confirm and pc.confirm.prompt or {"Access whose PC?"}
-local dx,dy,dw,dh=8,108,144,29
-G.push("all")
-G.translate(ox,oy)
-G.scale(sc,sc)
-G.setColor(0.04,0.04,0.04,0.34)
-roundedRect("fill",dx+2,dy+2,dw,dh,3)
-G.setColor(0.08,0.08,0.07,1)
-roundedRect("fill",dx,dy,dw,dh,3)
-G.setColor(0.99,0.985,0.95,1)
-roundedRect("fill",dx+2,dy+2,dw-4,dh-4,2)
-drawUnifiedBorder(dx,dy,dw,dh,0)
-G.pop()
-
-for i,line in ipairs(prompt or {}) do
-GoldCompat.panelText(GoldCompat.cleanPcText(line,player),
-dx+8,dy+6+(i-1)*7,3.2,{0.06,0.06,0.06,1},"left",95)
-end
-
-if pc.confirm then
-local c=pc.confirm.choice or 1
-G.push("all")
-G.translate(ox,oy)
-G.scale(sc,sc)
-local qx,qy,qw,qh=117,79,35,27
-G.setColor(0.08,0.08,0.07,1)
-roundedRect("fill",qx,qy,qw,qh,2)
-G.setColor(0.99,0.985,0.95,1)
-roundedRect("fill",qx+2,qy+2,qw-4,qh-4,1.5)
-if c==1 then
-G.setColor(0.10,0.10,0.09,1)
-roundedRect("fill",qx+5,qy+5,qw-10,8,1)
-else
-G.setColor(0.10,0.10,0.09,1)
-roundedRect("fill",qx+5,qy+15,qw-10,8,1)
-end
-G.pop()
-GoldCompat.panelText("YES",qx+10,qy+6,2.8,
-c==1 and {1,1,1,1} or {0.06,0.06,0.06,1})
-GoldCompat.panelText("NO",qx+10,qy+16,2.8,
-c==2 and {1,1,1,1} or {0.06,0.06,0.06,1})
-end
-end
-
-function GoldCompat.drawGoldPcRoot(pc,suppressFooter)
-do
-local ox,oy,sc=finalCanvas()
-local G=love.graphics
-local save=pc.save or (pc.game and pc.game.save) or {}
-if pc.message then
-local lines=type(pc.message)=="table" and pc.message or {pc.message}
-local clean={}
-for i,line in ipairs(lines) do clean[i]=GoldCompat.cleanPcText(line) end
-GoldCompat.drawFlowMessage(clean,nil,8,108,144,ox,oy,sc)
-if clean[3] then
-finalText(clean[3],15,128,2.45,{0.94,0.99,0.96,1},ox,oy,sc,
-"left",130)
-end
-return
-end
-
-partyRenderOX,partyRenderOY,partyRenderScale=ox,oy,sc
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-drawPCBackground(pc.game,"POKéMON PC",
-("BOX %d"):format(save.currentBox or 1))
-drawPCGlassPanel(6,26,54,96,false)
-drawPCGlassPanel(64,26,90,96,false)
-if not (suppressFooter or pc.__colosseumSuppressFooter) then
-G.setColor(0.004,0.025,0.028,0.94)
-roundedRect("fill",6,128,148,8,2)
-G.setColor(0.22,0.51,0.48,0.90)
-roundedRect("line",6,128,148,8,2)
-end
-G.pop()
-
-local seenCount,ownedCount=0,0
-if GoldCompat.generation=="gen2" then
-local okSpecials,Specials=pcall(require,"src.script.gen2.Specials")
-if okSpecials and Specials and type(Specials.dexCounts)=="function" then
-local okCounts,a,b=pcall(Specials.dexCounts,save)
-if okCounts then seenCount=tonumber(a) or 0; ownedCount=tonumber(b) or 0 end
-end
-else
-seenCount=pokedexSeenCount(save); ownedCount=pokedexOwnedCount(save)
-end
-
-GoldCompat.panelText("STORAGE STATUS",11,32,2.5,{0.40,0.96,0.60,1})
-GoldCompat.panelText(("CURRENT BOX  %d"):format(save.currentBox or 1),
-11,42,2.8,{0.91,0.98,0.94,1})
-GoldCompat.panelText(("PARTY  %d / 6"):format(#(save.party or {})),
-11,51,2.8,{0.74,0.87,0.82,1})
-GoldCompat.panelText("POKéDEX",11,65,2.3,{0.40,0.96,0.60,1})
-GoldCompat.panelText(("%d SEEN"):format(seenCount),11,74,2.7,
-{0.91,0.98,0.94,1})
-GoldCompat.panelText(("%d CAUGHT"):format(ownedCount),11,83,2.7,
-{0.91,0.98,0.94,1})
-GoldCompat.panelText("TOTAL STORED",11,97,2.3,{0.40,0.96,0.60,1})
-GoldCompat.panelText(tostring(GoldCompat.totalStoredPokemon(save)),11,106,3.2,
-{0.96,1.00,0.97,1})
-
-if pc.picking then
-GoldCompat.panelText("CHANGE BOX",71,32,2.6,{0.40,0.96,0.60,1})
-local first=math.max(1,math.min((pc.pickIndex or 1)-5,9))
-for r=1,6 do
-local n=first+r-1
-local yy=43+(r-1)*12
-local selected=n==(pc.pickIndex or 1)
-if selected then
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-GoldCompat.drawPCSelectionRail(68,yy-2,81,9)
-G.pop()
-end
-GoldCompat.panelText("BOX "..tostring(n),75,yy,2.8,
-selected and {0.98,1.00,0.96,1} or {0.64,0.81,0.76,1})
-end
-else
-GoldCompat.panelText("PC FUNCTIONS",71,32,2.6,{0.40,0.96,0.60,1})
-for i,e in ipairs(pc.entries or {}) do
-local yy=43+(i-1)*12
-local selected=i==(pc.index or 1)
-if selected then
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-GoldCompat.drawPCSelectionRail(68,yy-2,81,9)
-G.pop()
-end
-local label=GoldCompat.cleanPcText(e.label or e.id or "")
-GoldCompat.panelText(label,75,yy,2.7,
-selected and {0.98,1.00,0.96,1} or {0.64,0.81,0.76,1},"left",72)
-end
-end
-if not (suppressFooter or pc.__colosseumSuppressFooter) then
-GoldCompat.panelText(pc.picking and "Choose a BOX." or "Choose a PC action.",
-10,130,2.7,{0.92,0.98,0.94,1},"left",112)
-GoldCompat.panelText("B: BACK",131,130,2.0,{0.68,0.84,0.78,1})
-end
-return
-end
-local ox,oy,sc=finalCanvas()
-local G=love.graphics
-
-if pc.message then
-local x,y,w,h=8,108,144,29
-G.push("all")
-G.translate(ox,oy)
-G.scale(sc,sc)
-G.setColor(0.04,0.04,0.04,0.34)
-roundedRect("fill",x+2,y+2,w,h,3)
-G.setColor(0.08,0.08,0.07,1)
-roundedRect("fill",x,y,w,h,3)
-G.setColor(0.99,0.985,0.95,1)
-roundedRect("fill",x+2,y+2,w-4,h-4,2)
-drawUnifiedBorder(x,y,w,h,0)
-G.pop()
-
-local lines=type(pc.message)=="table" and pc.message or {pc.message}
-for i,line in ipairs(lines) do
-if i<=3 then
-GoldCompat.panelText(GoldCompat.cleanPcText(line),
-x+8,y+6+(i-1)*7,3.2,{0.06,0.06,0.06,1},"left",w-16)
-end
-end
-return
-end
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-G.setColor(0.94,0.93,0.87,1); G.rectangle("fill",0,0,160,144)
-G.setColor(0.08,0.08,0.08,1); G.rectangle("fill",4,4,152,16)
-G.setColor(0.99,0.985,0.955,1); G.rectangle("fill",5,5,150,14)
-
-partySlotPanel(5,24,69,96,true)
-partySlotPanel(79,24,76,96,false)
-G.setColor(0.08,0.08,0.07,1); G.rectangle("fill",4,127,152,13)
-G.pop()
-
-GoldCompat.panelText("POKéMON PC",10,7,5.0,{0.06,0.06,0.06,1})
-local save=pc.save or (pc.game and pc.game.save) or {}
-GoldCompat.panelText("STORAGE",12,31,3.0,{0.34,0.34,0.31,1})
-GoldCompat.panelText(("CURRENT BOX  %d"):format(save.currentBox or 1),
-12,40,4.0,{0.08,0.08,0.08,1})
-GoldCompat.panelText(("PARTY  %d / 6"):format(#(save.party or {})),
-12,50,3.6,{0.12,0.12,0.11,1})
-
-local seenCount,ownedCount=0,0
-if GoldCompat.generation=="gen2" then
-local okSpecials,Specials=pcall(require,"src.script.gen2.Specials")
-if okSpecials and Specials and type(Specials.dexCounts)=="function" then
-local okCounts,a,b=pcall(Specials.dexCounts,save)
-if okCounts then
-seenCount=tonumber(a) or 0
-ownedCount=tonumber(b) or 0
-end
-end
-else
-seenCount=pokedexSeenCount(save)
-ownedCount=pokedexOwnedCount(save)
-end
-GoldCompat.panelText("POKéDEX",12,61,2.7,{0.34,0.34,0.31,1})
-GoldCompat.panelText(("%d SEEN"):format(seenCount),12,68,3.1,
-{0.08,0.08,0.08,1})
-GoldCompat.panelText(("%d OWNED"):format(ownedCount),42,68,3.1,
-{0.08,0.08,0.08,1})
-
-local entries=pc.entries or {}
-local index=pc.index or 1
-if pc.picking then
-GoldCompat.panelText("CHANGE BOX",85,31,3.1,{0.34,0.34,0.31,1})
-local first=math.max(1,math.min((pc.pickIndex or 1)-5,9))
-for r=1,6 do
-local n=first+r-1
-local yy=41+(r-1)*12
-local selected=n==(pc.pickIndex or 1)
-if selected then
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-G.setColor(0.10,0.10,0.09,1); roundedRect("fill",83,yy-1,68,10,1.5)
-G.pop()
-end
-GoldCompat.panelText("BOX "..tostring(n),88,yy,3.2,
-selected and {1,1,1,1} or {0.06,0.06,0.06,1})
-end
-else
-for i,e in ipairs(entries) do
-local yy=31+(i-1)*12
-local selected=i==index
-if selected then
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-G.setColor(0.10,0.10,0.09,1); roundedRect("fill",83,yy-1,68,10,1.5)
-G.pop()
-end
-local label=tostring(e.label or e.id or ""):gsub("<PK><MN>","POKéMON")
-GoldCompat.panelText(label,88,yy,2.8,
-selected and {1,1,1,1} or {0.06,0.06,0.06,1},"left",60)
-end
-end
-
-local footer=pc.message and tostring(pc.message):gsub("\n"," ") or "Choose a PC action."
-GoldCompat.panelText(footer,9,130,3.2,{0.98,0.98,0.96,1},"left",142)
 end
 
 function GoldCompat.drawGoldBoxMenu(box)
@@ -19167,8 +11127,6 @@ partyText(tostring(title):gsub("<PK><MN>","POKéMON"),10,6,6,{0.06,0.06,0.06,1})
 
 local mon=box.panelMon and box:panelMon() or (box.selected and box:selected())
 local pokemon=box.pokemon or (box.game and box.game.data and box.game.data.pokemon) or {}
-
-
 
 local lx,ly,lw,lh=4,23,74,101
 G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
@@ -19272,7 +11230,6 @@ else
 partyText(mon and "EGG" or "NO POKéMON",lx+20,ly+45,4,{0.28,0.28,0.25,1})
 end
 
-
 local list=box.list and box:list() or {}
 local first=(box.scroll or 0)+1
 for r=1,5 do
@@ -19371,19 +11328,6 @@ end
 
 GoldCompat.drawGoldBoxMenu=GoldCompat.drawGoldBoxBadges
 
-function GoldCompat.drawGoldItemPc(pc,winW,winH)
-
-
-
-
-drawPCItemStorageFinal(pc.game,pc,false)
-if pc.qtyState then
-drawPCItemQuantityOverlay(pc.qtyState)
-elseif pc.confirm then
-drawPCItemChoiceOverlay(pc.confirm)
-end
-end
-
 function GoldCompat.installGoldServiceUI()
 if GoldCompat.generation~="gen2" or GoldCompat.serviceUiInstalled then return end
 
@@ -19448,7 +11392,6 @@ PackMenu.drawWidescreen=function(self,winW,winH,...)
 if GoldCompat.bagPresentationEnabled() then
 self.isOpaque=false
 self.__gen3uiGoldOverlayKind="pack"
-
 
 GoldCompat.drawBattleWidescreenUnderOverlay(self,winW,winH)
 return
@@ -19717,7 +11660,6 @@ local up=input and input:wasPressed("up")
 local down=input and input:wasPressed("down")
 if left or right or up or down then
 
-
 local party=self.mode=="deposit" or (self.isParty and self:isParty())
 local insert=self.phase=="insert"
 local rawIndex=tonumber(self.index) or 1
@@ -19740,8 +11682,6 @@ local ok,isParty=pcall(self.isParty,self)
 verticalParty=ok and isParty==true
 end
 if verticalParty then
-
-
 
 if up or left then
 nextIndex=(index>1) and (index-1) or cancelIndex
@@ -19889,24 +11829,10 @@ end
 GoldCompat.serviceUiInstalled=true
 end
 
-
 function GoldCompat.countTruthy(t)
 local n=0
 for _,v in pairs(t or {}) do if v then n=n+1 end end
 return n
-end
-
-function GoldCompat.drawGoldSave(saveMenu)
-local Save2=require("src.core.gen2.Save")
-local summary=Save2.summary and Save2.summary(saveMenu.save) or nil
-local promptLines=saveMenu.prompt and saveMenu:prompt() or nil
-local prompt=type(promptLines)=="table" and table.concat(promptLines," ")
-or "Would you like to save your progress?"
-prompt=prompt:gsub("%s+"," "):gsub("^%s+",""):gsub("%s+$","")
-local choice=(saveMenu.phase=="confirm" or saveMenu.phase=="overwrite")
-and (saveMenu.choice or 1) or nil
-return GoldCompat.drawColosseumSavePanel(saveMenu.game,saveMenu.save,
-choice,summary,prompt~="" and prompt or nil)
 end
 
 function GoldCompat.goldOptionValue(menu,row)
@@ -19932,16 +11858,6 @@ if ok then return tostring(v) end
 end
 return ""
 end
-
-
-
-
-
-
-
-
-
-
 
 function GoldCompat.optionsPresentationRows(menu)
 local rows=nil
@@ -19974,19 +11890,6 @@ end
 return out
 end
 
-
-
-
-
-
-
-
-function GoldCompat.flattenOptionsForCustomUI(menu)
-if type(menu)~="table" or type(menu.rows)~="table" then return menu end
-menu.view=menu.rows
-return menu
-end
-
 function GoldCompat.trainerPortraitShader()
 if GoldCompat.__trainerPortraitShader~=nil then
 return GoldCompat.__trainerPortraitShader or nil
@@ -20001,14 +11904,6 @@ local ok,shader=pcall(love.graphics.newShader,[[
   ]])
 GoldCompat.__trainerPortraitShader=ok and shader or false
 return GoldCompat.__trainerPortraitShader or nil
-end
-
-function GoldCompat.trainerOwnedCount(save)
-local n=#(save.party or {})
-for _,box in pairs(save.boxes or {}) do
-if type(box)=="table" then n=n+#box end
-end
-return n
 end
 
 function GoldCompat.drawNativeTrainerCanvas(card,forcedPage)
@@ -20042,99 +11937,23 @@ G.pop()
 return canvas
 end
 
-function GoldCompat.drawGoldUISettings(state)
-local rows=state.rows or {}
+-- Every settings list is the one panel the start menu's own options use.
+function GoldCompat.drawSettingsList(game,title,rows,index,footer)
 local count=#rows
-if count<=0 then return end
-
-local index=math.max(1,math.min(count,state.index or 1))
+if count==0 then return end
+index=math.max(1,math.min(count,tonumber(index) or 1))
 local visible=math.min(7,count)
-local first=math.max(1,(state.scroll or 0)+1)
-
-if index<first then first=index end
-if index>first+visible-1 then first=index-visible+1 end
-first=math.max(1,math.min(first,math.max(1,count-visible+1)))
-
-
-
-
-local G=love.graphics
-local ox,oy,sc=finalCanvas()
-
-local rowH=12
-local w=112
-local h=24+visible*rowH+11
-local x=44
-local y=math.max(4,math.floor((144-h)/2))
-
-G.push("all")
-G.translate(ox,oy)
-G.scale(sc,sc)
-
-G.setColor(0.01,0.02,0.03,0.34)
-roundedRect("fill",x+2,y+3,w,h,6)
-GoldCompat.setUIColor("surface",0.025,0.09,0.12,0.84)
-roundedRect("fill",x,y,w,h,6)
-GoldCompat.setUIColor("surface",0.04,0.16,0.20,0.74)
-roundedRect("fill",x+2,y+2,w-4,h-4,5)
-GoldCompat.setUIColor("trim",0.39,0.69,0.70,0.96)
-G.setLineWidth(1.4)
-roundedRect("line",x,y,w,h,6)
-
-GoldCompat.setUIColor("surface",0.07,0.25,0.31,0.90)
-roundedRect("fill",x+4,y+4,w-8,12,3)
-
-
-for r=1,visible do
-local idx=first+r-1
-if idx<=count then
-local yy=y+20+(r-1)*rowH
-if idx==index then
-GoldCompat.setUIColor("selection",0.11,0.28,0.38,1)
-roundedRect("fill",x+4,yy-1,w-8,rowH-1,2)
-GoldCompat.setUIColor("accent",1.00,0.36,0.16,1)
-G.rectangle("fill",x+4,yy-1,1.5,rowH-1)
-end
-end
-end
-G.pop()
-
-finalText("COLOSSEUM UI",x+8,y+6,4.2,{0.95,1.00,0.98,1},ox,oy,sc)
-
-for r=1,visible do
-local idx=first+r-1
-local row=rows[idx]
-if row then
-local yy=y+20+(r-1)*rowH
-local selected=idx==index
-local label=tostring(row.label or row.name or "")
-local value=DexUI.optionDisplay(row)
-
-finalTextFitted(label,x+8,yy+1,2.85,1.75,
-selected and {1,1,1,1} or {0.84,0.94,0.92,1},
-ox,oy,sc,"left",49,rowH-2)
-
-if value and tostring(value)~="" then
-finalTextFitted(tostring(value),x+59,yy+1,2.65,1.55,
-selected and {1,1,1,1} or {0.49,0.78,0.80,1},
-ox,oy,sc,"right",45,rowH-2)
-end
-end
+GoldCompat.sharedMenus().start(game,{__gen3uiUISettings=true,title=title,items=rows,index=index,
+maxVisible=visible,scroll=math.max(0,math.min(index-4,count-visible)),footer=footer})
 end
 
-if first>1 then
-finalText("▲",x+w-10,y+18,2.2,
-{0.32,0.32,0.29,1},ox,oy,sc)
+function GoldCompat.drawGoldUISettings(state)
+local rows={}
+for i,row in ipairs(state.rows or {}) do
+rows[i]={label=tostring(row.label or row.name or ""),value=tostring(DexUI.optionDisplay(row) or "")}
 end
-if first+visible-1<count then
-finalText("▼",x+w-10,y+h-12,2.2,
-{0.32,0.32,0.29,1},ox,oy,sc)
+GoldCompat.drawSettingsList(state.game,"UI OPTIONS",rows,state.index,"A: CHANGE   B: BACK")
 end
-
-finalText("A: CHANGE   B: BACK",x+8,y+h-6,2.15,
-{0.62,0.82,0.82,1},ox,oy,sc)
-end
-
 
 screenFeatureEnabled=function(key)
 return featureEnabled(key)
@@ -20150,436 +11969,34 @@ return method(self,...)
 end
 end
 
-
-local function gen1HangingFrame(x,y,w,h,title)
-local g=love.graphics
-local ox,oy,sc=finalCanvas()
-g.push("all")
-g.translate(ox,oy)
-g.scale(sc,sc)
-
-g.setColor(0.01,0.02,0.03,0.34)
-roundedRect("fill",x+2,y+3,w,h,6)
-GoldCompat.setUIColor("surface",0.025,0.09,0.12,0.84)
-roundedRect("fill",x,y,w,h,6)
-GoldCompat.setUIColor("surface",0.04,0.16,0.20,0.74)
-roundedRect("fill",x+2,y+2,w-4,h-4,5)
-GoldCompat.setUIColor("trim",0.39,0.69,0.70,0.96)
-g.setLineWidth(1.4)
-roundedRect("line",x,y,w,h,6)
-
-GoldCompat.setUIColor("surface",0.07,0.25,0.31,0.90)
-roundedRect("fill",x+4,y+4,w-8,12,3)
-g.pop()
-
-finalText(title,x+8,y+6,4.3,{0.95,1.00,0.98,1},ox,oy,sc)
-return ox,oy,sc
-end
-
-function GoldCompat.gen1ManagerRows(manager)
-if manager.screen=="options" then
-return manager.optionRows or {}
-end
-if type(manager.rowsForScreen)=="function" then
-local ok,rows=pcall(manager.rowsForScreen,manager)
-if ok and type(rows)=="table" then return rows end
-end
-return manager.mods or {}
-end
-
 function GoldCompat.drawGen1OptionsHanging(menu)
-local rows=GoldCompat.optionsPresentationRows(menu)
-local total=#rows
-if total<=0 then return end
-
-
-
-local index=math.max(1,math.min(total,tonumber(menu and menu.index) or 1))
-local visible=math.min(7,total)
-local first=math.max(1,math.min(index-2,math.max(1,total-visible+1)))
-
-local rowH=12
-local w=108
-local h=22+visible*rowH+10
-local x=48
-local y=math.max(4,math.floor((144-h)/2))
-local ox,oy,sc=gen1HangingFrame(x,y,w,h,"OPTIONS")
-local g=love.graphics
-
-for r=1,visible do
-local idx=first+r-1
-if idx<=total then
-local row=rows[idx]
-local yy=y+19+(r-1)*rowH
-local selected=idx==index
-local isBack=type(row)=="table" and
-(row.cancel==true or row.id=="cancel" or row.__gen3uiSyntheticBack)
-
-if selected then
-g.push("all"); g.translate(ox,oy); g.scale(sc,sc)
-GoldCompat.setUIColor("selection",0.11,0.28,0.38,1)
-roundedRect("fill",x+4,yy-1,w-8,rowH-1,2)
-
-
-
-GoldCompat.setUIColor("accent",1.00,0.36,0.16,1)
-g.rectangle("fill",x+4,yy-1,1.5,rowH-1)
-g.pop()
+local rows={}
+for i,row in ipairs(GoldCompat.optionsPresentationRows(menu)) do
+local back=row.cancel==true or row.id=="cancel"
+local label=type(row.label)=="function" and row.label() or row.label
+rows[i]={label=back and "BACK" or tostring(label or ""),
+value=back and "" or tostring(GoldCompat.goldOptionValue(menu,row) or "")}
 end
-
-local label=isBack and tostring(row and row.label or "BACK") or tostring(row and row.label or "")
-local value=""
-if row and not isBack then
-value=tostring(GoldCompat.goldOptionValue(menu,row) or "")
-end
-
-
-
-
-
-finalTextFitted(label,x+8,yy+1,3.0,1.75,
-selected and {1,1,1,1} or {0.84,0.94,0.92,1},
-ox,oy,sc,"left",49,rowH-2)
-if value~="" then
-finalTextFitted(value,x+59,yy+1,2.85,1.55,
-selected and {1,1,1,1} or {0.49,0.78,0.80,1},
-ox,oy,sc,"right",45,rowH-2)
-elseif row and row.group then
-finalText(">",x+w-11,yy+1,2.6,
-selected and {1,1,1,1} or {0.49,0.78,0.80,1},
-ox,oy,sc,"left",7)
+-- A group's page takes the name of the row that opened it.
+local title="OPTION"
+local states=menu.sub and menu.game.stack.states or {}
+for i=2,#states do
+if states[i]==menu then
+local parent=states[i-1]
+local opener=(parent.view or parent.rows or {})[parent.index or 0]
+if opener and opener.group then title=tostring(opener.label) end
 end
 end
-end
-
-if first>1 then
-finalText("▲",x+w-10,y+18,2.2,
-{0.32,0.32,0.29,1},ox,oy,sc)
-end
-if first+visible-1<total then
-finalText("▼",x+w-10,y+h-12,2.2,
-{0.32,0.32,0.29,1},ox,oy,sc)
-end
-
-finalText("LEFT / RIGHT: CHANGE   A: SELECT   B: BACK",
-x+7,y+h-6,2.15,{0.62,0.82,0.82,1},ox,oy,sc,"left",w-14)
+GoldCompat.drawSettingsList(menu.game,title,rows,menu.index,"LEFT / RIGHT: CHANGE   A: SELECT   B: BACK")
 end
 
 function GoldCompat.drawGen1ModManagerHanging(manager)
-local rows=GoldCompat.gen1ManagerRows(manager)
-local cursor=math.max(1,manager.cursor or 1)
-local visible=math.min(7,math.max(1,#rows))
-local first
-
-if manager.screen=="options" then
-first=math.max(1,(manager.scroll or 0)+1)
-else
-first=math.max(1,manager.scroll or 1)
+local G=love.graphics
+G.push("all");G.origin();G.setScissor();G.setShader()
+local ok,err=pcall(modRef.exports.modManagerView.draw,manager,G.getDimensions())
+G.pop()
+if not ok then error(err,0) end
 end
-if cursor<first+1 then first=math.max(1,cursor-1) end
-if cursor>first+visible-2 then first=math.max(1,cursor-visible+2) end
-first=math.min(first,math.max(1,#rows-visible+1))
-
-local rowH=11
-local w=112
-local h=34+visible*rowH+12
-local x=44
-local y=math.max(4,math.floor((144-h)/2))
-local ox,oy,sc=gen1HangingFrame(x,y,w,h,
-tostring(manager.banner or "MOD MANAGER"))
-local g=love.graphics
-
-if manager.screen=="list" then
-local tabs={"MODS","PROFILES","ERRORS"}
-for i,label in ipairs(tabs) do
-local tx=x+6+(i-1)*34
-local selected=i==(manager.tab or 1)
-g.push("all"); g.translate(ox,oy); g.scale(sc,sc)
-g.setColor(selected and 0.11 or 0.04,
-selected and 0.28 or 0.14,
-selected and 0.38 or 0.18,selected and 1 or 0.82)
-roundedRect("fill",tx,y+18,31,8,1.5)
-g.pop()
-finalText(label,tx,y+20,2.25,
-selected and {1,1,1,1} or {0.62,0.84,0.84,1},
-ox,oy,sc,"center",31)
-end
-else
-local subtitle=tostring(manager.screen or "MODS"):upper()
-finalText(subtitle,x+8,y+20,2.5,{0.57,0.83,0.84,1},ox,oy,sc)
-end
-
-local baseY=y+31
-for r=1,visible do
-local idx=first+r-1
-local row=rows[idx]
-if row then
-local yy=baseY+(r-1)*rowH
-local selected=idx==cursor and not (type(row)=="table" and row.header)
-
-if selected then
-g.push("all"); g.translate(ox,oy); g.scale(sc,sc)
-GoldCompat.setUIColor("selection",0.11,0.28,0.38,1)
-roundedRect("fill",x+4,yy-1,w-8,rowH-1,2)
-GoldCompat.setUIColor("accent",1.00,0.36,0.16,1)
-g.rectangle("fill",x+4,yy-1,1.5,rowH-1)
-g.pop()
-end
-
-local label
-if type(row)=="string" then label=row
-elseif type(row)=="table" then
-label=row.label or row.name or row.id or row.key or row.title or ""
-else label=tostring(row) end
-
-finalTextFitted(tostring(label),x+8,yy+1,
-(type(row)=="table" and row.header) and 2.55 or 2.85,1.65,
-selected and {1,1,1,1}
-or ((type(row)=="table" and row.header)
-and {0.46,0.75,0.76,1} or {0.84,0.94,0.92,1}),
-ox,oy,sc,"left",55,rowH-2)
-
-if type(row)=="table" and (row.value~=nil or row.status~=nil
-or row.key~=nil) then
-local raw=row.value~=nil and row.value or row.status
-
-
-
-if type(raw)=="function" then
-local ok,v=pcall(raw,row,manager)
-if not ok then ok,v=pcall(raw,manager) end
-if not ok then ok,v=pcall(raw) end
-raw=ok and v or nil
-end
-
-
-
-if row.key and OPTION_DEFAULTS[row.key]~=nil then
-raw=optionValue(row.key)
-end
-
-local value=""
-if type(raw)=="boolean" then
-value=raw and "ON" or "OFF"
-elseif raw~=nil and type(raw)~="function" then
-local display=row.key and TEXT_PROFILE_DISPLAY[tostring(raw)]
-value=tostring(display or raw):upper()
-end
-
-if value~="" then
-finalTextFitted(value,x+65,yy+1,2.55,1.45,
-selected and {1,1,1,1} or {0.49,0.78,0.80,1},
-ox,oy,sc,"right",40,rowH-2)
-end
-end
-end
-end
-
-if #rows==0 then
-finalText("No entries available.",x+9,y+55,2.9,
-{0.62,0.82,0.82,1},ox,oy,sc)
-end
-
-finalText("A: SELECT   B: BACK",x+8,y+h-6,2.25,
-{0.62,0.82,0.82,1},ox,oy,sc)
-end
-
-function GoldCompat.drawGen1TrainerCardHanging(card)
-local game=card and card.game
-local save=(card and (card.save or (game and game.save))) or nil
-if not save then return end
-
-local x,y,w,h=30,12,126,120
-local ox,oy,sc=gen1HangingFrame(x,y,w,h,"TRAINER CARD")
-local g=love.graphics
-
-
-
-g.push("all"); g.translate(ox,oy); g.scale(sc,sc)
-g.setColor(0.12,0.12,0.11,1)
-roundedRect("fill",x+5,y+20,47,88,3)
-roundedRect("fill",x+56,y+20,65,88,3)
-g.setColor(0.99,0.985,0.95,1)
-roundedRect("fill",x+7,y+22,43,84,2)
-roundedRect("fill",x+58,y+22,61,84,2)
-g.setColor(0.76,0.62,0.30,1)
-roundedRect("line",x+8,y+23,41,82,2)
-roundedRect("line",x+59,y+23,59,82,2)
-g.pop()
-
-
-if card.pic then
-g.push("all")
-g.origin()
-g.setColor(1,1,1,1)
-local iw,ih=card.pic:getDimensions()
-local targetH=42*sc
-local scale=targetH/math.max(1,ih)
-local dw=iw*scale
-local dx=math.floor(ox+(x+28.5)*sc-dw/2)
-local dy=math.floor(oy+(y+28)*sc)
-g.draw(card.pic,dx,dy,0,scale,scale)
-if card.picTrueColor then
-pcall(function()
-require("src.render.PaletteFX").markTrueColor(dx,dy,dw,targetH)
-end)
-end
-g.pop()
-end
-
-local player=save.player or {}
-local caught=0
-for _ in pairs(save.pokedex and save.pokedex.owned or {}) do caught=caught+1 end
-local t=math.floor(save.playTime or 0)
-local badgeCount=0
-pcall(function()
-badgeCount=require("src.inventory.Badges").count(game.data,save)
-end)
-
-finalText(tostring(player.name or "RED"),x+11,y+72,4.0,
-{0.06,0.06,0.06,1},ox,oy,sc)
-finalText("TRAINER ID",x+11,y+82,2.4,
-{0.36,0.36,0.32,1},ox,oy,sc)
-finalText(("%05d"):format(tonumber(player.id) or 0),x+11,y+89,3.0,
-{0.06,0.06,0.06,1},ox,oy,sc)
-finalText("MONEY",x+11,y+98,2.4,
-{0.36,0.36,0.32,1},ox,oy,sc)
-finalText(("$%d"):format(tonumber(save.money) or 0),x+29,y+98,2.8,
-{0.06,0.06,0.06,1},ox,oy,sc,"right",16)
-
-local rx=x+63
-finalText("POKéDEX",rx,y+29,2.5,{0.36,0.36,0.32,1},ox,oy,sc)
-finalText(tostring(caught).." CAUGHT",rx,y+37,3.1,
-{0.06,0.06,0.06,1},ox,oy,sc)
-finalText("PLAY TIME",rx,y+49,2.5,{0.36,0.36,0.32,1},ox,oy,sc)
-finalText(("%d:%02d"):format(math.floor(t/3600),math.floor(t/60)%60),
-rx,y+57,3.1,{0.06,0.06,0.06,1},ox,oy,sc)
-finalText("BADGES",rx,y+69,2.5,{0.36,0.36,0.32,1},ox,oy,sc)
-finalText(tostring(badgeCount).." / 8",rx,y+77,3.1,
-{0.06,0.06,0.06,1},ox,oy,sc)
-
-local okBadges,Badges=pcall(require,"src.inventory.Badges")
-local defs=okBadges and game and Badges.list(game.data) or {}
-if card.badges and card.faces and okBadges then
-for i=1,math.min(8,#defs) do
-local col=(i-1)%4
-local row=math.floor((i-1)/4)
-local bx=x+62+col*13
-local by=y+84+row*10
-local owned=save.inventory and save.inventory[Badges.itemFor(defs[i])]
-local sheet=owned and card.badges or card.faces
-local q=sheet and sheet.quads and sheet.quads[i-1]
-if q then
-g.push("all"); g.origin()
-g.setColor(1,1,1,owned and 1 or 0.38)
-g.draw(sheet.img,q,
-math.floor(ox+bx*sc),math.floor(oy+by*sc),0,0.48*sc,0.48*sc)
-g.pop()
-end
-end
-end
-
-finalText("B: BACK",x+8,y+h-6,2.25,
-{0.32,0.32,0.29,1},ox,oy,sc)
-end
-
-
-
-
-
-function GoldCompat.drawGen2TrainerCardHanging(card)
-local save=card and card.save or {}
-local player=save.player or {}
-local page=card and card.page or 1
-
-local x,y,w,h=30,12,126,120
-local ox,oy,sc=gen1HangingFrame(x,y,w,h,
-page==1 and "TRAINER CARD"
-or (page==2 and "JOHTO BADGES" or "KANTO BADGES"))
-local g=love.graphics
-
-g.push("all"); g.translate(ox,oy); g.scale(sc,sc)
-g.setColor(0.12,0.12,0.11,1)
-roundedRect("fill",x+5,y+20,47,88,3)
-roundedRect("fill",x+56,y+20,65,88,3)
-g.setColor(0.99,0.985,0.95,1)
-roundedRect("fill",x+7,y+22,43,84,2)
-roundedRect("fill",x+58,y+22,61,84,2)
-g.setColor(0.76,0.62,0.30,1)
-roundedRect("line",x+8,y+23,41,82,2)
-roundedRect("line",x+59,y+23,59,82,2)
-g.pop()
-
-local canvas=GoldCompat.drawNativeTrainerCanvas(card)
-if canvas then
-g.push("all")
-g.origin()
-g.setColor(1,1,1,1)
-if page==1 then
-local q=g.newQuad(112,8,40,56,160,144)
-local shader=GoldCompat.trainerPortraitShader()
-if shader then g.setShader(shader) end
-g.draw(canvas,q,ox+(x+10)*sc,oy+(y+27)*sc,0,0.62*sc,0.62*sc)
-g.setShader()
-else
-local q=g.newQuad(8,76,144,64,160,144)
-g.draw(canvas,q,ox+(x+61)*sc,oy+(y+37)*sc,0,0.39*sc,0.39*sc)
-end
-g.pop()
-end
-
-if page==1 then
-finalText(tostring(player.name or "GOLD"),x+11,y+72,4.0,
-{0.06,0.06,0.06,1},ox,oy,sc)
-finalText("TRAINER ID",x+11,y+82,2.4,
-{0.36,0.36,0.32,1},ox,oy,sc)
-finalText(("%05d"):format(tonumber(player.id) or 0),x+11,y+89,3.0,
-{0.06,0.06,0.06,1},ox,oy,sc)
-finalText("MONEY",x+11,y+98,2.4,
-{0.36,0.36,0.32,1},ox,oy,sc)
-finalText(("¥%d"):format(tonumber(player.money) or 0),x+28,y+98,2.8,
-{0.06,0.06,0.06,1},ox,oy,sc,"right",17)
-
-local caught=card.caughtCount and card:caughtCount() or 0
-local seen=GoldCompat.countTruthy((save.pokedex or {}).seen)
-local t=save.playTime or {}
-local badges=GoldCompat.countTruthy(player.badges)
-local owned=GoldCompat.trainerOwnedCount(save)
-local trades=GoldCompat.countTruthy(save.tradeFlags)
-local league=(save.hallOfFame and tonumber(save.hallOfFame.count)) or 0
-local rx=x+63
-
-finalText("POKéDEX",rx,y+29,2.5,{0.36,0.36,0.32,1},ox,oy,sc)
-finalText(("%d SEEN / %d CAUGHT"):format(seen,caught),
-rx,y+37,2.6,{0.06,0.06,0.06,1},ox,oy,sc,"left",51)
-finalText("PLAY TIME",rx,y+49,2.5,{0.36,0.36,0.32,1},ox,oy,sc)
-finalText(("%d:%02d"):format(t.hours or 0,t.minutes or 0),
-rx,y+57,3.1,{0.06,0.06,0.06,1},ox,oy,sc)
-finalText("JOHTO BADGES",rx,y+69,2.4,{0.36,0.36,0.32,1},ox,oy,sc)
-finalText(("%d / 8"):format(badges),rx,y+77,3.1,
-{0.06,0.06,0.06,1},ox,oy,sc)
-
-
-finalText("OWNED "..tostring(owned),rx,y+85,2.35,
-{0.28,0.28,0.25,1},ox,oy,sc)
-finalText("TRADES "..tostring(trades),rx,y+92,2.35,
-{0.28,0.28,0.25,1},ox,oy,sc)
-finalText("LEAGUE "..tostring(league),rx,y+99,2.35,
-{0.28,0.28,0.25,1},ox,oy,sc)
-else
-local ownedBadges=page==2 and (player.badges or {}) or (player.kantoBadges or {})
-local count=GoldCompat.countTruthy(ownedBadges)
-finalText(("%d / 8 EARNED"):format(count),x+64,y+29,3.0,
-{0.06,0.06,0.06,1},ox,oy,sc)
-finalText("LEFT / RIGHT: PAGE",x+64,y+103,2.3,
-{0.30,0.30,0.27,1},ox,oy,sc)
-end
-
-finalText("B: BACK",x+8,y+h-6,2.25,
-{0.32,0.32,0.29,1},ox,oy,sc)
-end
-
-
 
 function GoldCompat.trainerMetric(root,...)
 for i=1,select("#",...) do
@@ -20646,9 +12063,6 @@ if not card then return nil end
 if card.__colosseumResolvedPlayerPic~=nil then
 return card.__colosseumResolvedPlayerPic or nil
 end
-
-
-
 
 local game=card.game
 local ok,img,trueColor=pcall(function()
@@ -20721,8 +12135,6 @@ pcall(shader.send,shader,"lightTone",tone(2,{218,154,112}))
 pcall(shader.send,shader,"midTone",tone(3,{126,76,62}))
 pcall(shader.send,shader,"darkTone",tone(4,{15,20,18}))
 
-
-
 local scale=math.min(w*0.94/40,h*0.94/56)*sc
 local dx=ox+(x+w*0.5)*sc-20*scale
 local dy=oy+(y+h*0.97)*sc-56*scale
@@ -20740,9 +12152,31 @@ G.setShader(); G.pop()
 return true
 end
 
+-- A Game Boy trainer picture is grey until the game's own player palette is on it.
+function GoldCompat.withPlayerColors(card,gen2,draw)
+local game=card.game
+if card.__colosseumResolvedPlayerPicTrueColor or not (game and game.data) then return draw() end
+if gen2 then
+local okP,Palettes=pcall(require,"src.world.gen2.Palettes")
+local okG,GbcPalette=pcall(require,"src.render.GbcPalette")
+local player=game.save and game.save.player or {}
+local ok,colors=false,nil
+if okP and okG and GbcPalette.available() then
+ok,colors=pcall(Palettes.trainerColors,game.data.gen2Palettes,player.gender=="female" and "FALKNER" or "CAL")
+end
+if ok and colors then return GbcPalette.with(colors,draw) end
+return draw()
+end
+local FX=require("src.render.PaletteFX")
+local ok,zones=pcall(FX.wholeNamed,game.data,"MEWMON")
+local colors=ok and zones and zones[1] and zones[1].colors
+local shader=colors and FX.shader()
+if not shader then return draw() end
+love.graphics.setShader(shader);FX.sendColors(shader,colors);draw();love.graphics.setShader()
+end
+
 function GoldCompat.drawColosseumTrainerPortrait(card,gen2,ox,oy,sc,x,y,w,h)
 local G=love.graphics
-
 
 local resolvedPic=GoldCompat.resolvedTrainerCardPic(card)
 if resolvedPic and type(resolvedPic.getDimensions)=="function" then
@@ -20760,7 +12194,7 @@ local vw,vh=math.max(1,x1-x0+1),math.max(1,y1-y0+1)
 local scale=math.min(w*0.94*sc/vw,h*0.94*sc/vh)
 local dx=ox+(x+w*0.5)*sc-(x0+x1+1)*0.5*scale
 local dy=oy+(y+h*0.97)*sc-(y1+1)*scale
-G.draw(resolvedPic,dx,dy,0,scale,scale)
+GoldCompat.withPlayerColors(card,gen2,function() G.draw(resolvedPic,dx,dy,0,scale,scale) end)
 if card.__colosseumResolvedPlayerPicTrueColor then pcall(function()
 require("src.render.PaletteFX").markTrueColor(dx,dy,iw*scale,ih*scale)
 end) end
@@ -20826,24 +12260,6 @@ GoldCompat.GEN2_KANTO_BADGE_DISPLAY=GoldCompat.GEN2_KANTO_BADGE_DISPLAY or {
 "BOULDER","CASCADE","THUNDER","RAINBOW","SOUL","MARSH","VOLCANO","EARTH",
 }
 
-GoldCompat.__kantoBadgeRender=GoldCompat.__kantoBadgeRender or false
-function GoldCompat.kantoBadgeRenderSheet()
-if GoldCompat.__kantoBadgeRender ~= false then
-return GoldCompat.__kantoBadgeRender or nil
-end
-GoldCompat.__kantoBadgeRender=nil
-local ok,img=pcall(love.graphics.newImage,
-Assets.resolve("assets/generated/trainer_card/badges.png"))
-if ok and img then
-if img.setFilter then pcall(img.setFilter,img,"nearest","nearest") end
-GoldCompat.__kantoBadgeRender=img
-end
-return GoldCompat.__kantoBadgeRender
-end
-
-
-
-
 function GoldCompat.drawJohtoBadgeRender(card,name,x,y,size,owned)
 local list=card and card.gfx and card.gfx.badgeOam
 local sheet=card and card.badges
@@ -20881,9 +12297,6 @@ end
 body()
 return true
 end
-
-
-
 
 function GoldCompat.drawKantoBadgeGlyph(index,x,y,size,owned,locked)
 local G=love.graphics
@@ -20926,8 +12339,8 @@ G.setColor(0.02,0.07,0.05,math.min(0.95,alpha+0.25))
 G.rectangle("line",x+s*.06,y+s*.06,s*.88,s*.88,1.5,1.5)
 end
 
-function GoldCompat.drawKantoBadgeRender(index,x,y,size,owned,locked)
-local img=GoldCompat.kantoBadgeRenderSheet()
+function GoldCompat.drawKantoBadgeRender(card,index,x,y,size,owned,locked)
+local img=type(card)=="table" and type(card.badges)=="table" and card.badges.img
 if not img then
 GoldCompat.drawKantoBadgeGlyph(index,x,y,size,owned,locked)
 return true
@@ -20952,245 +12365,79 @@ G.draw(img,q,x,y,0,scale,scale)
 return true
 end
 
-function GoldCompat.drawColosseumTrainerCardNative(card,gen2)
-local career=GoldCompat.trainerCareer(card,gen2)
-local save,player=career.save,career.player
-local page=gen2 and (tonumber(card.page) or 1)
-or (tonumber(card.__colosseumPage) or 1)
-page=math.max(1,math.min(3,page))
-local ox,oy,sc=finalCanvas()
-local G=love.graphics
-local x,y,w,h=7,6,146,131
-local playerName=tostring(player.name or save.name or (gen2 and "GOLD" or "RED"))
-local labels={"PROFILE","RECORDS","BADGES"}
-
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-
-
-
-G.setColor(0.01,0.02,0.02,0.42)
-roundedRect("fill",x+2,y+3,w,h,5)
-G.setColor(0.16,0.19,0.18,0.96)
-roundedRect("fill",x,y,w,h,5)
-G.setColor(0.38,0.42,0.39,0.95)
-roundedRect("line",x,y,w,h,5)
-G.setColor(0.08,0.10,0.095,0.98)
-G.rectangle("fill",x+3,y+3,w-6,17)
-G.setColor(0.36,0.42,0.39,0.94)
-G.rectangle("fill",x+4,y+20,w-8,2)
-
-
-G.setColor(0.005,0.075,0.035,0.86)
-G.rectangle("fill",x+3,y+23,w-6,91)
-for sy=y+25,y+112,2 do
-G.setColor(0.06,0.42,0.18,0.16)
-G.rectangle("fill",x+4,sy,w-8,0.55)
+GoldCompat.GEN1_BADGES={"BOULDER","CASCADE","THUNDER","RAINBOW","SOUL","MARSH","VOLCANO","EARTH"}
+function GoldCompat.trainerBadgeGroups(card,gen2,career)
+local groups={}
+local function group(title,names,ownedAt,paint,count)
+local cells={}
+for i,name in ipairs(names) do
+local owned=ownedAt(i,name)
+cells[i]={owned=owned,label=name,always=true,draw=function(c,x,y,w,h)
+local px,py,pw,ph=c.rect(x,y,w,h);local size=math.min(pw,ph)
+love.graphics.push("all")
+paint(i,name,px+(pw-size)/2,py+(ph-size)/2,size,owned)
+love.graphics.pop()
+end}
 end
-
-
-G.setColor(0.10,0.13,0.12,0.96)
-G.polygon("fill",x+5,y+27,x+38,y+27,x+42,y+31,
-x+42,y+107,x+38,y+111,x+5,y+111)
-G.setColor(0.34,0.40,0.37,0.95)
-G.line(x+42,y+31,x+42,y+107)
-
-
-G.setColor(0.005,0.025,0.018,0.86)
-G.polygon("fill",x+46,y+27,x+138,y+27,x+141,y+30,
-x+141,y+108,x+138,y+111,x+46,y+111,x+43,y+108,x+43,y+30)
-G.setColor(0.16,0.48,0.28,0.78)
-G.line(x+46,y+28,x+138,y+28)
-G.line(x+46,y+110,x+138,y+110)
-G.setColor(0.035,0.06,0.05,0.98)
-G.rectangle("fill",x+3,y+116,w-6,11)
-G.setColor(0.25,0.31,0.29,0.95)
-G.line(x+3,y+116,x+w-3,y+116)
-
-
-for _,bolt in ipairs({{x+5,y+5},{x+w-5,y+5},{x+5,y+h-5},{x+w-5,y+h-5}}) do
-G.setColor(0.04,0.05,0.05,1); G.circle("fill",bolt[1],bolt[2],1.6)
-G.setColor(0.55,0.59,0.55,1); G.circle("line",bolt[1],bolt[2],1.2)
+groups[#groups+1]={title=title,count=count,cells=cells}
 end
-
-
-for i=1,3 do
-local yy=y+39+(i-1)*22
-if i==page then
-G.setColor(0.20,1.00,0.38,1)
-G.polygon("fill",x+13,yy+3,x+8,yy,x+8,yy+6)
-G.rectangle("fill",x+15,yy+8,21,1)
-end
-end
-G.pop()
-
-finalText(playerName,x+10,y+8,4.0,{0.30,1.00,0.42,1},ox,oy,sc,"left",77)
-finalText("PLAYER DATA",x+86,y+9,2.0,{0.68,0.82,0.72,1},ox,oy,sc)
-finalText("B  CANCEL",x+113,y+8,2.2,{0.95,0.98,0.94,1},ox,oy,sc)
-for i,label in ipairs(labels) do
-finalText(label,x+16,y+38+(i-1)*22,2.55,
-i==page and {0.40,1.00,0.52,1} or {0.66,0.82,0.70,1},
-ox,oy,sc,"left",23)
-end
-
-if page==1 then
-finalText("PROFILE",x+49,y+31,3.25,{0.34,1.00,0.46,1},ox,oy,sc)
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-G.setColor(0.12,0.16,0.14,0.98); G.rectangle("fill",x+49,y+40,31,38)
-G.setColor(0.45,0.50,0.46,1); G.rectangle("line",x+49,y+40,31,38)
-G.pop()
-GoldCompat.drawColosseumTrainerPortrait(card,gen2,ox,oy,sc,x+51,y+42,27,34)
-finalText(playerName,x+84,y+42,3.5,{0.32,1.00,0.44,1},ox,oy,sc,"left",51)
-finalText("ID No. "..("%05d"):format(tonumber(player.id) or 0),x+84,y+52,2.35,
-{0.94,0.98,0.94,1},ox,oy,sc,"left",51)
-local money=tonumber(gen2 and player.money or save.money) or 0
-finalText((gen2 and "¥" or "$")..tostring(money),x+84,y+63,2.8,
-{0.94,0.98,0.94,1},ox,oy,sc,"left",51)
-local play
-if type(save.playTime)=="table" then
-play=("%d:%02d"):format(save.playTime.hours or 0,save.playTime.minutes or 0)
-else
-local seconds=math.floor(tonumber(save.playTime) or 0)
-play=("%d:%02d"):format(math.floor(seconds/3600),math.floor(seconds/60)%60)
-end
-finalText("POKéMON CAUGHT",x+51,y+84,1.95,{0.40,0.86,0.53,1},ox,oy,sc)
-finalText(tostring(career.caught),x+91,y+84,2.55,{0.96,0.98,0.95,1},ox,oy,sc)
-finalText("BADGES",x+51,y+94,1.95,{0.40,0.86,0.53,1},ox,oy,sc)
-finalText(tostring(career.badges),x+91,y+94,2.55,{0.96,0.98,0.95,1},ox,oy,sc)
-finalText("PLAY TIME",x+105,y+84,1.95,{0.40,0.86,0.53,1},ox,oy,sc)
-finalText(play,x+105,y+94,2.55,{0.96,0.98,0.95,1},ox,oy,sc)
-elseif page==2 then
-finalText("RECORDS",x+49,y+31,3.25,{0.34,1.00,0.46,1},ox,oy,sc)
-local play
-if type(save.playTime)=="table" then
-play=("%d:%02d"):format(save.playTime.hours or 0,save.playTime.minutes or 0)
-else
-local seconds=math.floor(tonumber(save.playTime) or 0)
-play=("%d:%02d"):format(math.floor(seconds/3600),math.floor(seconds/60)%60)
-end
-local rows={
-{"BATTLES WON",career.wins},{"POKéMON FAINTED",career.fainted},
-{"LEAGUE CLEARS",career.league},{"POKéMON CAUGHT",career.caught},
-{"BADGES",career.badges},{"PLAY TIME",play},
-}
-for i,row in ipairs(rows) do
-local col=(i-1)%2
-local rr=math.floor((i-1)/2)
-local rx=x+49+col*45
-local ry=y+42+rr*22
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-G.setColor(0.01,0.055,0.03,0.86); G.rectangle("fill",rx,ry,41,18)
-G.setColor(0.11,0.34,0.19,0.9); G.rectangle("line",rx,ry,41,18)
-G.pop()
-finalText(row[1],rx+3,ry+3,1.75,{0.39,0.87,0.51,1},ox,oy,sc,"left",35)
-finalText(row[2]==nil and "--" or tostring(row[2]),rx+3,ry+9,3.0,
-{0.96,0.99,0.95,1},ox,oy,sc,"right",35)
-end
-else
-finalText("BADGES",x+49,y+31,3.25,{0.34,1.00,0.46,1},ox,oy,sc)
+local player=career.player
 if gen2 then
-
-
-
-
-local regions={
-{label="JOHTO",set=player.badges or {},names=GoldCompat.GEN2_JOHTO_BADGE_DISPLAY},
-{label="KANTO",set=player.kantoBadges or {},names=GoldCompat.GEN2_KANTO_BADGE_DISPLAY},
-}
-local flags=save.flags or {}
-local kantoUnlocked=flags.HALL_OF_FAME==true
-or GoldCompat.trainerBadgeCount(player.kantoBadges or {})>0
-for regionIndex,region in ipairs(regions) do
-local ry=y+41+(regionIndex-1)*34
-local locked=(regionIndex==2 and not kantoUnlocked)
-finalText(region.label,x+50,ry,2.1,{0.42,0.90,0.55,1},ox,oy,sc)
-if locked then
-finalText("LOCKED",x+116,ry,1.75,{0.48,0.62,0.54,1},ox,oy,sc,"right",22)
-else
-finalText(tostring(GoldCompat.trainerBadgeCount(region.set)).." / 8",
-x+116,ry,2.1,{0.92,0.98,0.93,1},ox,oy,sc,"right",22)
+local johto,kanto=player.badges or {},player.kantoBadges or {}
+local function medal(x,y,size,owned,color)
+GoldCompat.drawTrainerBadgeMedal(x+size/2,y+size/2,size*.4,owned,color)
 end
-
-for i,name in ipairs(region.names) do
-local col=(i-1)%4
-local row=math.floor((i-1)/4)
-local bx=x+53+col*21.5
-local by=ry+7+row*11
-local owned=GoldCompat.trainerBadgeOwned(region.set,i,name)
-G.push("all"); G.origin()
-local px=ox+bx*sc
-local py=oy+by*sc
-local badgeSize=9.5*sc
-local drew
-if regionIndex==1 then
-drew=GoldCompat.drawJohtoBadgeRender(card,name,px,py,badgeSize,owned)
-else
-drew=GoldCompat.drawKantoBadgeRender(i,px,py,badgeSize,owned,locked)
+group("JOHTO BADGES",GoldCompat.GEN2_JOHTO_BADGE_DISPLAY,
+function(i,name) return GoldCompat.trainerBadgeOwned(johto,i,name) end,
+function(i,name,x,y,size,owned)
+if not GoldCompat.drawJohtoBadgeRender(card,name,x,y,size,owned) then medal(x,y,size,owned,{0.30,0.85,0.52}) end
+end,GoldCompat.trainerBadgeCount(johto).." / 8")
+local kantoCount=GoldCompat.trainerBadgeCount(kanto)
+local locked=not ((career.save.flags or {}).HALL_OF_FAME==true or kantoCount>0)
+group("KANTO BADGES",GoldCompat.GEN2_KANTO_BADGE_DISPLAY,
+function(i,name) return GoldCompat.trainerBadgeOwned(kanto,i,name) end,
+function(i,_,x,y,size,owned) GoldCompat.drawKantoBadgeRender(card,i,x,y,size,owned,locked) end,
+locked and "LOCKED" or kantoCount.." / 8")
+return groups
 end
-if not drew then
-G.translate(ox,oy); G.scale(sc,sc)
-GoldCompat.drawTrainerBadgeMedal(bx+4.7,by+4.7,3.5,owned,
-regionIndex==1 and {0.30,0.85,0.52} or {0.82,0.64,0.22})
-end
-G.pop()
-end
-end
-else
-local names={"BOULDER","CASCADE","THUNDER","RAINBOW",
-"SOUL","MARSH","VOLCANO","EARTH"}
-local defs={}
-local Badges
-pcall(function()
-Badges=require("src.inventory.Badges")
-defs=Badges.list(card.game.data) or {}
-end)
-finalText(tostring(career.badges).." / 8 EARNED",x+91,y+32,2.3,
-{0.92,0.98,0.93,1},ox,oy,sc,"right",43)
-for i=1,8 do
-local col=(i-1)%4
-local rr=math.floor((i-1)/4)
-local bx=x+52+col*22
-local by=y+47+rr*30
-local def=defs[i]
-local name=tostring((def and def.name) or names[i])
-local owned=false
-if Badges and def and save.inventory then
-local ok,item=pcall(Badges.itemFor,def)
-local value=ok and save.inventory[item] or nil
-owned=value~=nil and value~=false and value~=0
-end
-
-
+local ok,Badges=pcall(require,"src.inventory.Badges")
+local listed,defs=false,{}
+if ok then listed,defs=pcall(Badges.list,card.game.data) end
+defs=listed and defs or {}
+local names={}
+for i=1,8 do names[i]=tostring(defs[i] and defs[i].name or GoldCompat.GEN1_BADGES[i]):upper():gsub("%s*BADGE$","") end
+local inventory=career.save.inventory or {}
+group("KANTO BADGES",names,function(i)
+if not defs[i] then return false end
+local found,item=pcall(Badges.itemFor,defs[i])
+local value=found and inventory[item] or nil
+return value~=nil and value~=false and value~=0
+end,function(i,_,x,y,size,owned)
 local sheet=owned and card.badges or card.faces
-local q=sheet and sheet.quads and sheet.quads[i-1]
-if sheet and sheet.img and q then
-G.push("all"); G.origin(); G.setColor(1,1,1,owned and 1 or 0.50)
-G.draw(sheet.img,q,ox+(bx+1)*sc,oy+(by+1)*sc,0,0.72*sc,0.72*sc)
-G.pop()
-else
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-GoldCompat.drawTrainerBadgeMedal(bx+8,by+8,6,owned,
-{0.36+col*0.10,0.76-rr*0.12,0.38+rr*0.20})
-G.pop()
+local quad=sheet and sheet.quads and sheet.quads[i-1]
+if not (sheet and sheet.img and quad) then
+return GoldCompat.drawTrainerBadgeMedal(x+size/2,y+size/2,size*.4,owned,{0.82,0.64,0.22})
 end
-local short=name:upper():sub(1,7)
-finalText(short,bx,by+18,1.55,owned and {0.88,0.98,0.89,1}
-or {0.38,0.50,0.42,1},ox,oy,sc,"center",17)
+local _,_,qw,qh=quad:getViewport()
+love.graphics.setColor(1,1,1,owned and 1 or .55)
+love.graphics.draw(sheet.img,quad,x,y,0,size/qw,size/qh)
+end,tostring(career.badges).." / 8")
+return groups
 end
+-- The card turns over like Emerald's: A turns it, B closes the front.
+function GoldCompat.trainerCardInput(card,key)
+local input=card.game and card.game.input
+if not input then return false end
+local page=tonumber(card[key]) or 1
+local turn=input:wasPressed("left") or input:wasPressed("right") or input:wasPressed("up") or input:wasPressed("down")
+if page==1 then turn=turn or input:wasPressed("a") else turn=turn or input:wasPressed("b") end
+if not turn then return false end
+card[key]=page==1 and 2 or 1
+pcall(function() require("src.core.Sound").play(card.game.data,"Press_AB") end)
+return true
 end
-end
-
-finalText("↑/↓  SELECT PAGE",x+8,y+119,2.15,{0.42,0.95,0.56,1},ox,oy,sc)
-finalText("B  BACK",x+116,y+119,2.15,{0.78,0.88,0.80,1},ox,oy,sc)
-end
-
-
-
-GoldCompat.drawGen1TrainerCardHanging=function(card)
-return GoldCompat.drawColosseumTrainerCardNative(card,false)
-end
-GoldCompat.drawGen2TrainerCardHanging=function(card)
-return GoldCompat.drawColosseumTrainerCardNative(card,true)
-end
+function GoldCompat.drawGen1TrainerCardHanging(card) return GoldCompat.recordsView.card(card,false) end
+function GoldCompat.drawGen2TrainerCardHanging(card) return GoldCompat.recordsView.card(card,true) end
 
 function GoldCompat.drawGen1LevelUpBox(box)
 if not featureEnabled("revampedLevelUpUI") then return false end
@@ -21208,77 +12455,14 @@ mon.dvs or {},mon.statExp or {})
 if ok and type(v)=="table" then old=v end
 end
 
-local ox,oy,sc=finalCanvas()
-local g=love.graphics
-local x,y,w,h=52,7,58,100
-
-
-
-
-
-local sw,sh=love.graphics.getDimensions()
-local safeMargin=6
-local maxCardScale=math.min(
-(sw-safeMargin*2)/w,
-(sh-safeMargin*2)/h
-)
-if sc>maxCardScale then
-sc=maxCardScale
-ox=(sw-160*sc)*0.5
-oy=(sh-144*sc)*0.5
-end
-
-
-
-local cardTop=oy+y*sc
-local cardBottom=oy+(y+h)*sc
-if cardTop<safeMargin then
-oy=oy+(safeMargin-cardTop)
-end
-if cardBottom>sh-safeMargin then
-oy=oy-((cardBottom)-(sh-safeMargin))
-end
-
-g.push("all"); g.translate(ox,oy); g.scale(sc,sc)
-g.setColor(0.04,0.04,0.04,0.34)
-roundedRect("fill",x+2,y+2,w,h,4)
-g.setColor(0.075,0.085,0.08,0.98)
-roundedRect("fill",x,y,w,h,4)
-g.setColor(0.36,0.39,0.36,1)
-roundedRect("line",x,y,w,h,4)
-g.setColor(0.79,0.64,0.20,1)
-g.rectangle("fill",x+5,y+5,w-10,1.2)
-g.setColor(0.14,0.15,0.14,1)
-roundedRect("fill",x+6,y+19,w-12,12,2)
-g.pop()
-
-local white={0.98,0.98,0.95,1}
-local muted={0.70,0.72,0.68,1}
-finalText("LEVEL UP!",x+7,y+9,3.8,white,ox,oy,sc)
-finalText("Lv. "..tostring(level),x+w-20,y+9,2.8,
-{0.89,0.79,0.42,1},ox,oy,sc,"right",14)
-
 local name=mon.nickname or (def and def.name) or tostring(mon.species)
-finalText(name,x+9,y+22,2.9,white,ox,oy,sc,"left",w-18)
-
-local rows={{"HP","hp"},{"ATTACK","attack"},{"DEFENSE","defense"},
-{"SP. ATK","special"},{"SP. DEF","special"},{"SPEED","speed"}}
-for i,row in ipairs(rows) do
-local key=row[2]
-local value=tonumber(mon.stats[key]) or 0
-local prior=tonumber(old[key]) or value
-local d=value-prior
-local yy=y+38+(i-1)*8
-finalText(row[1],x+8,yy,2.25,muted,ox,oy,sc)
-finalText(tostring(value),x+w-20,yy,2.7,white,
-ox,oy,sc,"right",10)
-finalText((d>=0 and "+" or "")..tostring(d),x+w-8,yy,2.15,
-d>0 and {0.34,0.85,0.49,1} or muted,
-ox,oy,sc,"right",7)
+local rows={}
+for i,row in ipairs({{"HP","hp"},{"ATTACK","attack"},{"DEFENSE","defense"},
+{"SPEED","speed"},{"SPECIAL","special"}}) do
+local value=tonumber(mon.stats[row[2]]) or 0
+rows[i]={label=row[1],value=value,delta=value-(tonumber(old[row[2]]) or value)}
 end
-finalText("A  CONTINUE",x+w-27,y+h-8,1.9,muted,
-ox,oy,sc,"right",23)
-return true
+return GoldCompat.drawSharedLevelUp({name=name,level=level,rows=rows})
 end
 
 function GoldCompat.installGen1ModernScreens()
@@ -21297,7 +12481,6 @@ if type(OptionsMenu.__gen3uiOriginalNew)=="function" then
 OptionsMenu.new=function(...)
 local self=OptionsMenu.__gen3uiOriginalNew(...)
 if screenFeatureEnabled("revampedOptionsUI") then
-GoldCompat.flattenOptionsForCustomUI(self)
 self.isOpaque=false
 self.__gen3uiHangingOptions=true
 State.activeGen1Options=self
@@ -21311,7 +12494,6 @@ end
 if type(OptionsMenu.__gen3uiOriginalUpdate)=="function" then
 OptionsMenu.update=function(self,...)
 if screenFeatureEnabled("revampedOptionsUI") then
-GoldCompat.flattenOptionsForCustomUI(self)
 self.isOpaque=false
 self.__gen3uiHangingOptions=true
 end
@@ -21321,7 +12503,6 @@ end
 
 OptionsMenu.draw=function(self,...)
 if screenFeatureEnabled("revampedOptionsUI") then
-GoldCompat.flattenOptionsForCustomUI(self)
 self.__gen3uiHangingOptions=true
 self.isOpaque=false
 State.activeGen1Options=self
@@ -21379,8 +12560,6 @@ TrainerCard.__gen3uiOriginalDraw=TrainerCard.draw
 TrainerCard.__gen3uiOriginalUpdate=TrainerCard.update
 TrainerCard.__gen3uiOriginalOpaque=TrainerCard.isOpaque
 
-
-
 TrainerCard.isOpaque=false
 if type(TrainerCard.__gen3uiOriginalNew)=="function" then
 TrainerCard.new=function(...)
@@ -21400,19 +12579,7 @@ TrainerCard.update=function(self,...)
 if screenFeatureEnabled("revampedTrainerCardUI") then
 self.isOpaque=false
 self.__gen3uiHangingTrainer=true
-local input=self.game and self.game.input
-local left=input and input:wasPressed("left")
-local right=input and input:wasPressed("right")
-local up=input and input:wasPressed("up")
-local down=input and input:wasPressed("down")
-if left or right or up or down then
-local delta=(left or up) and -1 or 1
-self.__colosseumPage=((self.__colosseumPage or 1)-1+delta)%3+1
-pcall(function()
-require("src.core.Sound").play(self.game.data,"Press_AB")
-end)
-return
-end
+if GoldCompat.trainerCardInput(self,"__colosseumPage") then return end
 end
 return callOriginal(TrainerCard.__gen3uiOriginalUpdate,self,...)
 end
@@ -21439,9 +12606,6 @@ StatBox.__gen3uiModernPatched=true
 StatBox.__gen3uiOriginalDraw=StatBox.draw
 StatBox.__gen3uiOriginalNew=StatBox.new
 
-
-
-
 StatBox.draw=function(self,...)
 if screenFeatureEnabled("revampedLevelUpUI") then
 self.__gen3uiLevelUpBox=true
@@ -21461,8 +12625,6 @@ State.activeGen1LevelUpBox=nil
 end
 return callOriginal(StatBox.__gen3uiOriginalDraw,self,...)
 end
-
-
 
 if type(StatBox.__gen3uiOriginalNew)=="function" then
 StatBox.new=function(...)
@@ -21495,12 +12657,6 @@ MenuFade.__colosseumUiFadePatched=true
 MenuFade.__colosseumUiOriginalOpenWhite=MenuFade.openWhite
 MenuFade.__colosseumUiOriginalCloseWhite=MenuFade.closeWhite
 
-
-
-
-
-
-
 MenuFade.openWhite=function(id,partySize)
 if GoldCompat.gen2CustomMenuOwnsFade(id) then return nil end
 return MenuFade.__colosseumUiOriginalOpenWhite(id,partySize)
@@ -21526,8 +12682,6 @@ StartMenu.new=function(...)
 local self=StartMenu.__gen3uiOriginalNew(...)
 if featureEnabled("revampedOverworldMenus") then
 
-
-
 self.__gen3uiStart=true
 State.activeStartMenu=self
 end
@@ -21535,16 +12689,12 @@ return self
 end
 end
 
-
-
-
 StartMenu.draw=function(self,...)
 if not featureEnabled("revampedOverworldMenus") then
 self.__gen3uiStart=nil
 if State.activeStartMenu==self then State.activeStartMenu=nil end
 return callOriginal(StartMenu.__gen3uiOriginalDraw,self,...)
 end
-
 
 self.__gen3uiStart=true
 GoldCompat.prepareGoldStartMenu(self)
@@ -21575,8 +12725,6 @@ local self=SaveMenu.__gen3uiOriginalNew(...)
 if goldScreenEnabled("revampedSaveUI") then
 self.isOpaque=false
 self.__gen3uiGoldOverlayKind="save"
-
-
 
 if self.phase~="confirm" and self.phase~="overwrite" then
 self.phase="confirm"
@@ -21632,7 +12780,6 @@ if type(OptionsMenu.new)=="function" then
 OptionsMenu.new=function(...)
 local self=OptionsMenu.__gen3uiOriginalNew(...)
 if goldScreenEnabled("revampedOptionsUI") then
-GoldCompat.flattenOptionsForCustomUI(self)
 self.isOpaque=false
 self.__gen3uiGoldOverlayKind="options"
 else
@@ -21646,7 +12793,6 @@ end
 if type(OptionsMenu.__gen3uiOriginalUpdate)=="function" then
 OptionsMenu.update=function(self,...)
 if goldScreenEnabled("revampedOptionsUI") then
-GoldCompat.flattenOptionsForCustomUI(self)
 self.isOpaque=false
 self.__gen3uiGoldOverlayKind="options"
 end
@@ -21656,7 +12802,6 @@ end
 
 OptionsMenu.draw=function(self,...)
 if goldScreenEnabled("revampedOptionsUI") then
-GoldCompat.flattenOptionsForCustomUI(self)
 self.isOpaque=false
 self.__gen3uiGoldOverlayKind="options"
 return
@@ -21668,7 +12813,6 @@ end
 
 OptionsMenu.drawWidescreen=function(self,...)
 if goldScreenEnabled("revampedOptionsUI") then
-GoldCompat.flattenOptionsForCustomUI(self)
 self.isOpaque=false
 self.__gen3uiGoldOverlayKind="options"
 return
@@ -21706,19 +12850,7 @@ end
 if type(TrainerCard.__gen3uiOriginalUpdate)=="function" then
 TrainerCard.update=function(self,...)
 if goldScreenEnabled("revampedTrainerCardUI") then
-local input=self.game and self.game.input
-local left=input and input:wasPressed("left")
-local right=input and input:wasPressed("right")
-local up=input and input:wasPressed("up")
-local down=input and input:wasPressed("down")
-if left or right or up or down then
-local delta=(left or up) and -1 or 1
-self.page=((tonumber(self.page) or 1)-1+delta)%3+1
-pcall(function()
-require("src.core.Sound").play(self.game.data,"Press_AB")
-end)
-return
-end
+if GoldCompat.trainerCardInput(self,"page") then return end
 end
 return callOriginal(TrainerCard.__gen3uiOriginalUpdate,self,...)
 end
@@ -21761,8 +12893,6 @@ return callOriginal(
 TrainerCard.__gen3uiOriginalDrawWidescreen,self,...)
 end
 end
-
-
 
 local okManager,ManagerState=pcall(require,"src.mods.ManagerState")
 if okManager and type(ManagerState)=="table"
@@ -21854,8 +12984,6 @@ local self=PartyMenu.__gen3uiOriginalNew(...)
 if featureEnabled("colosseumPokemonMenu") then
 self.isOpaque=false
 self.__gen3uiColosseumParty=true
-
-
 
 self.__gen3uiGoldOverlayKind="party"
 else
@@ -21956,7 +13084,6 @@ if type(self)=="table" then
 local enabled=GoldCompat.pokemonPresentationEnabled()
 self.isOpaque=enabled and false or SummaryMenu.__gen3uiOriginalOpaque
 
-
 self.__gen3uiGoldOverlayKind=enabled and "summary" or nil
 end
 return self
@@ -21978,11 +13105,6 @@ or not self.mon or self.mon.isEgg or self.moveDetail then
 return SummaryMenu.__gen3uiOriginalUpdate(self,dt)
 end
 
-
-
-
-
-
 if input:wasPressed("b") then
 if type(self.close)=="function" then self:close() end
 return
@@ -22002,10 +13124,13 @@ elseif input:wasPressed("down") then
 if type(self.switchMon)=="function" then self:switchMon(1) end
 self.__colosseumTmPage=1
 return
-elseif input:wasPressed("select")
+elseif (input:wasPressed("a") or input:wasPressed("start"))
 and self.page==(SummaryMenu.GREEN_PAGE or 2)
 and GoldCompat.moveManagerPresentationEnabled() then
 GoldCompat.openMoveManager(self)
+return
+elseif input:wasPressed("select") and self.page==(SummaryMenu.GREEN_PAGE or 2) then
+self.__colosseumLearnPage=(tonumber(self.__colosseumLearnPage) or 0)+1
 return
 elseif input:wasPressed("select") and self.page==3 then
 local pages=math.max(1,tonumber(self.__colosseumTmPages) or 1)
@@ -22069,7 +13194,8 @@ return callOriginal(PokedexMenu.__gen3uiOriginalWantsFillScale,self)
 end
 
 PokedexMenu.update=function(self,dt)
-if goldScreenEnabled("revampedPokedex") and DexUI.handleGen2DexInput(self) then return end
+self.__colosseumDexGen2=true
+if goldScreenEnabled("revampedPokedex") and DexUI.handleInput(self,2) then return end
 return PokedexMenu.__gen3uiOriginalUpdate(self,dt)
 end
 
@@ -22095,9 +13221,6 @@ self.isOpaque=PokedexMenu.__gen3uiOriginalOpaque
 self.__gen3uiGoldOverlayKind=nil
 return callOriginal(PokedexMenu.__gen3uiOriginalDrawWidescreen,self,winW,winH)
 end
-
-
-
 
 PokedexMenu.new=function(...)
 local self=PokedexMenu.__gen3uiOriginalNew(...)
@@ -22149,132 +13272,31 @@ end
 return nil
 end
 
-function GoldCompat.drawIncomingCallerBox(box)
-if not box then return false end
-local ox,oy,sc=safeFullCanvas()
-local G=love.graphics
-local x,y,w,h=38,5,84,25
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-G.setColor(0,0,0,0.30)
-roundedRect("fill",x+2,y+2,w,h,5)
-G.setColor(0.008,0.035,0.038,0.96)
-roundedRect("fill",x,y,w,h,5)
-G.setColor(0.28,0.60,0.57,0.98)
-G.setLineWidth(1.0)
-roundedRect("line",x,y,w,h,5)
-G.setColor(0.03,0.20,0.15,0.98)
-roundedRect("fill",x+4,y+4,18,h-8,3)
-G.setColor(0.28,1.00,0.56,1)
-G.circle("line",x+13,y+12.5,5)
-G.line(x+10.5,y+9.5,x+15.5,y+15.5)
-G.pop()
-
-finalText("INCOMING CALL",x+26,y+4,1.45,{0.33,1.00,0.58,1},ox,oy,sc)
-finalTextFitted(tostring(box.name or "UNKNOWN"),x+26,y+10,2.45,1.55,
-{0.96,1.00,0.97,1},ox,oy,sc,"left",50,7.0)
-finalTextFitted(tostring((box.className and box.className~="" and box.className)
-or "POKéGEAR PHONE"),x+26,y+18,1.28,0.95,{0.58,0.76,0.71,1},
-ox,oy,sc,"left",50,4.5)
-return true
-end
-
 function GoldCompat.installPokegearUI()
 if GoldCompat.generation~="gen2" or GoldCompat.pokegearInstalled then return end
-
-local ok,Pokegear=pcall(require,"src.ui.gen2.Pokegear")
-if not ok or type(Pokegear)~="table" then return end
-if Pokegear.__gen3uiPatched then
+if not GoldCompat.patchFlowClass("src.ui.gen2.Pokegear","pokegear") then return end
 GoldCompat.pokegearInstalled=true
-return
-end
-
-Pokegear.__gen3uiPatched=true
-Pokegear.__gen3uiOriginalOpaque=Pokegear.isOpaque
-Pokegear.__gen3uiOriginalNew=Pokegear.new
-Pokegear.isOpaque=false
-Pokegear.__gen3uiOriginalDrawPanel=Pokegear.drawPanel
-Pokegear.__gen3uiOriginalDrawWidescreen=Pokegear.drawWidescreen
-Pokegear.__gen3uiOriginalUpdate=Pokegear.update
-
-if type(Pokegear.__gen3uiOriginalNew)=="function" then
-Pokegear.new=function(...)
-local self=Pokegear.__gen3uiOriginalNew(...)
-if type(self)=="table" then
-self.isOpaque=goldScreenEnabled("revampedPokegearUI")
-and false or Pokegear.__gen3uiOriginalOpaque
-end
-return self
-end
-end
-
-
-
-
-
-local okCaller,CallerBox=pcall(require,"src.ui.gen2.CallerBox")
-if okCaller and CallerBox and type(CallerBox.draw)=="function"
-and not CallerBox.__gen3uiPatched then
-CallerBox.__gen3uiPatched=true
-CallerBox.__gen3uiOriginalDraw=CallerBox.draw
-CallerBox.draw=function(self,...)
-if goldScreenEnabled("revampedPokegearUI") then
-self.__colosseumIncomingCall=true
-return
-end
-return callOriginal(CallerBox.__gen3uiOriginalDraw,self,...)
-end
-end
-
-
-
-
-Pokegear.drawPanel=function(self,...)
-if goldScreenEnabled("revampedPokegearUI") then
-return GoldCompat.withColosseumSkin(GoldCompat.drawPokegearPanel,self)
-end
-return callOriginal(Pokegear.__gen3uiOriginalDrawPanel,self,...)
-end
-
-
-
-
-
+local Pokegear=require("src.ui.gen2.Pokegear")
+local update=Pokegear.update
+-- The clock card joins the others: left wraps to the last card, A steps back.
 Pokegear.update=function(self,dt,...)
-if goldScreenEnabled("revampedPokegearUI") and not self.fly
-and self.mode=="card" then
-local card=self.card and self:card() or nil
-if card and card.id=="clock" then
+local card=self.mode=="card" and not self.fly and self.card and self:card()
 local input=self.game and self.game.input
-if input then
-if input:wasPressed("right") then
-self:switchCard("map","phone","radio")
-return
-elseif input:wasPressed("left") then
-self:switchCard("radio","phone","map")
-return
-elseif input:wasPressed("a") or input:wasPressed("b") then
-self.mode="strip"
-return
+if card and card.id=="clock" and input and GoldCompat.flowPresentationEnabled("pokegear") then
+if input:wasPressed("left") then self:switchCard("radio","phone","map") return end
+if input:wasPressed("a") then self.mode="strip" return end
+end
+return update(self,dt,...)
+end
+local okCaller,CallerBox=pcall(require,"src.ui.gen2.CallerBox")
+if okCaller and type(CallerBox)=="table" and type(CallerBox.draw)=="function" then
+local draw=CallerBox.draw
+CallerBox.draw=function(self,...)
+self.__colosseumIncomingCall=goldScreenEnabled("revampedPokegearUI") or nil
+if not self.__colosseumIncomingCall then return callOriginal(draw,self,...) end
 end
 end
 end
-end
-return callOriginal(Pokegear.__gen3uiOriginalUpdate,self,dt,...)
-end
-
-Pokegear.drawWidescreen=function(self,winW,winH)
-if goldScreenEnabled("revampedPokegearUI") then
-return GoldCompat.withColosseumSkin(
-GoldCompat.drawPokegearWidescreen,self,winW,winH)
-end
-self.isOpaque=Pokegear.__gen3uiOriginalOpaque
-return callOriginal(
-Pokegear.__gen3uiOriginalDrawWidescreen,self,winW,winH)
-end
-
-GoldCompat.pokegearInstalled=true
-end
-
 
 function GoldCompat.buildLevelUpPopup(state,event)
 local battle=state and state.battle
@@ -22320,47 +13342,7 @@ return false
 end
 local pop=state and state.__gen3uiLevelPopup
 if not pop then return false end
-local G=love.graphics
-local ox,oy,sc=finalCanvas()
-
-
-local x,y,w,h=53,18,54,96
-
-G.push("all")
-G.translate(ox,oy)
-G.scale(sc,sc)
-G.setColor(0.02,0.03,0.03,0.52)
-roundedRect("fill",x+2,y+2,w,h,4)
-G.setColor(0.075,0.085,0.08,0.98)
-roundedRect("fill",x,y,w,h,4)
-G.setColor(0.32,0.35,0.32,1)
-roundedRect("line",x,y,w,h,4)
-G.setColor(0.79,0.64,0.20,1)
-G.rectangle("fill",x+5,y+5,w-10,1.2)
-G.setColor(0.14,0.15,0.14,1)
-roundedRect("fill",x+6,y+18,w-12,12,2)
-G.pop()
-
-finalText("LEVEL UP!",x+7,y+8,3.8,{0.97,0.97,0.93,1},ox,oy,sc)
-finalText("Lv. "..tostring(pop.level),x+w-22,y+8,2.9,
-{0.89,0.79,0.42,1},ox,oy,sc,"right",15)
-finalText(pop.name,x+10,y+21,2.9,{0.97,0.97,0.94,1},
-ox,oy,sc,"left",w-20)
-
-for i,row in ipairs(pop.rows or {}) do
-local yy=y+36+(i-1)*8
-finalText(row.label,x+9,yy,2.35,{0.70,0.72,0.68,1},ox,oy,sc)
-finalText(tostring(row.value),x+w-23,yy,2.8,
-{0.97,0.97,0.94,1},ox,oy,sc,"right",11)
-local d=tonumber(row.delta) or 0
-finalText((d>=0 and "+" or "")..tostring(d),x+w-13,yy,2.05,
-d>0 and {0.34,0.85,0.49,1} or {0.62,0.64,0.61,1},
-ox,oy,sc,"right",8)
-end
-
-finalText("A  CONTINUE",x+w-27,y+h-8,1.9,
-{0.70,0.72,0.68,1},ox,oy,sc,"right",23)
-return true
+return GoldCompat.drawSharedLevelUp(pop)
 end
 
 function GoldCompat.enemyBallsRemaining(state)
@@ -22372,12 +13354,6 @@ end
 return n,#party
 end
 
-
-
-
-
-
-
 function GoldCompat.cbeBattleOwnership(state)
 if not (state and state.battle) then
 return {world=false,trainer=false}
@@ -22385,8 +13361,6 @@ end
 
 local cached=rawget(state,"__gen3uiCbeOwnership")
 if cached and cached.battle==state.battle and type(cached.live)=="function" then
-
-
 
 local ok,own=pcall(cached.live,state.battle)
 if ok and type(own)=="table" then
@@ -22449,8 +13423,6 @@ end
 
 function GoldCompat.drawGoldTrainerSwitchOverlay(state)
 
-
-
 if GoldCompat.cbeOwnsEnemyTrainer(state) then
 if state then state.__gen3uiTrainerSwitch=nil end
 return false
@@ -22467,7 +13439,6 @@ t=math.max(0,math.min(1,t))
 
 local img=state.enemyTrainerImage
 local iw,ih=img:getDimensions()
-
 
 local boxX,boxY,boxSize=96,0,56
 local scale=1
@@ -22502,14 +13473,11 @@ drew=ok
 end
 if not drew then body() end
 
-
-
 G.pop()
 return true
 end
 
 function GoldCompat.drawEnemyTrainerPartyIndicator(state)
-
 
 if not (state and state.battle and not state.battle.wild
 and state.enemyTrainerImage and state.showEnemyTrainer
@@ -22568,30 +13536,7 @@ local index=state.phase=="ask-shift" and (state.shiftIndex or 1)
 or state.phase=="ask-nickname" and (state.nicknameIndex or 1)
 or (state.forgetChoice or 1)
 
-local G=love.graphics
-local ox,oy,sc=finalCanvas()
-local x,y,w,h=119,56,37,31
-
-G.push("all")
-G.translate(ox,oy)
-G.scale(sc,sc)
-
-
-drawColosseumRunoffPanel(x,y,w,h,0)
-
-for i=1,2 do
-local yy=y+4+(i-1)*11
-if index==i then
-drawColosseumRunoffSelection(x+2,yy-1,w-2,9)
-end
-end
-G.pop()
-
-finalText("YES",x+10,y+5,2.8,
-index==1 and {1,1,1,1} or {0.74,0.87,0.82,1},ox,oy,sc)
-finalText("NO",x+10,y+16,2.8,
-index==2 and {1,1,1,1} or {0.74,0.87,0.82,1},ox,oy,sc)
-return true
+return GoldCompat.drawSharedChoices({Strings("YES"),Strings("NO")},index)
 end
 
 function GoldCompat.installGoldBattlePresentation()
@@ -22616,10 +13561,6 @@ GoldBattleState.__gen3uiOriginalDrawPic=GoldBattleState.drawPic
 GoldBattleState.drawPic=function(self,mon,back,...)
 if not back and GoldCompat.cbeOwnsBattleWorld(self) then
 
-
-
-
-
 local shown=self.shownMon and self.shownMon.enemy or mon
 local shownHp=shown and tonumber(shown.hp)
 local fainting=self.faintSlide and self.faintSlide.side=="enemy"
@@ -22627,15 +13568,10 @@ local hidden=self.picHidden and self.picHidden.enemy
 if (shownHp and shownHp<=0) or fainting or hidden then return end
 end
 
-
-
 return GoldBattleState.__gen3uiOriginalDrawPic(
 self,GoldCompat.spriteResolutionMon(mon),back,...)
 end
 end
-
-
-
 
 if type(GoldBattleState.drawStatsBox)=="function"
 and not GoldBattleState.__gen3uiStatsScrubbed then
@@ -22652,12 +13588,7 @@ end
 
 GoldBattleState.advanceQueue=function(self,...)
 
-
-
 local event=self.queue and self.queue[1]
-
-
-
 
 if event and event.kind=="damage" and event.side=="enemy"
 and tonumber(event.hp or 1)<=0
@@ -22681,8 +13612,6 @@ end
 
 GoldBattleState.offerShiftSwitch=function(self,mon,...)
 
-
-
 if GoldCompat.cbeOwnsEnemyTrainer(self) then
 self.__gen3uiTrainerSwitch=nil
 else
@@ -22696,25 +13625,16 @@ if GoldCompat.cbeOwnsEnemyTrainer(self) then
 self.__gen3uiTrainerSwitch=nil
 end
 
-
-
-
 if self.__gen3uiLevelPopup then
 local input=self.game and self.game.input
 if input and (input:wasPressed("a") or input:wasPressed("b")) then
 self.__gen3uiLevelPopup=nil
 self.messageTimer=0
 
-
-
 return GoldBattleState.__gen3uiOriginalUpdate(self,...)
 end
 return
 end
-
-
-
-
 
 local input=self.game and self.game.input
 local gridField
@@ -22738,6 +13658,10 @@ local direction=input:wasPressed("left") and "left"
 or input:wasPressed("right") and "right"
 or input:wasPressed("up") and "up"
 or input:wasPressed("down") and "down"
+if direction and self.phase=="menu" and GoldCompat.battleView
+and GoldCompat.battleView.owners[self] and not GoldCompat.resolvedSafariState(self) then
+direction=GoldCompat.battleView.AXES[direction]
+end
 if direction then
 local index=math.max(1,math.min(gridCount,tonumber(self[gridField]) or 1))
 local nextIndex=index
@@ -22761,10 +13685,6 @@ end
 end
 self[gridField]=nextIndex
 
-
-
-
-
 if self.phase=="choose-forget" then
 if nextIndex~=index then
 pcall(function()
@@ -22773,7 +13693,6 @@ end)
 end
 return
 end
-
 
 local pressed=input.pressed or {}
 local saved={left=pressed.left,right=pressed.right,
@@ -22790,7 +13709,6 @@ end
 
 local before=self.phase
 local result=GoldBattleState.__gen3uiOriginalUpdate(self,...)
-
 
 if self.__gen3uiShiftPicHidden~=nil then
 if self.picHidden and self.enemy and self.enemy.mon
@@ -22818,15 +13736,12 @@ end
 
 local function battleOverlayHook(next,battle)
 
-
-
 next(battle)
 State.activeBattle=battle
 end
 
 local function clearStaleOverworldOwnership(game)
 local topNow=topState(game)
-
 
 local dexActor=GoldCompat.__stadiumUiActors and GoldCompat.__stadiumUiActors.pokedex
 local dexCache=GoldCompat.__stadiumUiActorCache and GoldCompat.__stadiumUiActorCache.pokedex
@@ -22866,8 +13781,7 @@ local pcOwned=false
 local stack=game and game.stack and game.stack.states
 if type(stack)=="table" then
 for _,state in ipairs(stack) do
-if isPCOwnedState(state) or state==State.activePCMenu
-or state==State.activePCList or state==State.activePCActionMenu then
+if isPCOwnedState(state) then
 pcOwned=true; break
 end
 end
@@ -22877,7 +13791,8 @@ GoldCompat.releaseStadiumUiActor("pc")
 end
 end
 
-for _,flowSlot in ipairs({{"evolution","evolution"},{"hatch","egg-hatch"}}) do
+for _,flowSlot in ipairs({{"evolution","evolution"},{"evolution:new","evolution"},{"hatch","egg-hatch"},
+{"event","hall-of-fame","pic-box"}}) do
 local slotName,flowKind=flowSlot[1],flowSlot[2]
 local flowActor=GoldCompat.__stadiumUiActors and GoldCompat.__stadiumUiActors[slotName]
 local flowCache=GoldCompat.__stadiumUiActorCache and GoldCompat.__stadiumUiActorCache[slotName]
@@ -22887,7 +13802,9 @@ local flowOwned=false
 local stack=game and game.stack and game.stack.states
 if type(stack)=="table" then
 for _,state in ipairs(stack) do
-if state and state.__colosseumFlowKind==flowKind then flowOwned=true; break end
+local kind=state and state.__colosseumFlowKind
+if kind and (kind==flowKind or kind==flowSlot[3])
+or slotName=="event" and state and state.__colosseumStarterSpecies then flowOwned=true; break end
 end
 end
 if not flowOwned and type(GoldCompat.releaseStadiumUiActor)=="function" then
@@ -22902,15 +13819,9 @@ local stack=game and game.stack and game.stack.states
 if type(stack)=="table" then
 for _,state in ipairs(stack) do
 
-
-
-
-
-
 if state and (state.__gen3uiPokedex or state.__gen3uiPokedexAction
 or state.__gen3uiDexEntry or state.__gen3uiGoldOverlayKind=="pokedex"
-or isPCOwnedState(state) or state==State.activePCMenu
-or state==State.activePCList or state==State.activePCActionMenu) then
+or isPCOwnedState(state)) then
 dexOwned=true
 break
 end
@@ -22932,105 +13843,13 @@ State.activeBagActionMenu=nil
 end
 end
 
-
-function GoldCompat.renderMartForeground(mod,game)
-if not featureEnabled("revampedPokeMartUI") then return false end
-
-local shopTop=topState(game)
-if not shopTop then return false end
-
-if shopTop.__gen3uiMartRenderFailed then return false end
-
-if shopTop.__gen3uiShopMain then
-State.activeShopMenu=shopTop
-State.activeShopList=nil
-State.activeShopQuantity=nil
-local ok,err=pcall(drawShopMainFinal,game,shopTop)
-if not ok then
-shopTop.__gen3uiMartRenderFailed=true
-State.activeShopMenu=nil
-if mod.log then
-GoldCompat.uiLog("error","Gen 3 UI Mart main failed; falling back native: "..tostring(err))
-end
-return false
-end
-return true
-end
-
-if shopTop.__gen3uiShopList then
-State.activeShopList=shopTop
-State.activeShopMenu=nil
-State.activeShopQuantity=nil
-
-local renderer=shopTop.__gen3uiShopSell
-and drawShopSellBagFinal or drawShopListFinal
-local ok,err=pcall(renderer,game,shopTop)
-if not ok then
-shopTop.__gen3uiMartRenderFailed=true
-if mod.log then
-GoldCompat.uiLog("error","Gen 3 UI Mart list failed; falling back native: "
-..tostring(err))
-end
-return false
-end
-return true
-end
-
-if shopTop.__gen3uiShopQuantity then
-local under=shopStateInStack(game)
-if under and under.__gen3uiShopList then
-State.activeShopQuantity=shopTop
-local ok,err=pcall(GoldCompat.drawShopQuantityFinal,game,under,shopTop)
-if (not ok) and mod.log then
-GoldCompat.uiLog("error","Gen 3 UI Mart quantity failed: "..tostring(err))
-end
-return true
-end
-end
-
-return false
-end
-
-function GoldCompat.renderMartUnderlay(game)
-if not featureEnabled("revampedPokeMartUI") then return end
-if not (State.activeDialogueBox or State.activeChoiceBox) then return end
-
-local shopUnder=shopStateInStack(game)
-if not shopUnder then return end
-
-if shopUnder.__gen3uiShopList then
-if shopUnder.__gen3uiShopSell then
-pcall(drawShopSellBagFinal,game,shopUnder)
-else
-pcall(drawShopListFinal,game,shopUnder)
-end
-elseif shopUnder.__gen3uiShopMain then
-pcall(drawShopMainFinal,game,shopUnder)
-end
-end
-
-
 function GoldCompat.drawSafariZoneHud(game)
 if not GoldCompat.safariPresentationEnabled() then return false end
 if not (game and game.save and game.save.safari) then return false end
 if battleStateInStack(game) then return false end
 local st=game.save.safari
-local ox,oy,sc=safeFullCanvas()
-local G=love.graphics
-
-
-local x,y,w,h=5,5,58,18
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-G.setColor(0,0,0,0.30); roundedRect("fill",x+2,y+2,w,h,4)
-G.setColor(0.010,0.050,0.050,0.93); roundedRect("fill",x,y,w,h,4)
-G.setColor(0.22,0.51,0.49,0.96); G.setLineWidth(0.9); roundedRect("line",x,y,w,h,4)
-G.pop()
-finalText("SAFARI ZONE",x+5,y+3,1.75,{0.48,1.00,0.66,1},ox,oy,sc)
-finalText("SNAG "..tostring(math.max(0,tonumber(st.balls) or 0)),x+5,y+10,1.45,
-{0.76,0.87,0.82,1},ox,oy,sc)
-finalText("STEPS "..tostring(math.max(0,tonumber(st.steps) or 0)),x+25,y+10,1.45,
-{0.76,0.87,0.82,1},ox,oy,sc,"right",w-30)
-return true
+return GoldCompat.fieldView.safari(game,math.max(0,math.floor(tonumber(st.balls) or 0)),
+math.max(0,math.floor(tonumber(st.steps) or 0)))
 end
 
 function GoldCompat.recoverGen2OverlayOwnership(state)
@@ -23073,20 +13892,11 @@ end
 
 function GoldCompat.nativeOverlayRenderHidden(state)
 if not state then return false end
-if state.__colosseumPcBoxPicker and featureEnabled("revampedPokemonPC") then return true end
 local game=state.game or (modRef and modRef.game) or GoldCompat.game
 if not game then return false end
 local stack=game.stack and game.stack.states
 local top=type(stack)=="table" and stack[#stack] or nil
-
-
-
-
-
-
-
-
-
+if GoldCompat.serviceView.hides(game,state) then return true end
 
 if state==top then
 local kind=state.__gen3uiGoldOverlayKind
@@ -23094,23 +13904,12 @@ if GoldCompat.generation=="gen2" and kind then
 local enabled=(kind=="pack" and GoldCompat.bagPresentationEnabled())
 or (kind=="party" and featureEnabled("colosseumPokemonMenu"))
 or (kind=="summary" and GoldCompat.pokemonPresentationEnabled())
-or (kind=="mart" and goldScreenEnabled("revampedPokeMartUI"))
-or (kind=="centerpc" and goldScreenEnabled("revampedPokemonPC"))
-or (kind=="pc-root" and goldScreenEnabled("revampedPokemonPC"))
-or (kind=="pc-box" and goldScreenEnabled("revampedPokemonPC"))
-or (kind=="pc-item" and GoldCompat.itemPcPresentationEnabled())
 or (kind=="pokedex" and goldScreenEnabled("revampedPokedex"))
-or (kind=="save" and featureEnabled("revampedSaveUI"))
 or (kind=="options" and goldScreenEnabled("revampedOptionsUI"))
 or (kind=="mods" and goldScreenEnabled("revampedModsUI"))
 or (kind=="trainer" and goldScreenEnabled("revampedTrainerCardUI"))
 or kind=="ui-settings"
 if enabled then
-
-
-
-
-
 
 if GoldCompat.isBattleWidescreenOverlay(state) then return false end
 return true
@@ -23126,15 +13925,6 @@ and GoldCompat.pokemonPresentationEnabled() then return true end
 end
 end
 
-
-
-
-
-
-
-
-
-
 if GoldCompat.generation=="gen1"
 and GoldCompat.dialoguePresentationEnabled(state) and state==top then
 if GoldCompat.isDialogueTextState(state)
@@ -23143,10 +13933,6 @@ type(stack)=="table" and stack[#stack-1] or nil) then
 return true
 end
 end
-
-
-
-
 
 local dialogueTop=top and (GoldCompat.isDialogueTextState(top)
 or GoldCompat.isDialogueChoiceState(top,
@@ -23159,12 +13945,6 @@ if (state.__gen3uiBag or state.__gen3uiBagAction)
 and GoldCompat.bagPresentationEnabled() then
 return true
 end
-if (state.__gen3uiPCAccess or state.__gen3uiPCMain or state.__gen3uiPCList
-or state.__gen3uiPCAction or state.__gen3uiPCItemRoot
-or state.__gen3uiPCItemList)
-and featureEnabled("revampedPokemonPC") then
-return true
-end
 end
 return false
 end
@@ -23172,25 +13952,7 @@ end
 function GoldCompat.renderHudUnderlays(mod,game)
 clearStaleOverworldOwnership(game)
 
-
-
-
-
-if GoldCompat.generation=="gen2" and goldScreenEnabled("revampedPokegearUI") then
-local caller=GoldCompat.incomingCallerBox(game)
-if caller then pcall(GoldCompat.drawIncomingCallerBox,caller) end
-end
-
-
-
-
 local foregroundTop=topState(game)
-
-
-
-
-
-
 
 if foregroundTop and foregroundTop.__colosseumFlowKind=="naming"
 and GoldCompat.flowPresentationEnabled("naming") then
@@ -23201,7 +13963,6 @@ clearPokemonUIState()
 State.activeBattleMoveLearn=nil
 State.activeBattleMoveParty=nil
 State.activeBattleStatBox=nil
-clearShopUIState()
 clearPCUIState()
 return false
 end
@@ -23215,14 +13976,9 @@ clearPokemonUIState()
 State.activeBattleMoveLearn=nil
 State.activeBattleMoveParty=nil
 State.activeBattleStatBox=nil
-clearShopUIState()
 clearPCUIState()
 return true
 end
-
-
-
-
 
 if GoldCompat.isGen2Game(game) then
 State.activeParty=nil
@@ -23232,16 +13988,6 @@ State.activeMoveLearn=nil
 State.activeTMPromptFlow=nil
 State.activeBagMenu=nil
 State.activeBagActionMenu=nil
-State.activePCMenu=nil
-State.activePCList=nil
-State.activePCActionMenu=nil
-State.activePCAccessMenu=nil
-State.activeShopMenu=nil
-State.activeShopList=nil
-State.activeShopQuantity=nil
-
-
-
 
 local goldTop=topState(game)
 if goldTop and (goldTop.__gen3uiGoldOverlayKind
@@ -23251,9 +13997,6 @@ end
 if State.activeStartMenu and uiTopState(game,State.activeStartMenu) then
 return false
 end
-
-
-
 
 local goldBattle=battleStateInStack(game)
 goldBattle=GoldCompat.sourceBattleState(goldBattle) or goldBattle
@@ -23280,18 +14023,9 @@ State.activeBattleMoveParty=nil
 end
 end
 
-
-
-
-
-
 if State.activeDialogueBox or State.activeChoiceBox then
 return false
 end
-
-
-
-
 
 local goldMoveLearn=State.activeBattleMoveLearn
 local goldMoveTop=topState(game)
@@ -23321,8 +14055,6 @@ end
 
 local battle=State.activeBattle
 
-
-
 if not battle then
 local stackedBattle=battleStateInStack(game)
 local stackedVisual=GoldCompat.presentBattleState(stackedBattle)
@@ -23339,105 +14071,9 @@ if not battleInStack(game,battle) or not battleOwnsForeground(game,battle) then
 return true
 end
 
-local visualBattle=GoldCompat.presentBattleState(battle)
-
-
-
-
-
-
-if featureEnabled("colosseumBattleUI")
-and GoldCompat.safariPresentationEnabled()
-and GoldCompat.ColosseumUI
-and visualBattle and GoldCompat.resolvedSafariState(visualBattle)
-and type(GoldCompat.ColosseumUI.drawSafari)=="function" then
-if GoldCompat.ColosseumUI.setIconsEnabled then
-pcall(GoldCompat.ColosseumUI.setIconsEnabled,
-featureEnabled("colosseumIcons"))
-end
-local okSafari,drewSafari=pcall(
-GoldCompat.ColosseumUI.drawSafari,game,visualBattle,battle
-)
-if not okSafari and mod.log then
-GoldCompat.uiLog("error","Colosseum Gold Safari renderer failed: "..tostring(drewSafari))
-end
-if okSafari and drewSafari then return true end
-
-elseif featureEnabled("colosseumBattleUI")
-and GoldCompat.ColosseumUI
-and GoldCompat.ColosseumUI.supported(visualBattle) then
-if GoldCompat.ColosseumUI.setIconsEnabled then
-pcall(GoldCompat.ColosseumUI.setIconsEnabled,
-featureEnabled("colosseumIcons"))
-end
-local okCol,drewCol=pcall(
-GoldCompat.ColosseumUI.draw,game,visualBattle,battle
-)
-if not okCol and mod.log then
-GoldCompat.uiLog("error","Colosseum Gold renderer failed: "..tostring(drewCol))
-end
-if okCol and drewCol then
-
-
-
-
-local okExtra,errExtra=pcall(function()
-GoldCompat.drawEnemyTrainerPartyIndicator(battle)
-GoldCompat.drawGoldTrainerSwitchOverlay(battle)
-GoldCompat.drawGoldBattleChoice(battle)
-GoldCompat.drawGoldBattleLevelUp(battle)
-end)
-if not okExtra and mod.log then
-GoldCompat.uiLog("error","Colosseum Gold supplemental overlay failed: "..
-tostring(errExtra))
-end
+GoldCompat.drawSharedBattleHud(game,battle)
 return true
 end
-
-end
-
-local cmd=commandGeometry()
-local s=hudScale()
-
-love.graphics.push("all")
-local okStatus,errStatus=pcall(function()
-if shouldDrawStatusHUD(game,visualBattle) then
-drawEnemyHUD(visualBattle,s)
-drawPlayerHUD(visualBattle,s,cmd)
-end
-end)
-
-
-
-if okStatus and shouldDrawStatusHUD(game,visualBattle) then
-pcall(GoldCompat.drawBattleGenderOverlay,visualBattle,s,cmd)
-end
-love.graphics.pop()
-
-love.graphics.push("all")
-local okUI,errUI=pcall(function()
-drawDialogue(visualBattle)
-drawCommandMenu(visualBattle)
-drawMoveSelect(visualBattle)
-GoldCompat.drawEnemyTrainerPartyIndicator(battle)
-GoldCompat.drawGoldTrainerSwitchOverlay(battle)
-GoldCompat.drawGoldBattleChoice(battle)
-GoldCompat.drawGoldBattleLevelUp(battle)
-end)
-love.graphics.pop()
-
-if mod.log then
-if not okStatus then
-GoldCompat.uiLog("error","Gen 3 UI Gold battle HUD failed: "..tostring(errStatus))
-end
-if not okUI then
-GoldCompat.uiLog("error","Gen 3 UI Gold battle panels failed: "..tostring(errUI))
-end
-end
-return true
-end
-
-if GoldCompat.renderMartForeground(mod,game) then return true end
 
 local pushedBattle=battleStateInStack(game)
 local topForBattle=topState(game)
@@ -23472,83 +14108,12 @@ State.activeBattleMoveLearn=nil
 State.activeBattleMoveParty=nil
 end
 
-
-
-
-local pcTop=topState(game)
-if pcTop and GoldCompat.itemPcPresentationEnabled() then
-local itemUnder=pcItemListStateInStack(game)
-if pcTop.__gen3uiPCItemQuantity and itemUnder then
-pcall(drawPCItemStorageFinal,game,itemUnder,false)
-pcall(drawPCItemQuantityOverlay,pcTop)
-return true
-elseif pcTop.__gen3uiPCItemChoice and itemUnder then
-pcall(drawPCItemStorageFinal,game,itemUnder,false)
-pcall(drawPCItemChoiceOverlay,pcTop)
-return true
-end
-end
-
-if pcTop and isPCOwnedState(pcTop) and featureEnabled("revampedPokemonPC") then
-if pcTop.__gen3uiPCItemRoot and GoldCompat.itemPcPresentationEnabled() then
-local ok,err=pcall(drawPCItemStorageFinal,game,pcTop)
-if (not ok) and mod.log then
-GoldCompat.uiLog("error","Colosseum Item Storage root renderer failed: "..tostring(err))
-end
-return true
-elseif pcTop.__gen3uiPCItemList and GoldCompat.itemPcPresentationEnabled() then
-local ok,err=pcall(drawPCItemStorageFinal,game,pcTop)
-if (not ok) and mod.log then
-GoldCompat.uiLog("error","Colosseum Item Storage list renderer failed: "..tostring(err))
-end
-return true
-elseif pcTop.__gen3uiPCAccess then
-State.activePCAccessMenu=pcTop
-State.activePCMenu=nil
-State.activePCList=nil
-State.activePCActionMenu=nil
-local ok,err=pcall(drawPCAccessFinal,game,pcTop)
-if (not ok) and mod.log then
-GoldCompat.uiLog("error","Gen 3 UI PC access renderer failed: "..tostring(err))
-end
-return true
-elseif pcTop.__gen3uiPCMain then
-State.activePCMenu=pcTop
-State.activePCAccessMenu=nil
-State.activePCList=nil
-State.activePCActionMenu=nil
-local ok,err=pcall(drawPCMainFinal,game,pcTop)
-if (not ok) and mod.log then
-GoldCompat.uiLog("error","Gen 3 UI PC main renderer failed: "..tostring(err))
-end
-return true
-elseif pcTop.__gen3uiPCList then
-State.activePCList=pcTop
-State.activePCAccessMenu=nil
-State.activePCMenu=nil
-State.activePCActionMenu=nil
-local ok,err=pcall(drawPCListFinal,game,pcTop)
-if (not ok) and mod.log then
-GoldCompat.uiLog("error","Gen 3 UI PC list renderer failed: "..tostring(err))
-end
-return true
-elseif pcTop.__gen3uiPCAction then
-State.activePCActionMenu=pcTop
-local ok,err=pcall(drawPCActionFinal,game,pcTop)
-if (not ok) and mod.log then
-GoldCompat.uiLog("error","Gen 3 UI PC action renderer failed: "..tostring(err))
-end
-return true
-end
-end
-
 if State.activeMoveLearn and not stateExistsInStack(game, State.activeMoveLearn) then
 State.activeMoveLearn = nil
 end
 if State.activeTMPromptFlow and not stateExistsInStack(game, State.activeTMPromptFlow) then
 State.activeTMPromptFlow = nil
 end
-
 
 local itemPartyTop=topState(game)
 if itemPartyTop
@@ -23574,9 +14139,6 @@ and not stateExistsInStack(game,State.activeItemTargetParty) then
 State.activeItemTargetParty=nil
 end
 
-
-
-
 local bagActionTop=topState(game)
 if bagActionTop
 and bagActionTop.__gen3uiBagAction
@@ -23601,35 +14163,6 @@ and not stateExistsInStack(game,State.activeBagActionMenu) then
 State.activeBagActionMenu=nil
 end
 
-
-
-
-local sellTop=topState(game)
-if sellTop and (sellTop.__gen3uiShopSellQuantity or sellTop.__gen3uiShopSellChoice)
-and GoldCompat.bagPresentationEnabled() then
-local sellBag=bagStateForMenu(game)
-if sellBag and sellBag.__gen3uiShopSellBag then
-pcall(drawBagFinal,game,sellBag)
-if sellTop.__gen3uiShopSellQuantity then
-local ox,oy,sc=finalCanvas()
-local g=love.graphics
-g.push("all"); g.translate(ox,oy); g.scale(sc,sc)
-g.setColor(0.015,0.04,0.045,0.97); roundedRect("fill",87,77,66,26,4)
-GoldCompat.setUIColor("trim",0.30,0.61,0.58,0.96); roundedRect("line",87,77,66,26,4)
-g.pop()
-finalText("HOW MANY?",92,81,3.0,{0.82,0.94,0.90,1},ox,oy,sc)
-finalText(("×%02d"):format(sellTop.qty or 1),93,90,4.4,{1,1,1,1},ox,oy,sc)
-if sellTop.unitPrice then
-local total=(sellTop.qty or 1)*sellTop.unitPrice
-finalText(("¥%d"):format(total),121,90,3.8,{0.72,0.92,0.85,1},ox,oy,sc)
-end
-end
-end
-end
-
-
-
-
 if State.activeDialogueBox
 and GoldCompat.bagPresentationEnabled()
 and not (State.activeParty and partyTopState(game,State.activeParty)) then
@@ -23641,8 +14174,6 @@ GoldCompat.uiLog("error","Gen 3 UI live Bag underlay failed: "..tostring(errBagB
 end
 end
 end
-
-
 
 if State.activeTMParty then
 local tmBackgroundWanted =
@@ -23659,9 +14190,6 @@ State.activeTMParty = nil
 end
 end
 
-
-
-
 local partyStack=game and game.stack and game.stack.states
 local partyTop=type(partyStack)=="table" and partyStack[#partyStack] or nil
 local partyUnder=type(partyStack)=="table" and partyStack[#partyStack-1] or nil
@@ -23674,40 +14202,6 @@ local ok,err=pcall(drawPartyFinal,game,partyUnder)
 if not ok and mod.log then GoldCompat.uiLog("error","Colosseum party prompt underlay failed: "..tostring(err)) end
 end
 
-
-
-
-local underlayTop=topState(game)
-local underlayStates=game and game.stack and game.stack.states
-local underlayDialogue=underlayTop and (
-GoldCompat.isDialogueTextState(underlayTop)
-or GoldCompat.isDialogueChoiceState(underlayTop,
-type(underlayStates)=="table" and underlayStates[#underlayStates-1] or nil))
-if (State.activeDialogueBox or State.activeChoiceBox or underlayDialogue)
-and featureEnabled("revampedPokemonPC") then
-local pcUnder=pcStateInStack(game)
-if pcUnder then
-if (pcUnder.__gen3uiPCItemRoot or pcUnder.__gen3uiPCItemList)
-and GoldCompat.itemPcPresentationEnabled() then
-pcall(drawPCItemStorageFinal,game,pcUnder,true)
-elseif pcUnder.__gen3uiPCAccess then
-pcall(drawPCAccessFinal,game,pcUnder,true)
-elseif pcUnder.__gen3uiPCMain then
-pcall(drawPCMainFinal,game,pcUnder,true)
-elseif pcUnder.__gen3uiPCList then
-pcall(drawPCListFinal,game,pcUnder,true)
-elseif pcUnder.__gen3uiPCAction then
-pcall(drawPCActionFinal,game,pcUnder,true)
-end
-end
-end
-
-
-GoldCompat.renderMartUnderlay(game)
-
-
-
-
 if featureEnabled("revampedDialogueBoxes")
 and GoldCompat.safariPresentationEnabled() then
 pcall(GoldCompat.drawSafariZoneHud,game)
@@ -23716,8 +14210,32 @@ end
 return false
 end
 
-
-
+-- One battle HUD for every generation. If it ever fails, that battle goes back
+-- to the game's own screen instead of being left without controls.
+function GoldCompat.drawSharedBattleHud(game,battle)
+local visual=GoldCompat.presentBattleState(battle)
+if not visual then return false end
+local UI=GoldCompat.ColosseumUI
+local source=GoldCompat.sourceBattleState(visual) or battle
+UI.setIconsEnabled(featureEnabled("colosseumIcons"))
+local safari=GoldCompat.resolvedSafariState(visual)
+local ok,drew=pcall(safari and UI.drawSafari or UI.draw,game,visual,source)
+if not ok then
+battle.__colosseumRenderFailed=true;source.__colosseumRenderFailed=true
+GoldCompat.uiLog("error","battle HUD failed: "..tostring(drew))
+return false
+end
+if drew and GoldCompat.isGen2BattleState(source) then
+local okExtra,errExtra=pcall(function()
+GoldCompat.drawEnemyTrainerPartyIndicator(source)
+GoldCompat.drawGoldTrainerSwitchOverlay(source)
+GoldCompat.drawGoldBattleChoice(source)
+GoldCompat.drawGoldBattleLevelUp(source)
+end)
+if not okExtra then GoldCompat.uiLog("error","battle extras failed: "..tostring(errExtra)) end
+end
+return drew
+end
 function GoldCompat.guardedChoiceDraw(fn,...)
 local g=love.graphics
 local depth=type(g.getStackDepth)=="function" and g.getStackDepth() or nil
@@ -23730,8 +14248,6 @@ g.pop()
 end
 return ok,result
 end
-
-
 
 function GoldCompat.drawChoiceFallback(choice,battle)
 local g=love.graphics
@@ -23776,11 +14292,6 @@ end
 
 function GoldCompat.renderHudDialogueLayer(mod,game)
 
-
-
-
-
-
 local stack=game and game.stack and game.stack.states
 local top=type(stack)=="table" and stack[#stack] or nil
 if State.activeDialogueBox
@@ -23791,7 +14302,6 @@ if State.activeChoiceBox
 and not stateExistsInStack(game,State.activeChoiceBox) then
 State.activeChoiceBox=nil
 end
-
 
 if State.activeChoiceBox~=top then State.activeChoiceBox=nil end
 if State.activeDialogueBox~=top
@@ -23811,30 +14321,6 @@ end
 end
 end
 
-
-
-
-
-
-if GoldCompat.generation=="gen1" and featureEnabled("revampedSaveUI")
-and GoldCompat.gen1SavePanel(game) then
-State.activeDialogueBox=nil
-State.activeChoiceBox=nil
-local okSave,errSave=pcall(GoldCompat.drawGen1SaveFlow,game)
-if not okSave and mod.log then
-GoldCompat.uiLog("error","Gen I Colosseum Save overlay failed: "..tostring(errSave))
-end
-if okSave then return true end
-end
-
-
-
-
-
-
-
-
-
 if not State.activeChoiceBox and GoldCompat.flowPresentationEnabled("naming") then
 local topChoice=topState(game)
 if topChoice and getmetatable(topChoice)==ChoiceBox then
@@ -23847,13 +14333,9 @@ end
 end
 end
 local drewDialogue = false
-local starterOwnsPanel=State.activeChoiceBox
-and State.activeChoiceBox.__colosseumStarterSpecies
-and GoldCompat.starterPresentationEnabled()
-
 if State.activeDialogueBox
-and GoldCompat.dialoguePresentationEnabled(State.activeDialogueBox)
-and not starterOwnsPanel then
+and (GoldCompat.dialoguePresentationEnabled(State.activeDialogueBox)
+or State.activeDialogueBox.__colosseumStarterChoiceOpen and GoldCompat.starterPresentationEnabled()) then
 local box = State.activeDialogueBox
 State.activeDialogueBox = nil
 
@@ -23863,15 +14345,7 @@ if mod.log then
 GoldCompat.uiLog("error","Gen 3 UI final dialogue overlay failed: "..tostring(dialogueResult))
 end
 
-
-
-
-
-local fallbackOK, fallbackResult=pcall(drawDialogueThemeLegacy,box)
-drewDialogue=fallbackOK and fallbackResult~=false
-if not fallbackOK and mod.log then
-GoldCompat.uiLog("error","Gen 3 UI dialogue fallback failed: "..tostring(fallbackResult))
-end
+box.__colosseumRenderFailed=true
 else
 drewDialogue=true
 end
@@ -23887,12 +14361,7 @@ and GoldCompat.flowPresentationEnabled("naming"))) then
 local choice = State.activeChoiceBox
 State.activeChoiceBox = nil
 
-
-
-
-
 local battleUnderChoice=stack and stack[#stack-1]
-
 
 if battleUnderChoice~=battleStateInStack(game) then battleUnderChoice=nil end
 local promptOK=true
@@ -23905,13 +14374,10 @@ for line in tostring(battleUnderChoice.current.text):gmatch("[^\n\v]+") do
 promptLines[#promptLines+1]=line
 end
 end
-local shared=GoldCompat.ColosseumUI and GoldCompat.ColosseumUI.drawDialogue
-local okPrompt,errPrompt
-if type(shared)=="function" and #promptLines>0 then
-okPrompt,errPrompt=GoldCompat.guardedChoiceDraw(shared,promptLines,true,
+local okPrompt,errPrompt=true,true
+if #promptLines>0 then
+okPrompt,errPrompt=GoldCompat.guardedChoiceDraw(GoldCompat.ColosseumUI.drawDialogue,promptLines,true,
 battleUnderChoice.frame or 0,promptLines)
-else
-okPrompt,errPrompt=GoldCompat.guardedChoiceDraw(drawDialogue,battleUnderChoice)
 end
 promptOK=okPrompt and errPrompt~=false
 if not promptOK and mod.log then
@@ -23924,7 +14390,6 @@ if (not okChoice or errChoice==false) and mod.log then
 GoldCompat.uiLog("error","Gen 3 UI final choice overlay failed: "..tostring(errChoice))
 end
 if not promptOK or not okChoice or errChoice==false then
-
 
 local okFallback,result=GoldCompat.guardedChoiceDraw(
 GoldCompat.drawChoiceFallback,choice,battleUnderChoice)
@@ -23942,7 +14407,6 @@ if drewDialogue then
 return true
 end
 
-
 return false
 end
 
@@ -23957,17 +14421,6 @@ if kind=="pack" then
 if not GoldCompat.bagPresentationEnabled() then return false end
 ok,err=pcall(GoldCompat.drawGoldPack,top,
 love.graphics.getWidth(),love.graphics.getHeight(),false)
-elseif kind=="mart" then
-if not goldScreenEnabled("revampedPokeMartUI") then return false end
-ok,err=pcall(GoldCompat.drawGoldMart,top,
-love.graphics.getWidth(),love.graphics.getHeight())
-elseif kind=="centerpc" then
-if not goldScreenEnabled("revampedPokemonPC") then return false end
-ok,err=pcall(GoldCompat.drawGoldCenterPc,top,
-love.graphics.getWidth(),love.graphics.getHeight())
-elseif kind=="save" then
-if not featureEnabled("revampedSaveUI") then return false end
-ok,err=pcall(GoldCompat.drawGoldSave,top)
 elseif kind=="options" then
 if not goldScreenEnabled("revampedOptionsUI") then return false end
 ok,err=pcall(GoldCompat.drawGen1OptionsHanging,top)
@@ -23991,16 +14444,6 @@ elseif kind=="pokedex" then
 if not goldScreenEnabled("revampedPokedex") then return false end
 ok,err=pcall(GoldCompat.drawGoldPokedex,top,
 love.graphics.getWidth(),love.graphics.getHeight())
-elseif kind=="pc-root" then
-if not goldScreenEnabled("revampedPokemonPC") then return false end
-ok,err=pcall(GoldCompat.drawGoldPcRoot,top)
-elseif kind=="pc-box" then
-if not goldScreenEnabled("revampedPokemonPC") then return false end
-ok,err=pcall(GoldCompat.drawGoldBoxMenu,top)
-elseif kind=="pc-item" then
-if not GoldCompat.itemPcPresentationEnabled() then return false end
-ok,err=pcall(GoldCompat.drawGoldItemPc,top,
-love.graphics.getWidth(),love.graphics.getHeight())
 else
 return false
 end
@@ -24011,220 +14454,12 @@ end
 return ok and true or false
 end
 
-function GoldCompat.renderCrossgenFlowOverlay(mod,game)
-local top=topState(game)
-local flow=top
-local ownsForeground=true
-
-
-
-
-if not (flow and flow.__colosseumFlowKind) then
-ownsForeground=false
-if not (State.activeDialogueBox or State.activeChoiceBox) then return false end
-local states=game and game.stack and game.stack.states or {}
-for i=#states,1,-1 do
-if states[i].__colosseumFlowKind then
-flow=states[i]
-break
-end
-end
-end
-if not (flow and flow.__colosseumFlowKind) then return false end
-
-local kind=flow.__colosseumFlowKind
-if not GoldCompat.flowPresentationEnabled(kind) then return false end
-local ok,err=pcall(GoldCompat.drawGenericFlow,flow,kind)
-if not ok then
-flow.__colosseumRenderFailed=true
-if mod.log then
-GoldCompat.uiLog("error","Colosseum cross-generation flow failed ("..
-tostring(kind).."): "..tostring(err))
-end
-return false
-end
-flow.__colosseumRenderFailed=nil
-return ownsForeground
-end
-
-function GoldCompat.drawStrictGenericMenu(menu)
-if not menu then return end
-local G=love.graphics
-local ox,oy,sc=finalCanvas()
-local items=menu.items or {}
-local visible=(menu.maxVisible and math.min(menu.maxVisible,#items)) or #items
-visible=math.max(1,math.min(8,visible))
-local w=math.max(58,math.min(118,(tonumber(menu.tw) or 10)*8+8))
-local h=20+visible*13
-local x=math.max(4,154-w)
-local y=math.max(5,math.min(132-h,(tonumber(menu.ty) or 0)*8+5))
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-drawColosseumRunoffPanel(x,y,w,h,13)
-for row=1,visible do
-local idx=(tonumber(menu.scroll) or 0)+row
-local entry=items[idx]
-if entry then
-local yy=y+17+(row-1)*13
-if idx==(tonumber(menu.index) or 1) then
-drawColosseumRunoffSelection(x+4,yy-2,w-9,11)
-end
-end
-end
-G.pop()
-finalText("MENU",x+8,y+5,3.0,{0.48,1.00,0.72,1},ox,oy,sc)
-for row=1,visible do
-local idx=(tonumber(menu.scroll) or 0)+row
-local entry=items[idx]
-if entry then
-finalText(tostring(entry.label or entry.value or "—"),x+13,y+18+(row-1)*13,3.1,
-idx==(tonumber(menu.index) or 1) and {1,1,1,1} or {0.76,0.88,0.84,1},
-ox,oy,sc,"left",w-18)
-end
-end
-end
-
-function GoldCompat.drawStrictGenericList(list)
-if not list then return end
-local G=love.graphics
-local ox,oy,sc=finalCanvas()
-local items=list.items or {}
-local rows=math.max(1,math.min(7,tonumber(list.rows) or 7))
-local x,y,w,h=14,14,142,112
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-drawColosseumRunoffPanel(x,y,w,h,15)
-for row=1,rows do
-local idx=(tonumber(list.scroll) or 0)+row
-local entry=items[idx]
-if entry then
-local yy=y+20+(row-1)*12
-if idx==(tonumber(list.index) or 1) then
-drawColosseumRunoffSelection(x+4,yy-2,w-8,10)
-end
-end
-end
-G.pop()
-finalText(tostring(list.title or list.kind or "MENU"),x+8,y+5,3.2,{0.48,1.00,0.72,1},ox,oy,sc,"left",w-16)
-for row=1,rows do
-local idx=(tonumber(list.scroll) or 0)+row
-local entry=items[idx]
-if entry then
-local yy=y+20+(row-1)*12
-local selected=idx==(tonumber(list.index) or 1)
-finalText(tostring(entry.label or entry.value or "—"),x+13,yy,2.9,selected and {1,1,1,1} or {0.76,0.88,0.84,1},ox,oy,sc,"left",88)
-if entry.right~=nil then
-finalText(tostring(entry.right),x+w-11,yy,2.7,selected and {1,0.78,0.42,1} or {0.56,0.74,0.68,1},ox,oy,sc,"right",36)
-end
-end
-end
-if list.footer then finalText(tostring(list.footer):gsub("\n","   "),x+8,y+h-10,2.0,{0.58,0.76,0.70,1},ox,oy,sc,"left",w-16) end
-end
-
-function GoldCompat.drawStrictTownMap(tm)
-local G=love.graphics; local ox,oy,sc=finalCanvas()
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-drawColosseumRunoffPanel(5,7,150,126,15)
-G.setColor(0.008,0.035,0.040,0.88); roundedRect("fill",12,29,136,78,3)
-G.setColor(0.18,0.45,0.42,0.55); G.rectangle("line",13,30,134,76,3,3)
-local locs=tm.locs or {}
-local minx,maxx,miny,maxy=999,-999,999,-999
-for _,loc in ipairs(locs) do if loc.x and loc.y then minx=math.min(minx,loc.x); maxx=math.max(maxx,loc.x); miny=math.min(miny,loc.y); maxy=math.max(maxy,loc.y) end end
-for i,loc in ipairs(locs) do
-if loc.x and loc.y and maxx>=minx and maxy>=miny then
-local px=18+(loc.x-minx)/math.max(1,maxx-minx)*122
-local py=35+(loc.y-miny)/math.max(1,maxy-miny)*64
-local sel=i==(tonumber(tm.sel) or 1)
-G.setColor(sel and {1.00,0.34,0.16,1} or {0.35,0.90,0.68,0.92})
-G.circle("fill",px,py,sel and 2.7 or 1.7)
-end
-end
-G.pop()
-local sel=(tm.locs or {})[tonumber(tm.sel) or 1]
-finalText(tm.fly and "FLY MAP" or (tm.nestSpecies and "AREA" or "TOWN MAP"),12,13,3.2,{0.48,1.00,0.72,1},ox,oy,sc)
-finalText(sel and tostring(tm:bannerText(sel)) or "KANTO",15,112,3.4,{1,1,1,1},ox,oy,sc,"left",130)
-finalText(tm.fly and "A: FLY   B: BACK" or "D-PAD: MOVE   B: BACK",15,123,2.2,{0.58,0.76,0.70,1},ox,oy,sc,"left",130)
-end
-
-function GoldCompat.drawStrictPicBox(pb)
-local G=love.graphics; local ox,oy,sc=finalCanvas()
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-drawColosseumRunoffPanel(45,28,72,80,13)
-G.setColor(0.006,0.026,0.030,0.90); roundedRect("fill",53,46,56,50,3)
-if pb.image then
-local w,h=pb.image:getDimensions(); local k=math.min(46/math.max(1,w),42/math.max(1,h),1.7)
-G.setColor(1,1,1,1); G.draw(pb.image,81,71,0,k,k,w/2,h/2)
-end
-G.pop(); finalText("POKéMON",53,35,3.0,{0.48,1.00,0.72,1},ox,oy,sc)
-end
-
-function GoldCompat.drawStrictDiploma(d)
-local ox,oy,sc=finalCanvas(); local G=love.graphics
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-drawColosseumRunoffPanel(10,12,145,119,16)
-G.setColor(0.010,0.040,0.042,0.84); roundedRect("fill",18,36,129,76,3)
-G.setColor(0.30,0.62,0.56,0.7); roundedRect("line",19,37,127,74,3)
-G.pop()
-finalText("DIPLOMA",18,19,3.8,{1.00,0.72,0.28,1},ox,oy,sc)
-finalText("PLAYER  "..tostring(d.game and d.game.save and d.game.save.player and d.game.save.player.name or "TRAINER"),24,45,3.2,{1,1,1,1},ox,oy,sc,"left",116)
-finalText("Congratulations!",24,61,3.0,{0.48,1.00,0.72,1},ox,oy,sc)
-finalText("Your POKéDEX completion",24,74,2.65,{0.80,0.90,0.86,1},ox,oy,sc)
-finalText("has been officially certified.",24,84,2.45,{0.80,0.90,0.86,1},ox,oy,sc)
-finalText("GAME FREAK",92,101,2.8,{1.00,0.72,0.28,1},ox,oy,sc,"right",48)
-finalText("A/B: CLOSE",20,119,2.2,{0.58,0.76,0.70,1},ox,oy,sc)
-end
-
-function GoldCompat.drawStrictHallOfFame(hof)
-local ox,oy,sc=finalCanvas(); local G=love.graphics
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-drawColosseumRunoffPanel(5,7,150,126,15)
-G.setColor(0.006,0.026,0.030,0.88); roundedRect("fill",12,30,136,78,3)
-G.pop()
-finalText("HALL OF FAME",12,13,3.5,{1.00,0.72,0.28,1},ox,oy,sc)
-local mon=hof.game and hof.game.save and hof.game.save.party and hof.game.save.party[hof.index or 1]
-if mon then
-finalText(tostring(mon.nickname or mon.species or "POKéMON"),20,42,4.0,{1,1,1,1},ox,oy,sc,"left",110)
-finalText("Lv."..tostring(mon.level or "?"),20,57,3.0,{0.48,1.00,0.72,1},ox,oy,sc)
-finalText("No. "..tostring(hof.index or 1),20,70,2.7,{0.70,0.82,0.78,1},ox,oy,sc)
-else
-local player=hof.game and hof.game.save and hof.game.save.player or {}
-finalText(tostring(player.name or "TRAINER"),20,48,4.2,{1,1,1,1},ox,oy,sc)
-finalText("LEAGUE CHAMPION",20,65,3.0,{0.48,1.00,0.72,1},ox,oy,sc)
-end
-finalText("A: CONTINUE",18,118,2.2,{0.58,0.76,0.70,1},ox,oy,sc)
-end
-
-function GoldCompat.drawStrictBindings(bind)
-GoldCompat.drawStrictGenericList(bind)
-if not bind.capture then return end
-local ox,oy,sc=finalCanvas(); local G=love.graphics
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-drawColosseumRunoffPanel(37,48,112,49,13); G.pop()
-finalText("INPUT CAPTURE",45,55,3.0,{1.00,0.72,0.28,1},ox,oy,sc)
-finalText("PRESS A BUTTON",45,70,3.3,{1,1,1,1},ox,oy,sc)
-finalText("RELEASE TO SET",45,83,2.3,{0.58,0.76,0.70,1},ox,oy,sc)
-end
-
-function GoldCompat.drawStrictQuarantine(q)
-local ox,oy,sc=finalCanvas(); local G=love.graphics
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc); drawColosseumRunoffPanel(7,8,148,126,15); G.pop()
-finalText("LOAD REPORT",15,14,3.3,{1.00,0.72,0.28,1},ox,oy,sc)
-for row=1,11 do
-local line=q.lines and q.lines[(q.offset or 0)+row]
-if line then finalText(tostring(line),15,34+(row-1)*7.2,2.25,{0.78,0.88,0.84,1},ox,oy,sc,"left",132) end
-end
-finalText("A: CONTINUE",15,121,2.2,{0.58,0.76,0.70,1},ox,oy,sc)
-end
-
 function GoldCompat.renderHudMenuLayer(mod,game)
 
 local strictTop=topState(game)
 if GoldCompat.generation=="gen2" and strictTop then
 GoldCompat.recoverGen2OverlayOwnership(strictTop)
 end
-
-
-
-
-
 
 if GoldCompat.generation=="gen1" and strictTop then
 if strictTop.__gen3uiBag and GoldCompat.bagPresentationEnabled() then
@@ -24260,10 +14495,6 @@ State.activePPMoveList=strictTop
 end
 end
 
-
-
-
-
 if State.activePPMoveList then
 local pp=State.activePPMoveList
 if topState(game)==pp and GoldCompat.pokemonPresentationEnabled() then
@@ -24287,14 +14518,8 @@ end
 local strictStates=GoldCompat.__strictStateRenderers
 if not strictStates then
 strictStates={
-{"activeTownMap",GoldCompat.drawStrictTownMap},
-{"activePicBox",GoldCompat.drawStrictPicBox},
-{"activeDiploma",GoldCompat.drawStrictDiploma},
-{"activeHallOfFame",GoldCompat.drawStrictHallOfFame},
-{"activeBindings",GoldCompat.drawStrictBindings},
-{"activeQuarantine",GoldCompat.drawStrictQuarantine},
-{"activeGenericMenu",GoldCompat.drawStrictGenericMenu},
-{"activeGenericList",GoldCompat.drawStrictGenericList},
+{"activeGenericMenu",GoldCompat.flowView.menu},
+{"activeGenericList",GoldCompat.flowView.list},
 }
 GoldCompat.__strictStateRenderers=strictStates
 end
@@ -24302,7 +14527,7 @@ for _,entry in ipairs(strictStates) do
 local st=State[entry[1]]
 if st then
 if st==strictTop then
-local okStrict,errStrict=pcall(entry[2],st)
+local okStrict,errStrict=pcall(entry[2],game,st)
 if not okStrict and mod.log then GoldCompat.uiLog("error","Colosseum strict UI fallback failed: "..tostring(errStrict)) end
 return okStrict
 elseif not stateExistsInStack(game,st) then
@@ -24310,9 +14535,6 @@ State[entry[1]]=nil
 end
 end
 end
-
-
-
 
 if GoldCompat.generation=="gen1" and State.activeGen1LevelUpBox then
 if strictTop==State.activeGen1LevelUpBox
@@ -24327,8 +14549,6 @@ else
 State.activeGen1LevelUpBox=nil
 end
 end
-
-
 
 if GoldCompat.generation=="gen1" then
 local top=strictTop
@@ -24376,15 +14596,10 @@ end
 end
 end
 
-
-
 if GoldCompat.renderGoldServiceOverlay(mod,game) then return true end
-
 
 if State.activeStartMenu and uiTopState(game, State.activeStartMenu) then
 local okStart, errStart = pcall(GoldCompat.drawStartFinal, game, State.activeStartMenu)
-
-
 
 if GoldCompat.generation=="gen2"
 and State.activeStartMenu.__gen3uiOriginalItems then
@@ -24401,8 +14616,6 @@ end
 return true
 elseif State.activeStartMenu then
 
-
-
 if not stateExistsInStack(game,State.activeStartMenu) then
 State.activeStartMenu=nil
 end
@@ -24418,8 +14631,6 @@ elseif State.activeBagMenu then
 State.activeBagMenu = nil
 end
 
-
-
 if DexUI.summary then
 if topState(game)==DexUI.summary
 and GoldCompat.pokemonPresentationEnabled() then
@@ -24433,7 +14644,6 @@ DexUI.summary=nil
 end
 end
 
-
 if State.activeParty and partyTopState(game, State.activeParty) then
 local okParty, errParty = pcall(drawPartyFinal, game, State.activeParty)
 if (not okParty) and mod.log then
@@ -24441,7 +14651,6 @@ GoldCompat.uiLog("error", "Colosseum UI Party renderer failed: "..tostring(errPa
 end
 return true
 elseif State.activeParty and partyShouldRenderBehindTM(game, State.activeParty) then
-
 
 State.activeTMParty = State.activeParty
 elseif State.activeParty then
@@ -24451,7 +14660,6 @@ State.activeItemTargetParty=nil
 end
 State.activeParty = nil
 end
-
 
 return false
 end
@@ -24507,11 +14715,7 @@ end
 
 function GoldCompat.renderHudBattleLayer(mod,game)
 
-
-
 if battleStateInStack(game) then GoldCompat.installBattleUiFirewall() end
-
-
 
 local pushedBattle=battleStateInStack(game)
 local topForBattle=topState(game)
@@ -24520,14 +14724,6 @@ if State.activeBattleMoveLearn
 and topForBattle==State.activeBattleMoveLearn
 and pushedBattle
 and GoldCompat.battlePresentationEnabledFor(pushedBattle) then
-local cmd=commandGeometry()
-local s=hudScale()
-pcall(function()
-if shouldDrawStatusHUD(game,pushedBattle) then
-drawEnemyHUD(pushedBattle,s)
-drawPlayerHUD(pushedBattle,s,cmd)
-end
-end)
 local ok,err=pcall(drawBattleMoveLearnFinal,pushedBattle,State.activeBattleMoveLearn)
 if (not ok) and mod.log then
 GoldCompat.uiLog("error","Gen 3 UI battle MoveLearn renderer failed: "..tostring(err))
@@ -24538,8 +14734,6 @@ State.activeBattleMoveLearn=nil
 end
 
 local battle = State.activeBattle
-
-
 
 if not battle then
 local stackedBattle=battleStateInStack(game)
@@ -24558,113 +14752,12 @@ State.activeBattle = nil
 return true
 end
 
-
-
 if not battleOwnsForeground(game, battle) then
 return true
 end
 
-local visualBattle=GoldCompat.presentBattleState(battle)
-
-
-
-
 pcall(GoldCompat.drawOpeningTrainerPartyIndicator,battle)
-
-
-
-
-
-if featureEnabled("colosseumBattleUI")
-and GoldCompat.safariPresentationEnabled()
-and GoldCompat.ColosseumUI
-and visualBattle and GoldCompat.resolvedSafariState(visualBattle)
-and type(GoldCompat.ColosseumUI.drawSafari)=="function" then
-local sourceBattle=GoldCompat.sourceBattleState(visualBattle) or battle
-if GoldCompat.ColosseumUI.setIconsEnabled then
-pcall(GoldCompat.ColosseumUI.setIconsEnabled,
-featureEnabled("colosseumIcons"))
-end
-local okSafari,drewSafari=pcall(
-GoldCompat.ColosseumUI.drawSafari,game,visualBattle,sourceBattle
-)
-if not okSafari and mod.log then
-GoldCompat.uiLog("error","Colosseum Safari renderer failed: "..tostring(drewSafari))
-end
-if okSafari and drewSafari then return false end
-
-
-elseif featureEnabled("colosseumBattleUI")
-and GoldCompat.ColosseumUI
-and GoldCompat.ColosseumUI.supported(visualBattle) then
-
-
-
-
-local sourceBattle=GoldCompat.sourceBattleState(visualBattle) or battle
-if GoldCompat.ColosseumUI.setIconsEnabled then
-pcall(GoldCompat.ColosseumUI.setIconsEnabled,
-featureEnabled("colosseumIcons"))
-end
-local okCol,drewCol=pcall(
-GoldCompat.ColosseumUI.draw,game,visualBattle,sourceBattle
-)
-if not okCol and mod.log then
-GoldCompat.uiLog("error","Colosseum Battle UI renderer failed: "..tostring(drewCol))
-end
-if okCol and drewCol then
-
-
-
-if GoldCompat.isGen2BattleState(sourceBattle) then
-local okExtra,errExtra=pcall(function()
-GoldCompat.drawEnemyTrainerPartyIndicator(sourceBattle)
-GoldCompat.drawGoldTrainerSwitchOverlay(sourceBattle)
-GoldCompat.drawGoldBattleChoice(sourceBattle)
-GoldCompat.drawGoldBattleLevelUp(sourceBattle)
-end)
-if not okExtra and mod.log then
-GoldCompat.uiLog("error","Colosseum Gold battle extras failed: "..tostring(errExtra))
-end
-end
-return false
-end
-
-end
-
-local cmd = commandGeometry()
-local s = hudScale()
-
-
-
-
-
-love.graphics.push("all")
-local okStatus, errStatus = pcall(function()
-if shouldDrawStatusHUD(game, visualBattle) then
-drawEnemyHUD(visualBattle, s)
-drawPlayerHUD(visualBattle, s, cmd)
-end
-end)
-love.graphics.pop()
-
-love.graphics.push("all")
-local okUI, errUI = pcall(function()
-drawDialogue(visualBattle)
-drawSafariBattleRail(visualBattle)
-drawCommandMenu(visualBattle)
-drawMoveSelect(visualBattle)
-end)
-love.graphics.pop()
-
-if mod.log then
-if not okStatus then
-GoldCompat.uiLog("error", "Colosseum UI status HUD failed: "..tostring(errStatus))
-end
-if not okUI then
-GoldCompat.uiLog("error", "Colosseum UI battle renderer failed: "..tostring(errUI))
-end
-end
+GoldCompat.drawSharedBattleHud(game,battle)
 return false
 end
 
@@ -24717,8 +14810,6 @@ local sideIndex=side and tonumber(side.index)
 local enemyFainted=sideIndex==2 or side==battle.enemy
 or battler==battle.enemy or (type(battler)=="table" and battler.isPlayer==false)
 
-
-
 if enemyFainted then
 records.pokemonFainted=records.pokemonFainted+1
 if not battle.__colosseumWinCounted
@@ -24729,24 +14820,172 @@ end
 end
 end
 
+function GoldCompat.monDisplayName(game,mon)
+if mon.isEgg or mon.egg then return "EGG" end
+local def=game and game.data and game.data.pokemon and game.data.pokemon[mon.species]
+local name=mon.nickname
+if name==nil or name=="" then name=def and def.name or mon.name or mon.species end
+return GoldCompat.cleanPcText(tostring(name or "?"))
+end
+function GoldCompat.itemDescription(game,id,state,row)
+local data=game and game.data or {}
+local def=data.items and data.items[id] or {}
+local text=row and row.description
+local moveId=(type(def.machine)=="table" and def.machine.move) or def.teaches
+if not text and moveId then
+local move=data.moves and data.moves[moveId]
+text=move and move.description
+or ("Teaches %s."):format(GoldCompat.machineMoveName(game,id,def) or "a move")
+end
+text=text or def.description or def.desc
+if text and tostring(text)~="" then return GoldCompat.cleanItemDescription(text) end
+text=GoldCompat.generation=="gen1" and modRef.exports.gen1ItemText[id]
+if text then return text end
+return def.keyItem and "An important item." or "No description available."
+end
+-- Everything the shared service pages need from this file, in one table.
+function GoldCompat.serviceBindings(mod)
+local ok,gen2Boxes=pcall(require,"src.core.gen2.Boxes")
+if not ok then gen2Boxes=nil end
+local function boxAt(save,index)
+if GoldCompat.generation=="gen2" then return gen2Boxes.box(save,index) end
+if index==(save.currentBox or 1) then return Boxes.active(save) end
+local box=save.boxes and save.boxes[index]
+return type(box)=="table" and (box.mons or box.pokemon or box) or {}
+end
+return {
+pages=mod.exports.servicePages,kit=mod.exports.serviceKit,feature=featureEnabled,
+restoreNative=function(state)
+local class=getmetatable(state);class=class and class.__index
+if type(class)~="table" or not class.__gen3uiVisualPatched then return end
+state.__gen3uiGoldOverlayKind=nil
+state.isOpaque=class.__gen3uiOriginalOpaque
+if class.__gen3uiOriginalOpaque==nil then state.isOpaque=class.__gen3uiOriginalIsOpaque end
+for key,name in pairs({draw="Draw",drawWidescreen="DrawWidescreen",
+drawsWidescreen="DrawsWidescreen",wantsFillScale="WantsFillScale"}) do
+state[key]=class["__gen3uiOriginal"..name]
+end
+end,
+itemPcEnabled=GoldCompat.itemPcPresentationEnabled,isGen2=GoldCompat.isGen2Game,
+clean=function(value)
+local save=GoldCompat.game and GoldCompat.game.save or {}
+return GoldCompat.cleanPcText(value,save.player and save.player.name or save.playerName or save.name)
+end,
+log=function(message) GoldCompat.uiLog("error",message) end,
+isText=GoldCompat.isDialogueTextState,isChoice=GoldCompat.isDialogueChoiceState,
+isQuantity=function(state) return getmetatable(state)==QuantityBox end,
+visibleText=GoldCompat.dialogueVisibleText,
+textPages=function(text)
+local found,Common=pcall(require,"src.core.gen2.CommonText")
+return found and Common.pages(text) or {text}
+end,
+portrait=GoldCompat.drawColosseumPortrait,icon=PartyMenu.drawIcon,
+near=function(...) local stage=GoldCompat.modelStage();if stage then stage.near(...) end end,
+pcModel=GoldCompat.drawPcInformationPortrait,summaryModel=GoldCompat.drawStatsInformationPortrait,dexModel=GoldCompat.drawPokedexInformationPortrait,
+modelsSelected=GoldCompat.colosseumModelsSelected,
+itemIcon=drawPCItemIcon,itemDescription=GoldCompat.itemDescription,machineMove=GoldCompat.machineMoveName,
+itemRows=function(game,state)
+local save=state.save or game.save or {}
+local mode=pcItemStateMode(state)
+local bag,stored,pocket=pcItemRowsForState(game,state,mode,{},{},save)
+local rows=mode=="DEPOSIT" and bag or stored
+if mode~="DEPOSIT" and not state.__gen3uiPCItemList then
+rows={}
+for i,row in ipairs(state.rows or {}) do
+rows[i]={id=row.id,name=pcItemName(game,row.id),count=row.count}
+end
+end
+return rows,pcItemRowIndex(rows,pcItemSelectedId(state,mode)),mode,pocket
+end,
+money=function(game)
+local save=game and game.save or {}
+return tonumber(save.player and save.player.money) or shopMoney(game)
+end,
+sellPrice=function(unit,count) return math.floor((unit or 0)*(count or 1)/2) end,
+drawPack=function(pack)
+return GoldCompat.drawGoldPack(pack,love.graphics.getWidth(),love.graphics.getHeight())
+end,
+monView=GoldCompat.pcInformationMon,monName=GoldCompat.monDisplayName,
+moveName=partyMoveName,movePP=partyMovePP,stat=partyStat,
+heldItem=function(game,mon)
+local id=mon.item or mon.heldItem
+if not id or id=="" or id=="NO_ITEM" then return nil end
+return pcItemName(game,id)
+end,
+boxAt=boxAt,activeBox=function(save) return Boxes.active(save) end,
+boxName=function(save,index,data) return gen2Boxes and gen2Boxes.name(save,index,data) or "BOX "..index end,
+boxCount=function() return gen2Boxes and gen2Boxes.NUM_BOXES or 12 end,
+boxSummary=function(save)
+local index=save.currentBox or 1
+if GoldCompat.generation=="gen2" then
+return gen2Boxes.name(save,index,GoldCompat.game and GoldCompat.game.data),gen2Boxes.count(save,index),20
+end
+return "BOX "..index,#Boxes.active(save),20
+end,
+totalStored=GoldCompat.totalStoredPokemon,
+dexCounts=function(game,save)
+local stats=GoldCompat.savePresentationStats(game,save)
+return stats.seen,stats.caught
+end,
+saveStats=GoldCompat.savePresentationStats,
+saveSummary=function(save)
+local found,Save=pcall(require,"src.core.gen2.Save")
+return found and Save.summary(save) or nil
+end,
+place=function(game)
+local id=GoldCompat.locationBannerMapId(game)
+local _,name=GoldCompat.locationBannerArea(game,id)
+return name or (id and DexUI.locationName(game,id)) or ""
+end,
+eventModels={evolution=true,["evolution:new"]=true,hatch=true,event=true,
+["portrait:contest1"]=true,["portrait:contest2"]=true},
+eventModel=function(game,mon,x,y,w,h,kind)
+return GoldCompat.drawInformationPortrait(game,mon,x,y,w,h,kind,"flow")
+end,
+require=require,gen2=GoldCompat.generation=="gen2",naming=mod.exports.namingKeys,
+dialogue=GoldCompat.drawCompactGen2DialogueStable,choices=GoldCompat.drawSharedChoices,
+dropDialogue=function() GoldCompat.dialogueRect=nil end,
+partyBelow=function(game,flow) return GoldCompat.flowStateBelow(game,flow,"party") end,
+drawParty=function(party)
+return GoldCompat.drawGoldPartyMenu(party,love.graphics.getWidth(),love.graphics.getHeight())
+end,
+clockLabel=GoldCompat.clockDisplay12,clockQuestion=GoldCompat.cleanClockQuestion,
+partyMoves=function(flow) return flow.mon and GoldCompat.pokemonPresentationEnabled() end,
+drawPartyMoves=GoldCompat.drawMoveDeleterFlow,
+flowRows=GoldCompat.flowRows,flowIndex=GoldCompat.flowSelectedIndex,flowEnabled=GoldCompat.flowPresentationEnabled,
+flowTitle=function(kind) return tostring(kind or "MENU"):gsub("-"," "):upper() end,
+epoch=function() return GoldCompat.__optionValueEpoch or 0 end,
+abilitySetting=GoldCompat.cbeAbilitySetting,typeLabel=GoldCompat.normalizeTypeLabel,
+height=DexUI.heightLabel,weight=DexUI.weightLabel,ability=DexUI.memoAbilityLabel,
+career=GoldCompat.trainerCareer,badgeGroups=GoldCompat.trainerBadgeGroups,
+trainerPortrait=function(card,gen2,x,y,w,h)
+return GoldCompat.drawColosseumTrainerPortrait(card,gen2,0,0,1,x,y,w,h)
+end,
+}
+end
+function GoldCompat.installServiceViews(mod)
+local bindings=GoldCompat.serviceBindings(mod)
+local function view(name)
+local path="lib/UI/"..name..".lua"
+return assert(load(assert(mod:read(path),"Missing "..name),"@ColosseumUI/"..path))(bindings)
+end
+GoldCompat.serviceView=view("HandheldServiceView")
+bindings.view=GoldCompat.serviceView
+GoldCompat.recordsView=view("HandheldRecordsView")
+GoldCompat.flowView=view("HandheldFlowView")
+bindings.flowView=GoldCompat.flowView
+GoldCompat.fieldView=view("HandheldFieldView")
+mod.exports.serviceView=GoldCompat.serviceView
+end
+
 function GoldCompat.renderHudHook(mod,next,game,viewport)
 GoldCompat.game=game or GoldCompat.game
 next(game,viewport)
 if not (love and love.graphics) then return end
 
-
-
-
-
-
-
 local hudTop=topState(game)
 if hudTop and hudTop.__cbeBattleCache then return false end
-
-
-
-
-
+if GoldCompat.serviceView.render(game) then return true end
 
 if GoldCompat.generation~="gen2"
 and featureEnabled("revampedPokedex") and hudTop
@@ -24756,57 +14995,17 @@ or hudTop.__gen3uiDexEntry) then
 return false
 end
 
-
-
-
-
-
-
-
-
-local goldBattleDirect=GoldCompat.generation=="gen2"
-and State.activeBattle
-and battleInStack(game,State.activeBattle)
-and battleOwnsForeground(game,State.activeBattle)
-and not State.activeDialogueBox
-and not State.activeChoiceBox
-local underlayOwnsFrame
-if goldBattleDirect then
-underlayOwnsFrame=GoldCompat.renderHudUnderlays(mod,game)
-else
-underlayOwnsFrame=GoldCompat.withColosseumSkin(function()
-return GoldCompat.renderHudUnderlays(mod,game)
-end)
+if GoldCompat.generation=="gen2" and goldScreenEnabled("revampedPokegearUI") then
+local caller=GoldCompat.incomingCallerBox(game)
+if caller then pcall(GoldCompat.fieldView.caller,game,caller) end
 end
-if underlayOwnsFrame then return true end
+if GoldCompat.renderHudUnderlays(mod,game) then return true end
 
-local flowOwnsFrame=GoldCompat.renderCrossgenFlowOverlay(mod,game)
+if GoldCompat.flowView.render(game) then return true end
 if GoldCompat.renderHudDialogueLayer(mod,game) then return true end
-if flowOwnsFrame then return true end
-
-
-
-
-local saveTop=topState(game)
-if GoldCompat.generation=="gen2" and saveTop
-and saveTop.__gen3uiGoldOverlayKind=="save"
-and featureEnabled("revampedSaveUI") then
-local okSave,errSave=pcall(GoldCompat.drawGoldSave,saveTop)
-if (not okSave) and mod.log then
-GoldCompat.uiLog("error","Colosseum Save overlay failed: "..tostring(errSave))
-end
-if okSave then return true end
-end
-
-
-
 
 local menuOwnsFrame=GoldCompat.renderHudMenuLayer(mod,game)
 if menuOwnsFrame then return true end
-
-
-
-
 
 return GoldCompat.renderHudBattleLayer(mod,game)
 end
@@ -24821,16 +15020,11 @@ State.Installers.patchVanillaTextDrawing = patchVanillaTextDrawing
 State.Installers.installOverworldUI = installOverworldUI
 State.Installers.installGoldBattlePresentation = GoldCompat.installGoldBattlePresentation
 
-
-
-
-
-
-
-
-
-
-GoldCompat.titleMusicId="COLOSSEUM_UI_TITLE"
+-- The title song made from the disc, or nothing as long as there is none.
+function GoldCompat.titleSong(game)
+local music=modRef and modRef.exports.music
+return music and music.titleSong(game or GoldCompat.game) or nil
+end
 
 function GoldCompat.titleExperienceEnabled()
 return featureEnabled("colosseumTitleIntro")
@@ -24850,13 +15044,6 @@ if not G then return end
 local okPush=pcall(G.push,"all")
 if not okPush then G.push() end
 pcall(G.origin)
-
-
-
-
-
-
-
 
 local w,h
 local activeCanvas=nil
@@ -24887,8 +15074,6 @@ if elapsed>1.72 then ballOut=math.max(0,1-(elapsed-1.72)/0.70) end
 local ballAlpha=ballIn*ballOut
 local bgAlpha=0.985*fadeOut
 
-
-
 G.setColor(0.008,0.020,0.026,bgAlpha)
 G.rectangle("fill",0,0,w,h)
 
@@ -24899,10 +15084,8 @@ local ease=1-math.pow(1-ballIn,3)
 local r=base*(0.82+0.18*ease)
 local pulse=0.5+0.5*math.sin(elapsed*5.8)
 
-
 G.setColor(0.18,0.64,0.65,0.10*ballAlpha)
 G.circle("fill",cx,cy,r*1.18)
-
 
 G.setColor(0.055,0.075,0.080,0.98*ballAlpha)
 G.circle("fill",cx,cy,r)
@@ -24936,7 +15119,8 @@ G.pop()
 end
 
 function GoldCompat.startTitleMusicSession(state)
-if not (GoldCompat.titleExperienceEnabled() and State.titleMusicRegistered) then
+local song=GoldCompat.titleExperienceEnabled() and GoldCompat.titleSong(state and state.game)
+if not song then
 State.titleMusicSession=false
 return
 end
@@ -24946,9 +15130,7 @@ local data=(state and state.game and state.game.data)
 or (GoldCompat.game and GoldCompat.game.data)
 if okMusic and Music and type(Music.play)=="function" and data then
 
-
-
-pcall(Music.play,data,GoldCompat.titleMusicId,true,{reason="title"})
+pcall(Music.play,data,song,true,{reason="title"})
 end
 end
 
@@ -24985,8 +15167,6 @@ state.__colosseumTitleIntro=true
 state.__colosseumTitleIntroTime=0
 end
 
-
-
 if generation=="gen1" then
 GoldCompat.wrapTitleLoadCallback(state,"onNewGame")
 GoldCompat.wrapTitleLoadCallback(state,"onContinue")
@@ -25018,9 +15198,6 @@ return nativeUpdate(self,dt,...)
 end
 end
 
-
-
-
 if type(TitleClass.drawWidescreen)=="function" then
 local nativeWide=TitleClass.drawWidescreen
 TitleClass.drawWidescreen=function(self,...)
@@ -25048,8 +15225,6 @@ local nativeNew=MainMenu.new
 MainMenu.new=function(...)
 local state=nativeNew(...)
 
-
-
 GoldCompat.wrapTitleLoadCallback(state,"onNewGame")
 GoldCompat.wrapTitleLoadCallback(state,"onContinue")
 return state
@@ -25058,60 +15233,29 @@ end
 
 function GoldCompat.installTitleExperience(mod)
 if not mod then return end
-
-
-
-
-local assetPath=nil
-if mod.assets and type(mod.assets.path)=="function" then
-local ok,path=pcall(mod.assets.path,mod.assets,"assets/audio/colosseum_title.ogg")
-if ok then assetPath=path end
-end
-if assetPath and mod.content and mod.content.music
-and type(mod.content.music.register)=="function" then
-local ok,err=pcall(mod.content.music.register,mod.content.music,
-GoldCompat.titleMusicId,{file=assetPath})
-State.titleMusicRegistered=ok and true or false
-if not ok and mod.log then
-mod.log:warn("Colosseum UI title music registration failed: "..tostring(err))
-end
-end
-
-
-
-
-
-
-if State.titleMusicRegistered and mod.hooks and type(mod.hooks.wrap)=="function" then
+if mod.hooks and type(mod.hooks.wrap)=="function" then
 mod.hooks:wrap("music.select",function(next,song,ctx)
 local selected=next(song,ctx)
 if GoldCompat.titleExperienceEnabled()
 and (State.titleMusicSession
 or (type(ctx)=="table" and ctx.reason=="title")
 or selected=="Music_TitleScreen" or song=="Music_TitleScreen") then
-return GoldCompat.titleMusicId
+return GoldCompat.titleSong() or selected
 end
 return selected
 end,900)
 end
-
-
 
 local ok1,Title1=pcall(require,"src.ui.TitleState")
 if ok1 then GoldCompat.patchTitleClass(Title1,"gen1") end
 local ok2,Title2=pcall(require,"src.ui.gen2.TitleState")
 if ok2 then GoldCompat.patchTitleClass(Title2,"gen2") end
 
-
-
-
 local okMenu,MainMenu=pcall(require,"src.ui.gen2.MainMenu")
 if okMenu then GoldCompat.patchGen2MainMenu(MainMenu) end
 end
 
 return function(mod)
-
-
 
 modRef=mod
 GoldCompat.__starterChoiceClassifier=assert(load(assert(mod:read("lib/StarterChoiceClassifier.lua"),
@@ -25147,17 +15291,9 @@ end
 
 State.Installers.installVerifiedOptions(mod)
 
-
-
 GoldCompat.invalidateOptionValue(nil)
 GoldCompat.invalidatePresentationProviders(true)
 GoldCompat.installTitleExperience(mod)
-
-
-
-
-
-
 
 if GoldCompat.generation=="gen1" and not BagInventory.__colosseumUnlimited then
 BagInventory.__colosseumUnlimited=true
@@ -25169,41 +15305,17 @@ end
 spritePortraitResolver.install(mod)
 GoldCompat.ColosseumUI.install(mod)
 
-
-
-
-if NamingScreen and type(NamingScreen.draw)=="function"
-and not NamingScreen.__colosseumUiSkinned then
-NamingScreen.__colosseumUiSkinned=true
-local nativeNamingDraw=NamingScreen.draw
-NamingScreen.draw=function(self,...)
-if not GoldCompat.namingPresentationEnabled() then
-return nativeNamingDraw(self,...)
-end
-return GoldCompat.withColosseumSkin(nativeNamingDraw,self,...)
-end
-if type(NamingScreen.drawWidescreen)=="function" then
-local nativeNamingWide=NamingScreen.drawWidescreen
-NamingScreen.drawWidescreen=function(self,...)
-if not GoldCompat.namingPresentationEnabled() then
-return nativeNamingWide(self,...)
-end
-return GoldCompat.withColosseumSkin(nativeNamingWide,self,...)
-end
-end
-end
-
-
-
-
 if GoldCompat.generation=="gen1" then
 State.Installers.installPCIntegration()
 State.Installers.installMartUI()
 end
 
-
-
-
+if GoldCompat.generation=="gen1" and not BattleState.__colosseumMenuAxes then
+BattleState.__colosseumMenuAxes=true
+GoldCompat.wrapMethod(BattleState,"update",function(native)
+return function(self,...) return GoldCompat.battleView.withMenuInput(self,native,...) end
+end)
+end
 if GoldCompat.generation=="gen1"
 and BattleState.moveGridNavigation
 and not BattleState.__gen3uiColosseumGridPatched then
@@ -25219,15 +15331,9 @@ return nativeMoveGridNavigation(self,...)
 end
 end
 
-
-
-
 State.Installers.installDialogueThemeDirect(mod)
 if mod.events and mod.events.on then
 mod.events:on("mod.options_changed", function(payload)
-
-
-
 
 if payload and payload.mod==mod.id and payload.key~=nil then
 GoldCompat.invalidateOptionValue(payload.key,payload.value,true)
@@ -25240,18 +15346,9 @@ GoldCompat.invalidatePresentationProviders(true)
 State.Installers.handleModOptionChanged(mod,payload)
 end)
 
-
-
-
-
-
 mod.events:on("screen.pushed", function()
 GoldCompat.migrateLegacyModOptions(mod.game)
 end)
-
-
-
-
 
 mod.events:on("screen.pushed", function(payload)
 local state=type(payload)=="table" and payload.state or nil
@@ -25264,40 +15361,20 @@ if featureEnabled("revampedPokemonPC") then state.isOpaque=false end
 end
 if State.visualCache then State.visualCache.bindDexAction(state) end
 if state and GoldCompat.generation=="gen1"
-and type(state)=="table" and state.holdsUIAnchors==true
-and type(state.openPrompt)=="function"
+and type(state)=="table" and type(state.openPrompt)=="function"
 and type(state.update)=="function" and type(state.draw)=="function" then
 local states=mod.game and mod.game.stack and mod.game.stack.states
 local below=type(states)=="table" and states[#states-1] or nil
 
-
-
 if below and below.__gen3uiStart then
 state.__gen3uiGen1SavePanel=true
-state.__gen3uiSaveOriginalDraw=state.draw
-state.draw=function(self,...)
-if featureEnabled("revampedSaveUI") then
-self.isOpaque=false
-State.activeGen1SavePanel=self
-return
-end
-return self.__gen3uiSaveOriginalDraw(self,...)
-end
 if featureEnabled("revampedSaveUI") then state.isOpaque=false end
-State.activeGen1SavePanel=state
 end
 end
 if state then GoldCompat.installBattleSurfaceProxy(state) end
 end,25000)
 
-
-
-
 mod.events:on("battle.fainted", GoldCompat.recordBattleFaint)
-
-
-
-
 
 mod.events:on("pokemon.move_learned", function(payload)
 payload=type(payload)=="table" and payload or {}
@@ -25312,19 +15389,7 @@ if mon and move then GoldCompat.moveManagerRememberId(mon,move) end
 end)
 end
 
-
-
-
-
 mod.exports=mod.exports or {}
-
-
-
-
-
-
-
-
 
 local function hangingBattleOverlay(game)
 game=game or (mod and mod.game)
@@ -25341,9 +15406,6 @@ break
 end
 end
 if not battleIndex or battleIndex>=#states then return nil end
-
-
-
 
 for i=#states,battleIndex+1,-1 do
 local st=states[i]
@@ -25379,10 +15441,6 @@ and baHandle.exports.battlePresentation or nil
 local baNativeContract = baPresentation
 and tonumber(baPresentation.apiVersion or 0) >= 1
 
-
-
-
-
 if baNativeContract and type(baPresentation.suppressHook)=="string"
 and mod.hooks and type(mod.hooks.wrap)=="function" then
 mod.hooks:wrap(baPresentation.suppressHook,function(next,request)
@@ -25392,9 +15450,6 @@ if GoldCompat.battlePresentationEnabledFor(battle) then return true end
 return next(request)
 end,1000)
 end
-
-
-
 
 if mod.hooks and type(mod.hooks.wrap)=="function" then
 mod.hooks:wrap("battle.bottom_ui_visible",function(next,state)
@@ -25406,18 +15461,9 @@ if GoldCompat.ownsNativeBattleLayer(state) then return false end
 return next(state)
 end,12000)
 
-
-
-
 mod.hooks:wrap("screen.render_visible",function(next,state)
 
-
-
-
 if GoldCompat.generation=="gen2" then
-
-
-
 
 GoldCompat.recoverGen2OverlayOwnership(state)
 GoldCompat.installBattleSurfaceProxy(state)
@@ -25432,9 +15478,6 @@ end
 State.Installers.patchVanillaTextDrawing()
 
 if mod.events and type(mod.events.on)=="function" then
-
-
-
 
 mod.events:on("mods.loaded",function()
 GoldCompat.invalidatePresentationProviders(true)
@@ -25454,8 +15497,6 @@ if baNativeContract and mod.log then
 mod.log:info("Colosseum UI: using Battle Arts 1.8 native presentation contract")
 end
 
-
-
 GoldCompat.installBattleUiFirewall()
 
 if GoldCompat.generation=="gen1" then
@@ -25468,7 +15509,6 @@ GoldCompat.installPokegearUI()
 State.Installers.installGoldBattlePresentation()
 end
 GoldCompat.installCrossgenFlowUI()
-
 
 mod.hooks:wrap("ui.start_menu.items", function(next,game,items)
 local out=next(game,items)
@@ -25498,49 +15538,9 @@ table.insert(out,at,row)
 return out
 end,500)
 
-
-
-mod.hooks:wrap("ui.party.submenu", function(next,game,items,mon,ctx)
-local out=next(game,items,mon,ctx)
-
-
-
-if GoldCompat.isGen2Game(game) then return out end
-if not GoldCompat.pokemonPresentationEnabled()
-or (ctx and ctx.battle)
-or type(out)~="table" then
-return out
-end
-
-local function openMoves(target,g)
-local SummaryMenu=require("src.ui.SummaryMenu")
-local summary=SummaryMenu.new(g,target)
-summary.page=2
-g.stack:push(summary)
-end
-
-local statsIndex=nil
-local movesIndex=nil
-for i,entry in ipairs(out) do
-local label=tostring(entry and entry.label or ""):upper()
-if label=="STATS" then statsIndex=i end
-if label=="MOVES" then movesIndex=i end
-end
-
-if movesIndex then
-
-
-out[movesIndex].action=nil
-out[movesIndex].onSelect=openMoves
-else
-local entry={label=Strings("MOVES"),onSelect=openMoves}
-table.insert(out,(statsIndex and statsIndex+1) or (#out+1),entry)
-end
-return out
-end, 500)
-
-
-
+mod.hooks:wrap("ui.party.submenu",function(next,game,items,mon,ctx)
+return GoldCompat.addRememberMoves(game,next(game,items,mon,ctx),mon,ctx)
+end,500)
 
 mod.hooks:wrap("render.zones", function(next,game,zones)
 local out=next(game,zones)
@@ -25550,11 +15550,6 @@ end, 12000)
 if mod.log then
 mod.log:info("Colosseum Overhaul: version-1 doubles bridge with UI-only native-display compatibility active")
 end
-
-
-
-
-
 
 GoldCompat.installNativeLocationBannerSuppression()
 

@@ -1,15 +1,3 @@
-
-
-
-
-
-
-
-
-
-
-
-
 local V=...
 local T={version=2}
 T.CHOICES={"game",1,2,4,10}
@@ -47,7 +35,6 @@ p.battleSpeed=T.CHOICES[idx%#T.CHOICES+1]
 return p.battleSpeed
 end
 
-
 function T.inBattle(game)
 local G3=V and V.Gen3Runtime
 if G3 and G3.active then return true end
@@ -56,22 +43,16 @@ if R and R.activeBattle then return true end
 return false
 end
 
-
 function T.active(game)
 if not T.inBattle(game) then return nil end
 local s=T.setting(game)
 return s~="game" and s or nil
 end
 
-
-function T.rushEnabled(game) return false end
 function T.rush(game)
-
-
 
 return 1
 end
-
 
 function T.hostSpeed(game)
 local fn=game and game.logicSpeed==game.__cbeBattleTempo and hostSpeed[game]
@@ -85,8 +66,6 @@ if finite(v) and v>0 then return v end
 end
 return 1
 end
-
-
 
 function T.presentationRate(game)
 if not T.inBattle(game) then return 1 end

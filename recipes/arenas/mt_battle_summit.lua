@@ -1,7 +1,3 @@
-
-
-
-
 local groups={}
 local function V(x,y,z,u,v,r,g,b,a) return {x,y,z,u or 0,v or 0,r or 1,g or 1,b or 1,a or 1} end
 local function G(tex,w,h,diff,amb,spec,shine,xlu)
@@ -81,9 +77,6 @@ Q(g,P(x0,y1,z0,0,1),P(x1,y1,z0,1,1),P(x1,y1,z1,1,0),P(x0,y1,z1,0,0))
 end
 local function boulder(g,x,y,z,rx,ry,rz,seed)
 
-
-
-
 local seg=7
 local rings={
 {t=0.00,r=.72},{t=.13,r=1.03},{t=.30,r=.91},{t=.46,r=1.00},
@@ -115,8 +108,6 @@ end
 
 local function rockNeedle(g,x,baseY,z,rx,height,rz,seed,leanX,leanZ)
 
-
-
 local seg=7; seed=seed or 1; leanX=leanX or 0; leanZ=leanZ or 0
 local rings={{t=0,r=1.00},{t=.18,r=.82},{t=.34,r=.94},{t=.52,r=.61},{t=.68,r=.67},{t=.83,r=.31},{t=1,r=.018}}
 local tileU=math.max(2.6,(rx+rz)*.037)
@@ -140,9 +131,6 @@ end
 end
 
 local function mountainRidge(g,a,r,baseY,width,height,depth,seed)
-
-
-
 
 local c,sn=math.cos(a),math.sin(a); local tx,tz=-sn,c
 local cols=10
@@ -185,9 +173,6 @@ local function beam(g,x,y,z,len,thick,rot) box(g,x,y,z,len,thick,thick,rot) end
 
 local function lavaFall(g,a,r,yTop,yBottom,width,depth,seed)
 
-
-
-
 local c,s=math.cos(a),math.sin(a)
 local tx,tz=-s,c
 local hw=(width or 26)*.5
@@ -199,9 +184,6 @@ seed=seed or 1
 local function front(ix,iy)
 local u=ix/cols; local t=iy/rows
 local side=-hw+u*(hw*2)
-
-
-
 
 local crown=(1.0-t)*(1.0-t)*(1.0-t)*(
 math.sin(u*math.pi*3.0+seed*.83)*1.85
@@ -218,7 +200,6 @@ local p00,p10,p01,p11=front(ix,iy),front(ix+1,iy),front(ix,iy+1),front(ix+1,iy+1
 T(g,p00,p01,p11);T(g,p00,p11,p10)
 end
 end
-
 
 local function P(side,y,back,u,v)
 local rr=r+(back and d or 0)
@@ -266,8 +247,6 @@ end
 
 local function volcanicSpire(g,a,r,baseY,height,baseR,seed)
 
-
-
 local c,s=math.cos(a),math.sin(a);local tx,tz=-s,c
 boulder(g,c*r,baseY+height*.16,s*r,baseR*1.35,height*.24,baseR*1.05,seed+.2)
 rockNeedle(g,c*(r-2),baseY+height*.08,s*(r-2),baseR*.91,height*.92,baseR*.76,seed+1.1,
@@ -291,8 +270,6 @@ end
 
 local function summitTower(a,r,baseY,height)
 
-
-
 local c,s=math.cos(a),math.sin(a);local tx,tz=-s,c
 local x,z=c*r,s*r;local half=24
 
@@ -315,20 +292,15 @@ for _,side in ipairs({-1,1}) do
 box(trim,c*mid+tx*side*15.5,26.0,s*mid+tz*side*15.5,len,3.0,3.2,-a)
 end
 
-
 box(deckDark,c*(r+26),baseY+8,s*(r+26),62,12,56,-a)
 box(deck,c*(r+26),baseY+20,s*(r+26),56,2.2,50,-a)
 box(trim,c*(r+26)+tx*29,baseY+22,s*(r+26)+tz*29,54,3,3,-a)
 box(trim,c*(r+26)-tx*29,baseY+22,s*(r+26)-tz*29,54,3,3,-a)
 end
 
-
-
 ring(deck,0,150,.10,.10,160,.026,{.92,.92,.91,1})
 ring(deckDark,150,162,.08,.10,160,.023,{.86,.85,.84,1})
 ring(trim,157,166,.12,.12,160,.030,{.98,.90,.65,1})
-
-
 
 for i=0,11 do
 local step=math.pi*2/12;local a0=i*step+.028;local a1=(i+1)*step-.028
@@ -340,8 +312,6 @@ local a=i/24*math.pi*2;local r=101
 beam(deckDark,math.cos(a)*r,.137,math.sin(a)*r,94,1.15,-a)
 end
 
-
-
 ring(marking,34,37,.175,.175,128,.02,{.84,.27,.29,1})
 ring(marking,90,93,.175,.175,128,.02,{.72,.18,.21,1})
 box(marking,0,.165,0,2.4,.10,128,0)
@@ -350,15 +320,11 @@ box(numberMark,-37,.181,-26,14,.08,4.2,0)
 offsetRing(numberMark,-7,-2,14,18,.182,52,{.93,.90,.84,1})
 offsetRing(numberMark,31,-2,14,18,.182,52,{.93,.90,.84,1})
 
-
-
 for i=0,11 do
 local a=(i+.5)/12*math.pi*2
 box(deckDark,math.cos(a)*163,-1.1,math.sin(a)*163,17,6.8,4.2,-a-math.pi*.5)
 box(trim,math.cos(a)*164,5.3,math.sin(a)*164,12,1.8,3.2,-a-math.pi*.5)
 end
-
-
 
 wallRing(deckDark,162,-20,.10,144,.022)
 ring(deckDark,126,162,-20,-20,144,.023,{.72,.70,.69,1})
@@ -366,14 +332,10 @@ wallRing(trim,166,-7,.3,144,.028)
 for i=0,11 do local a=i/12*math.pi*2; box(deckDark,math.cos(a)*146,-30,math.sin(a)*146,20,31,28,a) end
 for i=0,11 do local a=(i+.5)/12*math.pi*2; beam(truss,math.cos(a)*135,-23,math.sin(a)*135,56,6,a+math.pi/2) end
 
-
-
 for row=0,2 do
 local count=14+row*4; local rr=147+row*24; local yy=-39-row*16
 for i=0,count-1 do local a=(i+(row*.37))/count*math.pi*2;local sz=22+((i*7+row*3)%13);boulder(row==0 and rockDark or rock,math.cos(a)*rr,yy,math.sin(a)*rr,sz*1.25,18+row*5,sz,1.7+i*.31+row) end
 end
-
-
 
 box(deckDark,0,-5,-225,72,12,128,0);box(deck,0,7,-225,66,2.2,128,0)
 box(trim,-34,5,-225,5,5,128,0);box(trim,34,5,-225,5,5,128,0)
@@ -381,17 +343,11 @@ box(deckDark,0,-14,-310,130,22,64,0);box(deck,0,8,-310,124,2.0,58,0)
 for _,x in ipairs({-47,47}) do box(deckDark,x,-40,-310,14,48,42,0);boulder(rockDark,x,-49,-310,30,24,34,5+x*.01) end
 for z=-270,-185,28 do beam(truss,0,-15,z,76,6,0) end
 
-
-
-
 ring(rockDark,188,510,-54,-88,176,.010,{.76,.72,.72,1})
 for i,a in ipairs({-2.88,-2.45,-2.02,-1.58,-1.15,-.70,-.24,.23,.70,1.15,1.59,2.04,2.49,2.90}) do
 local r=274+((i*31)%58)
 mountainRidge((i%3==0) and rockDark or rock,a,r,-79,112+((i*19)%40),54+((i*13)%28),58+((i*17)%24),31+i*1.17)
 end
-
-
-
 
 local ridgeDefs={
 {-2.76,374,174,158,94,61},{-2.17,399,188,184,104,72},
@@ -413,10 +369,6 @@ rockNeedle((i%2==0) and rockDark or rock,c*r,-77,sn*r,28+((i*7)%14),118+((i*19)%
 -sn*(10+((i*3)%7)),math.cos(a)*(10+((i*3)%7)))
 end
 
-
-
-
-
 local fallDefs={
 {-2.22,374,88,-57,30},{-1.67,408,112,-58,38},{-1.05,365,72,-56,26},
 {1.04,370,84,-56,28},{1.60,414,118,-58,40},{2.18,382,92,-57,31}
@@ -429,16 +381,11 @@ local bank=half+5.5
 local backR=r+18
 local frontR=r-9
 
-
-
-
 channelBackWall(rock,a,backR,yb-15,yt-13,-bank,bank,.021)
 channelSideWall(rock,a,frontR-4,backR+8,yb-15,yt-13,-bank,.021)
 channelSideWall(rock,a,frontR-4,backR+8,yb-15,yt-13, bank,.021)
 channelShelf(rock,a,r-1,backR+13,yt-13,-bank-w*.72,-bank,.022)
 channelShelf(rock,a,r-1,backR+13,yt-13, bank,bank+w*.72,.022)
-
-
 
 for tier=0,4 do
 local t=tier/4
@@ -450,14 +397,7 @@ boulder(rock,c*rr+tx*(-offset),yy,s*rr+tz*(-offset),sz,15+sz*.45,sz*.86,190+i*7+
 boulder(rock,c*rr+tx*( offset),yy,s*rr+tz*( offset),sz,15+sz*.45,sz*.86,230+i*7+tier*.57)
 end
 
-
 volcanicSpire(rock,a,r+58,-78,(yt+78)*1.06,w*1.20,270+i*1.23)
-
-
-
-
-
-
 
 local sourceTex=(i%2==0) and LAVA2 or LAVA
 local reservoir=G(sourceTex,128,(i%2==0) and 128 or 256,{1.00,.66,.21},{.77,.30,.08},{.02,.01,.003},1)
@@ -465,13 +405,8 @@ reservoir.flow=0
 local sourceFront=backR+12
 local sourceBack=backR+84+w*.24
 
-
-
 local sourceY=yt-10.6
 local sourceHalf=half*1.32
-
-
-
 
 local rA=sourceFront
 local rB=sourceFront+18+w*.05
@@ -482,14 +417,9 @@ channelTaper(reservoir,a,rB,rC,sourceY+.05,sourceY+.34,sourceHalf*1.12,sourceHal
 channelTaper(reservoir,a,rC,rD,sourceY+.34,sourceY+.68,sourceHalf*1.52,sourceHalf*1.27,.030)
 local basinHalf=sourceHalf*1.62
 
-
-
 channelSideWall(rockDark,a,sourceFront-4,sourceBack+10,sourceY-12,sourceY+10,-basinHalf-5,.023)
 channelSideWall(rockDark,a,sourceFront-4,sourceBack+10,sourceY-12,sourceY+10, basinHalf+5,.023)
 channelBackWall(rockDark,a,sourceBack+10,sourceY-13,sourceY+15,-basinHalf-6,basinHalf+6,.023)
-
-
-
 
 local mouthHalf=sourceHalf*.78
 channelBackWall(rock,a,sourceFront+5,sourceY-7,sourceY+7,-basinHalf-4,-mouthHalf,.023)
@@ -499,14 +429,9 @@ channelShelf(rock,a,sourceFront-5,sourceFront+13,sourceY+6.6, mouthHalf, basinHa
 channelShelf(rock,a,sourceFront,sourceBack+13,sourceY-1.2,-basinHalf-14,-basinHalf-4,.022)
 channelShelf(rock,a,sourceFront,sourceBack+13,sourceY-1.2, basinHalf+4, basinHalf+14,.022)
 
-
-
 local feed=G(sourceTex,128,(i%2==0) and 128 or 256,{1.00,.64,.20},{.76,.29,.08},{.02,.01,.003},1)
 feed.flow=0
 channelTaper(feed,a,sourceFront+3,frontR-1,sourceY-.18,yt-13.35,sourceHalf*.70,half*.80,.032)
-
-
-
 
 for _,side in ipairs({-1,1}) do
 local off=side*(basinHalf+9)
@@ -521,9 +446,6 @@ local fg=G(fallTex,128,(i%2==0) and 128 or 256,{1.00,.62,.19},{.74,.28,.08},{.02
 fg.flow=1
 lavaFall(fg,a,frontR,yt-13,yb,w,4.0,20+i*1.37)
 
-
-
-
 local impact=G(LAVA2,128,128,{1.00,.70,.24},{.72,.30,.08},{.02,.01,.003},1)
 impact.flow=0
 lavaApron(impact,a,r-34,r+3,yb-.85,w*1.75,17+i*.93)
@@ -534,8 +456,6 @@ boulder(rock,c*(r-11)+tx*off,yb-10,s*(r-11)+tz*off,w*.48,11,w*.62,310+i*3+side)
 boulder(rockDark,c*(r-38)+tx*(off*.78),yb-13,s*(r-38)+tz*(off*.78),w*.42,10,w*.55,340+i*3+side)
 end
 end
-
-
 
 ring(lava,185,232,-51,-50,160,.018,{1,1,1,1})
 ring(lava2,198,218,-49.7,-49.7,160,.020,{1,1,1,1})
@@ -548,17 +468,10 @@ boulder(rock,c*(r+5),-60-j*2.1,s*(r+5),w*.95,8,24,33+j+a)
 end
 end
 
-
-
-
-
 for i=0,3 do
 local a=math.pi*.25+i*math.pi*.5
 summitTower(a,258,-43,92+(i%2)*12)
 end
-
-
-
 
 for i=0,3 do
 local a=i*math.pi*.5;local x,z=math.cos(a)*174,math.sin(a)*174

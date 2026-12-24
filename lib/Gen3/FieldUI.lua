@@ -1,5 +1,3 @@
-
-
 local V=...
 local req=V.engineRequire or require
 local F={}
@@ -8,30 +6,11 @@ local function lines(s)
 local out={};for row in (tostring(s or '')..'\n'):gmatch('(.-)\n') do out[#out+1]=row end
 return out
 end
-function F.context(w,h)
-local g=love.graphics;local S=V.Gen3Screens
-return {g=g,dimensions=function() return w,h end,
-scale=function() return clamp(math.min(w/1280,h/720),.72,1.75) end,
-boxScale=function() return 1 end,textScale=function() return 1.08 end,
-textWeight=function() return 0 end,font=S.font,
-measure=function(font,s) return font:getWidth(s) end,
-roundedRect=function(mode,x,y,cw,ch,r) return g.rectangle(mode,x,y,cw,ch,r,r) end,
-setUIColor=function(_,...) g.setColor(...) end,
-text=function(value,x,y,size,color,align,width)
-g.setFont(S.font(size));g.setColor(0,0,0,(color[4] or 1)*.753)
-if width then g.printf(value,x+1,y+1,width,align or 'left') else g.print(value,x+1,y+1) end
-g.setColor(color)
-if width then g.printf(value,x,y,width,align or 'left') else g.print(value,x,y) end
-end}
-end
+function F.context(w,h) return V.UIStyle.context(w,h) end
 function F.dialogue(shown,source,waiting,frame,opts)
+opts=opts or {};opts.columns=opts.columns or 30
 return V.Gen3Overlay.paint(function(w,h)
-local ctx=F.context(w,h);ctx.dialogueLift=18*ctx.scale();ctx.dialogueTextScale=1.25
-
-
-ctx.dialogueAllRows=true
-ctx.dialogueSlide=opts and opts.slide
-V.Gen3Overlay.dialogueRect=V.UIPresentation.compactDialogue(ctx,shown,source,waiting,frame)
+V.Gen3Overlay.dialogueRect=V.ServiceKit.dialogue(w,h,shown,source,waiting,frame,opts)
 end)
 end
 function F.message(M)
@@ -48,35 +27,10 @@ end
 function F.choices(options,cursor,cols,opts)
 if not options or #options==0 then return false end
 return V.Gen3Overlay.paint(function(w,h)
-local S=V.Gen3Screens;local g=love.graphics;local ctx=F.context(w,h);local u=ctx.scale()
-if opts and opts.opaque then
-ctx.setUIColor=function(role,r,gg,b,a) g.setColor(r,gg,b,role=='surface' and 1 or a) end
-end
-cols=math.max(1,cols or 1)
-local f=S.font(19*u);local cw=180*u;local rows=math.ceil(#options/cols)
-for _,label in ipairs(options) do cw=math.max(cw,f:getWidth(S.decodeText(label))+46*u) end
-cw=math.min(cw,(w-48*u)/cols)
-local rowH=32*u;local height=math.min(h*.65,rows*rowH+24*u)
-local visible=math.max(1,math.floor((height-24*u)/rowH))
-local selectedRow=math.floor(((cursor or 1)-1)/cols)
-local first=math.max(0,selectedRow-visible+1)
-local dialog=V.Gen3Overlay.dialogueRect
-local width=cw*cols;local x=(dialog and dialog.x+dialog.w or w-24*u)-width
-x=clamp(x,24*u,w-width-24*u)
-local y=math.max(20*u,(dialog and dialog.y or h-24*u)-height-14*u)
-V.UIPresentation.consolePanel(ctx,x,y,width,height,u)
-for i,label in ipairs(options) do
-local row=math.floor((i-1)/cols)-first;local col=(i-1)%cols
-if row>=0 and row<visible then
-local xx,yy=x+col*cw+16*u,y+12*u+row*rowH
-if i==cursor then S.select(xx,yy,cw-32*u,rowH,u) end
-S.text(S.decodeText(label),xx+18*u,yy,cw-52*u,rowH,19*u)
-end
-end
-if first>0 or first+visible<rows then
-S.text((selectedRow+1)..' / '..rows,x,y+height-13*u,width-14*u,12*u,10*u,nil,'right')
-end
-g.setColor(1,1,1,1)
+local labels={}
+for i,label in ipairs(options) do labels[i]=V.Gen3Screens.decodeText(label) end
+V.ServiceKit.choices(w,h,labels,cursor,cols,
+{anchor=V.Gen3Overlay.dialogueRect,opaque=opts and opts.opaque})
 end)
 end
 function F.banner(P)
@@ -92,8 +46,11 @@ if not name or not alpha or alpha<=0 then return true end
 name=V.Gen3Screens.decodeText(name)
 return V.Gen3Overlay.paint(function(w,h)
 local ctx=F.context(w,h);local draw=ctx.text
+-- The page context is shared, so the banner's larger lettering must not outlive the banner.
 ctx.text=function(value,x,y,size,...) return draw(value,x,y,size*ctx.textScale(),...) end
-V.UIPresentation.locationBanner(ctx,name,alpha)
+local ok,err=pcall(V.UIPresentation.locationBanner,ctx,name,alpha)
+ctx.text=draw
+if not ok then error(err,0) end
 end)
 end
 local function printerPage(p)
@@ -123,7 +80,6 @@ local shown,full,waiting={''},s.__colosseumCallPage or {''},false
 if s.printer then
 shown,full=printerPage(s.printer)
 
-
 s.__colosseumCallPage=full
 local p=s.printer
 waiting=p.arrowFrame~=nil or p.state=='clear' or p.state=='scroll_start'
@@ -147,17 +103,23 @@ local full=printer.pages and printer.pages[printer.page] or ''
 local shown=revealedText(full,printer.revealed)
 return V.Gen3Overlay.paint(function(w,h)
 local S=V.Gen3Screens;local g=love.graphics
-local rect=S.battleDialogueLayout(w,h,full)
+local rect
+if V.UIDialogue.enabled() then
+rect=V.UIDialogue.field(w,h,{text=shown,source=full,columns=30,frame=printer.arrowFrame,
+waiting=printer.state=='clear' and printer.arrowFrame~=nil})
+else
+rect=S.battleDialogueLayout(w,h,full)
 S.panel(rect.x,rect.y,rect.w,rect.h,rect.u)
-g.setFont(rect.font);g.setColor(.94,.94,.85,1)
+g.setFont(rect.font)
 g.setScissor(rect.x+rect.inset,rect.y+8*rect.u,
 rect.contentW,rect.h-16*rect.u)
-g.printf(shown,rect.x+rect.inset,rect.y+20*rect.u,rect.contentW,'left')
+V.UIStyle.print(shown,rect.x+rect.inset,rect.y+20*rect.u,rect.contentW,'left',{.94,.94,.85,1})
 g.setScissor()
 if printer.state=='clear' and printer.arrowFrame then
 local x=rect.x+rect.w-31*rect.u;local y=rect.y+rect.h-27*rect.u
 g.setColor(.9,.23,.13,1)
 g.polygon('fill',x,y,x+12*rect.u,y,x+6*rect.u,y+8*rect.u)
+end
 end
 local slot=scene.pal and scene.pal.slots and scene.pal.slots[15]
 if slot and (slot.y or 0)>0 then
@@ -173,30 +135,31 @@ function F.install()
 if F.installed then return end
 local O=V.Gen3Overlay;O.install()
 local M=req('src.ui.game3.message');local nativeDraw,nativeText=M.draw,M.drawText
+local talk='revampedDialogueBoxes'
 local function replaced()
 if not M.open then return false end
 local S=V.Gen3Screens
 if S.ownsBattleMessage and S.ownsBattleMessage(M) then return true end
-if M._frame=='braille' then return false end
+if M._frame=='braille' or not V.UIStyle.feature(talk) then return false end
 return F.message(M)
 end
-M.draw=function(...) if not replaced() then return nativeDraw(...) end end
-M.drawText=function(...) if not replaced() then return nativeText(...) end end
+M.draw=function(...) if not replaced() then return O.native(talk,nativeDraw,...) end end
+M.drawText=function(...) if not replaced() then return O.native(talk,nativeText,...) end end
 local C=req('src.ui.game3.choice');local nativeChoice=C.draw
 C.draw=function(...)
-if C.active and F.choices(C.options,C.cursor,C.cols) then return end
-return nativeChoice(...)
+if C.active and V.UIStyle.feature(talk) and F.choices(C.options,C.cursor,C.cols) then return end
+return O.native(talk,nativeChoice,...)
 end
 local P=req('src.ui.game3.map_name_popup');local popup=P.draw
-P.draw=function(...) if not O.available() or not F.banner(P) then return popup(...) end end
-
-
+P.draw=function(...)
+if not O.wanted('revampedLocationBannerUI') or not F.banner(P) then return popup(...) end
+end
 
 local okCall,Call=pcall(req,'src.ui.game3.rse.pokenav.call_window')
 if okCall then
 local nativeCall=Call.draw
 Call.draw=function(s,...)
-if not F.callDialogue(s) then return nativeCall(s,...) end
+if not V.UIStyle.feature(talk) or not F.callDialogue(s) then return O.native(talk,nativeCall,s,...) end
 end
 end
 local ok,Kit=pcall(req,'src.ui.game3.rse.scene_kit')
@@ -221,7 +184,7 @@ end
 return fade(...)
 end
 Birch.draw=function(self,...)
-if self.naming or not O.available() then return drawBirch(self,...) end
+if self.naming or not O.wanted(talk) then return O.native(talk,drawBirch,self,...) end
 F.birch=self;F.gender=self.genderMenu;F.yesNo=self.yesNo;F.choicesDrawn=false
 self.genderMenu=nil;self.yesNo=nil
 local printer=self.printer;local draw=printer and printer.draw
@@ -238,7 +201,7 @@ local okRs,RsBirch=pcall(req,'src.ui.game3.rs.birch_speech')
 if okRs then
 local nativeRsDraw=RsBirch.draw
 RsBirch.draw=function(self,...)
-if self.naming or not O.available() then return nativeRsDraw(self,...) end
+if self.naming or not O.wanted(talk) then return O.native(talk,nativeRsDraw,self,...) end
 local dialogue,gender,names,yesNo=self.showDialogue,self.genderMenu,self.nameMenu,self.yesNo
 self.showDialogue=false;self.genderMenu=nil;self.nameMenu=nil;self.yesNo=nil
 local result={pcall(nativeRsDraw,self,...)}
@@ -256,16 +219,14 @@ return unpack(result,2)
 end
 end
 
-
-
 local okOak,Oak=pcall(req,'src.ui.game3.new_game_scene')
 if okOak and Oak then
 local nativeOakDraw=Oak.draw
 Oak.draw=function(self,...)
 local nativeDialog=self.win and self.win.dialog
 local dialogue=nativeDialog and self.printer
-and not self.naming and O.available()
-if not dialogue then return nativeOakDraw(self,...) end
+and not self.naming and O.wanted(talk)
+if not dialogue then return O.native(talk,nativeOakDraw,self,...) end
 self.win.dialog=nil
 local result={pcall(nativeOakDraw,self,...)}
 self.win.dialog=nativeDialog

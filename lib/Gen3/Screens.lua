@@ -1,49 +1,16 @@
-
-
 local V=...
 local req=V.engineRequire or require
-local S={canvases={},fonts={},portraits={}}
-local readyFonts=setmetatable({},{__mode='k'})
-local uiGlyphs={}
-for code=32,126 do uiGlyphs[#uiGlyphs+1]=string.char(code) end
-uiGlyphs=table.concat(uiGlyphs)..'éÉ…—–←→↑↓♂♀×'
-local function readyFont(font)
-if not readyFonts[font] then
-
-
-local warm=love.graphics.newText(font,uiGlyphs);warm:release();readyFonts[font]=true
-end
-return font
-end
+local S={canvases={},portraits={}}
 local function G() return love.graphics end
-local function clamp(n,a,b) return math.max(a,math.min(b,n)) end
-function S.font(size)
-size=math.max(8,math.floor(size+.5))
-if V.ColosseumFont then
-local f=V.ColosseumFont.font(size,'linear')
-if f then return readyFont(f) end
-end
-if not S.fonts[size] then
-local f=G().newFont(size,'normal',1);f:setFilter('linear','linear');S.fonts[size]=f
-end
-return readyFont(S.fonts[size])
-end
-function S.text(value,x,y,w,h,size,color,align)
-local g=G();value=tostring(value or '')
-local f=S.font(size);local tw,th=f:getWidth(value),f:getHeight()
-local k=math.min(1,w/math.max(1,tw),h/math.max(1,th))
-if align=='right' then x=x+w-tw*k
-elseif align=='center' then x=x+(w-tw*k)/2 end
-y=y+(h-th*k)/2
-g.setFont(f);g.setColor(0,0,0,.75);g.print(value,math.floor(x+1),math.floor(y+1),0,k,k)
-g.setColor(color or {.94,.94,.85,1});g.print(value,math.floor(x),math.floor(y),0,k,k)
-end
+-- Fonts, colours and the text painter come from the style every generation shares.
+function S.font(size) return V.UIStyle.font(size) end
+function S.text(...) return V.UIStyle.text(...) end
 
 local panelContext={}
 local statusContext={}
-function panelContext.setUIColor(_,...) panelContext.g.setColor(...) end
+panelContext.setUIColor=V.UIStyle.setColor
 function statusContext.setUIColor(role,...)
-if role=='trim' then statusContext.g.setColor(.77,.69,.39,.95) else statusContext.g.setColor(...) end
+if role=='trim' then V.UIStyle.setColor('trim',.77,.69,.39,.95) else V.UIStyle.setColor(role,...) end
 end
 local function hudContext()
 panelContext.g=G()
@@ -54,9 +21,7 @@ local ctx=status and statusContext or panelContext;ctx.g=G()
 V.UIPresentation.consolePanel(ctx,x,y,w,h,u)
 end
 function S.select(x,y,w,h,u)
-local g=G();g.setColor(.33,.35,.32,.85)
-g.polygon('fill',x+8*u,y,x+w-5*u,y,x+w,y+h,x+8*u,y+h)
-g.setColor(.90,.23,.13,1);g.polygon('fill',x-4*u,y+h*.28,x+4*u,y+h*.5,x-4*u,y+h*.72)
+V.BattleHUD.select(V.UIStyle.battleContext(),x,y,w,h,u)
 end
 function S.present(key,draw,background)
 if V.Gen3Overlay then V.Gen3Overlay.reset() end
@@ -68,7 +33,7 @@ local w,h=high and math.max(1,math.floor(r.pw)) or 240,high and math.max(1,math.
 local c=S.canvases[key]
 if high and (not c or c:getWidth()~=w or c:getHeight()~=h) then
 if c then c:release() end
-c=g.newCanvas(w,h,{dpiscale=1});c:setFilter('linear','linear');S.canvases[key]=c
+c=key=='starter' and V.RenderQuality.canvas(w,h,'menu') or g.newCanvas(w,h,{dpiscale=1});c:setFilter('linear','linear');S.canvases[key]=c
 end
 g.push('all')
 if high then g.setCanvas({c,depth=true}) end
@@ -104,7 +69,8 @@ end
 if image then local g=G();g.setColor(1,1,1,1);g.draw(image,x,y,0,w/image:getWidth(),w/image:getHeight()) end
 return image and true or false
 end
-S.drawPortrait=portrait
+-- In lists and on pages; the battle window has a switch of its own.
+function S.drawPortrait(...) return V.UIStyle.option('colosseumIcons')~=false and portrait(...) end
 function S.portraitPod(mon,x,y,size,u)
 local ctx=hudContext()
 V.UIPresentation.portraitPod(ctx,x,y,size,u)
@@ -159,29 +125,7 @@ if painted.high then return R.worldOverride==painted.canvas end
 return G().getCanvas()==painted.canvas and R.worldOverride==nil
 end
 function S.battleDialogueLayout(w,h,source,padBottom)
-local raw=math.min(w/1280,h/720)
-
-
-local u=(w<=320 or h<=200) and raw or clamp(raw,.72,1.75)
-local margin=clamp(20*u,10,42)
-local width=math.min(w-margin*2,clamp(940*u,400,1540))
-local inset=clamp(32*u,12,56)
-local contentW=math.max(1,width-inset*2-clamp(28*u,14,46))
-local size=clamp(30*u,(w<=320 or h<=200) and 8 or 20,46)
-local font=S.font(size)
-local _,rows=font:getWrap(source or '',contentW)
-local minH=clamp(130*u,(w<=320 or h<=200) and 25 or 88,220)
-local height=math.max(minH,#rows*font:getHeight()+clamp(44*u,22,72))
-local bottom=padBottom or clamp(24*u,12,42)
-local available=math.max(1,h-bottom-margin)
-while height>available and size>8 do
-size=size-1;font=S.font(size)
-_,rows=font:getWrap(source or '',contentW)
-height=math.max(minH,#rows*font:getHeight()+clamp(44*u,22,72))
-end
-height=math.min(height,available)
-return {x=(w-width)*.5,y=h-height-bottom,w=width,h=height,
-u=u,font=font,fontSize=size,inset=inset,contentW=contentW}
+return V.BattleHUD.dialogueLayout(V.UIStyle.battleContext(),w,h,source,padBottom)
 end
 function S.releaseBattleBackdrop()
 if S.battleBackdrop then S.battleBackdrop:release();S.battleBackdrop=nil end
@@ -224,123 +168,117 @@ if math.floor(value/16)%2==1 then return 'BRN' end
 if math.floor(value/32)%2==1 then return 'FRZ' end
 if math.floor(value/64)%2==1 then return 'PAR' end
 end
+local function hudPortrait(mon,x,y,size) return portrait(mon,x,y,size) end
+local COMMANDS={'FIGHT','BAG','POKéMON','RUN'}
+-- National species whose Dex entry is already caught get the ball marker on a
+-- wild encounter, the same as the cart's own healthbox.
+local function caught(f,b)
+if not f.wild then return false end
+local ok,result=pcall(function()
+local session=V.Gen3Runtime.session(V.mod.game)
+return req('src.core.game3.dex').isCaught(session.dex,req('src.core.game3.pokemon').speciesOf(b.mon))
+end)
+return ok and result==true
+end
+local function partyBalls(party)
+if type(party)~='table' or #party==0 then return nil end
+local P=req('src.core.game3.pokemon');local out={}
+for i=1,6 do
+local mon=party[i]
+if mon and not P.isEgg(mon) then out[i]=(tonumber(mon.hp) or 0)>0 and 1 or 0 else out[i]=false end
+end
+return out
+end
+local function typeNames(b)
+local out={}
+local native=b.native
+if not native then return out end
+for _,id in ipairs({native.type1,native.type2}) do
+local ok,name=pcall(function() return S.decodeText(req('src.core.game3.battle.types').name(id)) end)
+if ok and name and name~='' and name~='???' and name~=out[1] then out[#out+1]=name end
+end
+return out
+end
+-- FireRed throws bait and rocks; Hoenn has POKéBLOCK and GO NEAR. The game's own
+-- strings say which, so read them instead of guessing from the version.
+function S.safariLabels()
+if S.safariMenu then return S.safariMenu end
+local out={'SNAG','BAIT','ROCK','RUN'}
+pcall(function()
+local row={};local found={}
+local function flush() if #row>0 then found[#found+1]=S.decodeText(table.concat(row));row={} end end
+for _,seg in ipairs(req('src.core.game3.rom_text').ir('gText_SafariZoneMenu')) do
+if seg.t=='text' then row[#row+1]=seg.s elseif seg.t=='tag' and seg.tag then row[#row+1]=seg.tag
+elseif seg.t=='nl' or (seg.t=='ext' and seg.cmd==19) then flush() end
+end
+flush()
+for i=2,4 do if found[i] then out[i]=found[i] end end
+end)
+S.safariMenu=out
+return out
+end
+-- Translates the live Gen 3 battle into the generation-neutral HUD view.
+function S.battleView(f,ui)
+local P=req('src.core.game3.pokemon');local Anim=req('src.core.game3.battle.anim')
+local M=req('src.ui.game3.message')
+local view={double=f.double and true or false,cards={}}
+local st=f._model or {}
+view.party={player=not st.safari and partyBalls(f.playerParty) or nil,enemy=not f.wild and partyBalls(f.enemyParty) or nil}
+local stage=Anim.stage()
+for id=0,(f.double and 3 or 1) do
+local b=f.battlers[id];local hb=stage and stage.healthbox and stage.healthbox[id]
+if b and not b.absent and (not hb or hb.visible~=false) and not (st.safari and id==0)
+and not (V.Gen3Capture and V.Gen3Capture.captured(id)) then
+local player=id%2==0
+local ratio,hp,max=Anim.displayHpRatio(id,b.native)
+local exp,level
+if player then exp,level=Anim.displayExpRatio(id,b.native) end
+view.cards[#view.cards+1]={side=player and 'player' or 'enemy',
+row=f.double and (player and math.floor(id/2) or (id==1 and 1 or 0)) or 0,
+name=P.displayMonName(b.mon),gender=S.battleGender(b.mon),level=level or b.mon.level,
+hp=hp,max=max,ratio=ratio,exp=exp,status=S.battleStatus(b.mon),mon=b.mon,types=typeNames(b),
+caught=not player and caught(f,b),
+targeted=ui._mode=='target' and ui._target and ui._target.cursor==id}
+end
+end
+local mode=ui._mode
+-- A prompt that is waiting on the player always wins over a menu behind it.
+if M.isOpen() and (not M._held or req('src.ui.game3.choice').active) then mode='message' end
+if mode=='menu' then
+view.mode='menu';view.menu={labels=COMMANDS,index=ui._menuIndex}
+if st.safari then
+view.menu.labels=S.safariLabels()
+view.status={left='SAFARI ZONE',right='SAFARI BALLS  '..math.max(0,math.floor(tonumber(st.safariState and st.safariState.balls) or 0))}
+end
+elseif mode=='moves' or mode=='target' then
+local active=f.battlers[ui._active or 0] or f.player;local mon=active.mon;local rows={}
+for i=1,4 do
+local move=mon.moves and mon.moves[i]
+if move and move~=0 then
+rows[i]={name=P.moveName(move),type=S.moveTypeName(mon,i),pp=mon.pp and mon.pp[i] or 0,max=mon.maxPp and mon.maxPp[i] or 0}
+end
+end
+view.mode=mode;view.moves={rows=rows,index=ui._swap and ui._swap.cursor+1 or ui._moveIndex or 1,
+swap=ui._swap and (ui._moveIndex or 1) or nil,label=ui._swap and 'SWAP' or nil}
+local target=mode=='target' and ui._target and f.battlers[ui._target.cursor]
+if target and target.mon then
+view.moves.target=P.displayMonName(target.mon);view.moves.ally=ui._target.cursor%2==0
+end
+elseif M.isOpen() then
+view.mode='message'
+view.message={text=S.messageText(M),source=S.decodeText(M.currentPage() or ''),frame=M._arrowTicks,waiting=M._waiting and not M._held}
+end
+return view
+end
 function S.battle(f,ui,background)
 S.battleMessagePainted=nil
 local painted
 local _,high=S.present('battle',function(w,h)
-local g=G();local u=math.min(w/1280,h/720)
-local margin=24*u
-
-
-local UIP=V.UIPresentation
-local padBottom=UIP and UIP.isMobile and UIP.isMobile() and (UIP.bottomReserve(w,h,nil,'battle')+math.max(3,4*u)) or margin
-local P=req('src.core.game3.pokemon');local Anim=req('src.core.game3.battle.anim')
-do
-local u=u*1.2
-local margin=24*u;local cardW=248*u;local pod=44*u
-local stage=Anim.stage()
-for id=0,(f.double and 3 or 1) do
-local b=f.battlers[id];local hb=stage and stage.healthbox and stage.healthbox[id]
-if b and not b.absent and (not hb or hb.visible~=false)
-and not (V.Gen3Capture and V.Gen3Capture.captured(id)) then
-local player=id%2==0
-local cardH=(player and 62 or 52)*u
-local row=f.double and (player and math.floor(id/2) or (id==1 and 1 or 0)) or 0
-local x=player and margin or w-margin-cardW-pod-5*u
-local y=margin+row*76*u
-local ratio,hp,max=Anim.displayHpRatio(id,b.native)
-ratio=clamp(ratio or 0,0,1)
-local py=y+(cardH-pod)/2
-S.panel(x,y,cardW,cardH,u,true)
-S.portraitPod(b.mon,x+cardW+5*u,py,pod,u)
-if (ui._mode=='target' and ui._target and ui._target.cursor==id) then
-g.setColor(1,.40,.17,1);g.setLineWidth(2*u);g.rectangle('line',x-2*u,y-2*u,cardW+pod+9*u,cardH+4*u)
-end
-local exp,level
-if player then exp,level=Anim.displayExpRatio(id,b.native) end
-local gender=S.battleGender(b.mon);local name=P.displayMonName(b.mon)
-local nameWidth=cardW-(gender and 101 or 79)*u
-S.text(name,x+12*u,y+6*u,nameWidth,21*u,19*u)
-if gender then
-local font=S.font(19*u)
-local inkWidth=font:getWidth(name)*math.min(1,nameWidth/math.max(1,font:getWidth(name)),21*u/font:getHeight())
-V.UIPresentation.genderGlyph(hudContext(),x+12*u+inkWidth+6*u,y+12*u,11*u,gender)
-end
-S.text('Lv '..tostring(level or b.mon.level),x+cardW-66*u,y+6*u,52*u,21*u,16*u,nil,'right')
-S.text('HP',x+12*u,y+28*u,23*u,12*u,11*u,{.88,.75,.35,1})
-local bx,by,bw=x+39*u,y+32*u,cardW-53*u
-g.setColor(.04,.05,.045,1);g.rectangle('fill',bx-1,by-1,bw+2,7*u)
-if ratio>.5 then g.setColor(.19,.78,.31,1) elseif ratio>.2 then g.setColor(.96,.7,.09,1) else g.setColor(.9,.22,.17,1) end
-g.rectangle('fill',bx,by,bw*ratio,5*u)
-if player then
-S.text(math.floor(hp or 0)..' / '..tostring(max or 1),x+cardW-97*u,y+40*u,83*u,11*u,10*u,nil,'right')
-S.text('EXP',x+12*u,y+50*u,23*u,9*u,8*u,{.56,.76,.92,1})
-g.setColor(.11,.18,.23,1);g.rectangle('fill',bx,y+54*u,bw,3*u)
-g.setColor(.32,.67,.94,1);g.rectangle('fill',bx,y+54*u,bw*clamp(exp or 0,0,1),3*u)
-end
-local status=S.battleStatus(b.mon)
-if status then
-S.text(status,x+12*u,y+40*u,75*u,11*u,10*u,{1,.72,.3,1})
-end
-end
-end
-end
-local active=f.battlers[ui._active or 0] or f.player
 local M=req('src.ui.game3.message')
-local mode=ui._mode
-
-
-if M.isOpen() and (not M._held or req('src.ui.game3.choice').active) then mode='message' end
-local mh=(mode=='moves' or mode=='target') and 132*u or 100*u
-local mw=(mode=='moves' or mode=='target') and 820*u or 690*u
-local x,y=(w-mw)/2,h-mh-padBottom
-if mode=='menu' or mode=='moves' or mode=='target' then
-S.panel(x,y,mw,mh,u)
-local pad=25*u;local info=(mode=='menu') and 0 or 180*u
-local cw=(mw-pad*2-info)/2;local rh=(mh-22*u)/2
-for i=1,4 do
-local cx,cy=x+pad+((i-1)%2)*cw,y+11*u+math.floor((i-1)/2)*rh
-local selected=i==(mode=='menu' and ui._menuIndex or ui._moveIndex)
-if selected then S.select(cx,cy,cw-10*u,rh-3*u,u) end
-local move=active and active.mon.moves and active.mon.moves[i]
-local value=mode=='menu' and ({'FIGHT','BAG','POKéMON','RUN'})[i] or (move and move~=0 and P.moveName(move) or '—')
-S.text(value,cx+14*u,cy+4*u,cw-32*u,rh-10*u,24*u,
-selected and {.97,.94,.76,1} or {.76,.79,.72,1})
-end
-if mode~='menu' then
-local slot=ui._moveIndex or 1;local mon=active.mon
-local label=mode=='target' and 'TARGET' or 'PP'
-local labelWidth=math.min(84*u,S.font(20*u):getWidth(label))
-S.text(label,x+mw-info,y+25*u,labelWidth,24*u,20*u)
-S.text(S.moveTypeName(mon,slot),x+mw-info+labelWidth+12*u,y+25*u,
-info-36*u-labelWidth,24*u,16*u,{.88,.75,.35,1},'right')
-S.text(tostring(mon.pp and mon.pp[slot] or 0)..' / '..tostring(mon.maxPp and mon.maxPp[slot] or 0),
-x+mw-info,y+64*u,info-24*u,25*u,23*u)
-end
-else
-if M.isOpen() then
-
-
-
-painted={pages=M._pages,page=M._page,revealed=M._revealed,
-waiting=M._waiting,held=M._held}
-local value=S.messageText(M)
-local rect=S.battleDialogueLayout(w,h,
-S.decodeText(M.currentPage() or ''),padBottom)
-if V.Gen3Overlay then V.Gen3Overlay.dialogueRect=rect end
-S.panel(rect.x,rect.y,rect.w,rect.h,rect.u)
-g.setFont(rect.font);g.setColor(.94,.94,.85,1)
-g.setScissor(rect.x+rect.inset,rect.y+8*rect.u,
-rect.contentW,rect.h-16*rect.u)
-g.printf(value,rect.x+rect.inset,rect.y+20*rect.u,rect.contentW,'left')
-g.setScissor()
-if M._waiting and not M._held then
-local cx=rect.x+rect.w-30*rect.u
-local cy=rect.y+rect.h-27*rect.u
-g.setColor(.9,.23,.13,1)
-g.polygon('fill',cx,cy,cx+12*rect.u,cy,cx+6*rect.u,cy+8*rect.u)
-end
-end
+local out=V.BattleHUD.draw(V.UIStyle.battleContext(hudPortrait),w,h,S.battleView(f,ui))
+if out.message then
+painted={pages=M._pages,page=M._page,revealed=M._revealed,waiting=M._waiting,held=M._held}
+if V.Gen3Overlay then V.Gen3Overlay.dialogueRect=out.message end
 end
 end,background)
 S.battlePainted=high and S.canvases.battle or nil
@@ -369,7 +307,6 @@ S.starter={screen=screen,rows=rows,clock=0}
 end
 local state=S.starter;state.clock=state.clock+(dt or 1/60)
 if V.ResidentPrewarm and V.ResidentPrewarm.touchViewer then V.ResidentPrewarm.touchViewer(.2,'starter-models') end
-
 
 local pending=state.pending
 if not pending then
@@ -457,7 +394,6 @@ end
 function S.pump(dt)
 if S.starter and not S.starter.preview then
 
-
 S.prepareStarter(S.starter.screen,math.max(0,math.min(.1,tonumber(dt) or 0)))
 return
 end
@@ -466,7 +402,6 @@ S.prepareStarter(S.starterPrefetch,dt)
 S.starter.preview=true
 local ready=true
 for _,row in ipairs(S.starter.rows) do if not row.actor then ready=false;break end end
-
 
 if ready then S.starterPrefetch=nil end
 end
@@ -478,23 +413,25 @@ end
 function S.install()
 local ok,Starter=pcall(req,'src.ui.game3.rse.starter_choose')
 if ok and Starter then
-local new,frame,reset=Starter.new,Starter.frame,Starter.reset
+local new,frame,reset,native=Starter.new,Starter.frame,Starter.reset,Starter.draw
+local function wanted() return V.UIStyle.feature('revampedStarterUI') end
 Starter.new=function(opts)
-local screen=new(opts);S.prepareStarter(screen,0);S.starterPrefetch=nil
+local screen=new(opts);if wanted() then S.prepareStarter(screen,0) end;S.starterPrefetch=nil
 return screen
 end
 Starter.frame=function(self,...)
 local result=frame(self,...)
 if result then S.releaseStarter()
-elseif not (V.FrameWork and V.FrameWork.active(V.Gen3Runtime and V.Gen3Runtime.game or V.mod.game)) then
+elseif wanted() and not (V.FrameWork and V.FrameWork.active(V.Gen3Runtime and V.Gen3Runtime.game or V.mod.game)) then
 S.prepareStarter(self,1/60)
 end
 return result
 end
-Starter.draw=function(self) return S.starterDraw(self) end
+Starter.draw=function(self,...)
+if wanted() then return S.starterDraw(self) end
+return V.Gen3Overlay.native('revampedStarterUI',native,self,...)
+end
 Starter.reset=function(...) S.releaseStarter();return reset(...) end
-
-
 
 for _,path in ipairs({'src.ui.game3.rse.birch_speech','src.ui.game3.rs.birch_speech'}) do
 local found,Birch=pcall(req,path)
@@ -502,7 +439,7 @@ if found then local birchNew=Birch.new
 Birch.new=function(...)
 local result=birchNew(...)
 local P=req('src.core.game3.pokemon')
-S.starterPrefetch={selection=1,man={species={P.speciesFromNational(252),P.speciesFromNational(255),P.speciesFromNational(258)}}}
+S.starterPrefetch=wanted() and {selection=1,man={species={P.speciesFromNational(252),P.speciesFromNational(255),P.speciesFromNational(258)}}} or nil
 return result
 end
 end

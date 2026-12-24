@@ -1,11 +1,3 @@
-
-
-
-
-
-
-
-
 local V=... or {}
 local SaveState=V.MtBattleSaveState
 local RunController=V.MtBattleRunController
@@ -106,8 +98,6 @@ end
 local function persist(game)
 if game and type(game.writeSave)=="function" then
 
-
-
 local ok,written=pcall(game.writeSave,game)
 return ok and written~=false
 end
@@ -119,10 +109,6 @@ local id=mon and mon.species
 local def=id and game and game.data and game.data.pokemon and game.data.pokemon[id]
 return tostring((mon and mon.nickname) or (def and def.name) or id or "POKéMON")
 end
-
-
-
-
 
 local function eligibleOwnedMons(game,generation)
 local save=game and game.save or {};local out={};local seen={}
@@ -140,9 +126,10 @@ table.sort(ids);return ids
 end
 for _,i in ipairs(occupied(save.party)) do add(save.party[i],"PARTY "..tostring(i)) end
 local boxes=type(save.boxes)=="table" and save.boxes or {}
-local boxCount=generation==2 and 14 or 12
+local boxCount=generation==1 and 12 or 14
 local moduleName=generation==2 and "src.core.gen2.Boxes" or "src.pokemon.Boxes"
-local okBoxes,Boxes=pcall(req,moduleName)
+local okBoxes,Boxes=false,nil
+if generation~=3 then okBoxes,Boxes=pcall(req,moduleName) end
 if okBoxes and type(Boxes)=="table" then
 boxCount=tonumber(Boxes.NUM_BOXES or Boxes.COUNT) or boxCount
 end
@@ -166,9 +153,6 @@ run=run,summary=summary,team=run.roster or save.rosterSnapshot or {},
 }
 end
 
-
-
-
 function PF.onBattleEnded(payload)
 local battle=type(payload)=="table" and payload.battle or nil
 if not (battle and battle.cbeMtBattleLevelLock==true) then return false,"not-mt-battle" end
@@ -181,6 +165,9 @@ local owner=battle.__cbeMtBattleBPOwnerSave or native.__cbeMtBattleBPOwnerSave
 if owner and owner~=game.save then return false,"stale-battle-save" end
 local save=SaveState.state(game)
 if save.active~=true then return false,"run-not-active" end
+
+-- Some engines report the end of one battle twice.
+if type(save.pendingIntermission)=="table" then return false,"already-recorded" end
 local encounter=save.currentEncounter
 if not (encounter and encounter.fightIndex==save.currentFight) then
 return false,"encounter-mismatch"
@@ -199,17 +186,12 @@ if result~="win" and result~="lose" then return false,"unsupported-result" end
 battle.__cbeMtBattlePostHandled=true;native.__cbeMtBattlePostHandled=true
 SaveState.enterSession(game)
 
-
-
 local restoreFinale=battle.__cbeMtBattleRestoreFinalePrefs
 battle.__cbeMtBattleRestoreFinalePrefs=nil
 if type(restoreFinale)=="function" then pcall(restoreFinale) end
 save.lastTeamStatus=teamStatus(battle,game)
 
 if result=="win" then
-
-
-
 
 local challengeData=(BattleData and type(BattleData.data)=="function" and BattleData.data(game)) or game.data
 local evidence
@@ -282,6 +264,7 @@ local function endHub(game,reason)
 if HubStage and type(HubStage.endSession)=="function" then
 pcall(HubStage.endSession,reason)
 end
+if game and game.cbeFieldMusic then return game.cbeFieldMusic(reason) end
 if ColosseumMusic and type(ColosseumMusic.restoreOverworldMusic)=="function" then
 pcall(ColosseumMusic.restoreOverworldMusic,game)
 end
@@ -293,9 +276,6 @@ if not persist(game) then return false,"save write failed" end
 return true
 end
 
-
-
-
 function PF.leaveActiveRun(game)
 local save=SaveState.state(game)
 if save.active~=true then return false,"run is not active" end
@@ -305,8 +285,6 @@ game.__cbeMtBattleIntermissionOpen=nil
 endHub(game,"resume-later")
 return true
 end
-
-
 
 function PF.endRun(game)
 local save=SaveState.state(game)
@@ -340,6 +318,7 @@ local total=save.totalFights or 100
 if HubStage and type(HubStage.beginBeat)=="function" then
 pcall(HubStage.beginBeat,game,"wes",label or ("MT. BATTLE "..tostring(total)))
 end
+if game.cbeLobbyMusic then return game.cbeLobbyMusic() end
 if ColosseumMusic and type(ColosseumMusic.playMtBattleLobby)=="function" then
 pcall(ColosseumMusic.playMtBattleLobby,game)
 end
@@ -385,8 +364,6 @@ end
 local screen
 screen=HubScreens.pushXPDistribution(game,xpState,function(state)
 
-
-
 local applied,why=state.__cbeMtBattleAppliedReceipt,nil
 if not applied then applied,why=state:commit() end
 if not applied then return false,why end
@@ -396,11 +373,6 @@ current.finaleXpResults=applied
 current.finaleCompletePending=true
 if not persist(game) then return false,"SAVE FAILED - START RETRIES SAVE; XP WILL NOT REPEAT" end
 game.__cbeMtBattleXPScreen=nil
-
-
-
-
-
 
 local summary=game.__cbeMtBattleFinaleSummaryState
 if summary and stackTop(game)==summary then
@@ -439,9 +411,6 @@ end
 local function launchPendingFight(game,pending,useContinue)
 local save=SaveState.state(game)
 
-
-
-
 local beforeContinues=save.continuesUsed
 local beforeBag=useContinue and shallowCopy(save.bag) or nil
 local beforeTeam=useContinue and SaveState.copyTeamStatus(save.lastTeamStatus) or nil
@@ -458,15 +427,12 @@ save.pendingIntermission=pending
 return false,"battle launch unavailable"
 end
 
-
-
 local called,battle,why=pcall(EntryFlow.launchFight,game,{skipBriefing=true})
 if not called then
 why=battle
 battle=nil
 end
 if battle==nil or battle==false then
-
 
 if useContinue then save.continuesUsed=beforeContinues;save.bag=beforeBag;save.lastTeamStatus=beforeTeam end
 save.pendingIntermission=pending
@@ -482,7 +448,6 @@ if type(pending)~="table" then
 game.__cbeMtBattleIntermissionOpen=nil
 return false,"no pending intermission"
 end
-
 
 if (pending.kind=="between" or pending.kind=="areaBreak" or pending.kind=="continue")
 and not persist(game) then return false,"SAVE FAILED - RESULT RETAINED; RETRY" end
@@ -500,9 +465,6 @@ return false,"SAVE FAILED - FINALE NOT ADVANCED"
 end
 game.__cbeMtBattleIntermissionOpen=nil
 
-
-
-
 local opened=PF.openFinale(game)
 return true,opened and "finale" or "finale-pending"
 elseif pending.kind=="failed" then
@@ -515,21 +477,14 @@ end
 return false,"unknown intermission kind"
 end
 
-
-
-
-
 function PF.pump(game)
 if not (game and SaveState and HubScreens and type(HubScreens.pushChallengeIntermission)=="function") then
 return false
 end
 local save=SaveState.state(game)
 
-
-
 if save.suspended==true then return false end
 if save.active==true and not SaveState.sessionEngaged(game) then
-
 
 local entry=V.MtBattleEntryFlow
 if entry and type(entry.start)=="function" then
@@ -548,10 +503,6 @@ end
 local pending=save.pendingIntermission
 if type(pending)~="table" or game.__cbeMtBattleIntermissionOpen then return false end
 
-
-
-
-
 local saved=persist(game)
 game.__cbeMtBattleIntermissionOpen=true
 local label=pending.kind=="complete" and ("MT. BATTLE "..tostring(save.totalFights or pending.totalFights or 100).." CLEAR")
@@ -560,7 +511,8 @@ or "MT. BATTLE"
 if HubStage and type(HubStage.beginBeat)=="function" then
 pcall(HubStage.beginBeat,game,"wes",label)
 end
-if ColosseumMusic and type(ColosseumMusic.playMtBattleLobby)=="function" then
+if game.cbeLobbyMusic then game.cbeLobbyMusic()
+elseif ColosseumMusic and type(ColosseumMusic.playMtBattleLobby)=="function" then
 pcall(ColosseumMusic.playMtBattleLobby,game)
 end
 local model=PF.viewModel(game,pending)
@@ -593,6 +545,4 @@ return {installed=PF.installed,pending=save and save.pendingIntermission or nil,
 awaitingFinale=save and save.awaitingFinale==true or false}
 end
 
-PF._test={teamStatus=teamStatus,defeatedDefs=defeatedDefs,contextLabel=contextLabel,
-eligibleOwnedMons=eligibleOwnedMons,finaleModel=finaleModel}
 return PF

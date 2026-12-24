@@ -1,4 +1,3 @@
-
 local V=... or {};local req=V.engineRequire or require
 local I={version=1}
 local function clone(t,seen)
@@ -12,8 +11,6 @@ local fullMask={FULL_HEAL=true,FULL_RESTORE=true,HEAL_POWDER=true,MIRACLEBERRY=t
 local function effects(a)return req(a.generation==2 and 'src.core.gen2.ItemEffects' or 'src.inventory.ItemEffects')end
 function I.save(a)
 local host=a and a.host
-
-
 
 if host and host.__cbeMtBattleItemSave then return host.__cbeMtBattleItemSave end
 return host and (host.save or (host.game and host.game.save)) or nil
@@ -45,7 +42,6 @@ if kind=='battle' and (not active or active.side~='player' or mon.hp<=0) then re
 if kind=='pp' and id~='ELIXER' and id~='MAX_ELIXER' then
 if type(moveIndex)~='number' or moveIndex%1~=0 or not (mon.moves and mon.moves[moveIndex]) then return false,{'Choose a move to restore.'} end
 end
-
 
 local opponent
 if active then

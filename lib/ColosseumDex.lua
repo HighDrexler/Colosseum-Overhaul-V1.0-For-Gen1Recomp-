@@ -1,20 +1,4 @@
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 local D={version=1,discId="GC6E01",memberType=0x1E}
-
 
 D.species={
 [1]={"fushigidane",211712},
@@ -191,12 +175,6 @@ D.species={
 [172]={"pichu",185344},
 [173]={"py",84544},
 
-
-
-
-
-
-
 [174]={"pupurin",58592},
 [175]={"togepy",70272},
 [176]={"togechick",116032},
@@ -275,35 +253,6 @@ D.species={
 [249]={"lugia",227520},
 [250]={"houou",336768},
 [251]={"cerebi",128672},
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 [252]={"kimori",148512},
 [253]={"juptile",176800},
@@ -442,13 +391,7 @@ D.species={
 [386]={"deoxys",300640},
 }
 
-
-
 D.unownForms={"unknown_a","unknown_b","unknown_c","unknown_d","unknown_e","unknown_f","unknown_g","unknown_h","unknown_i","unknown_j","unknown_k","unknown_l","unknown_m","unknown_n","unknown_o","unknown_p","unknown_q","unknown_r","unknown_s","unknown_t","unknown_u","unknown_v","unknown_w","unknown_x","unknown_y","unknown_z","unknown_ex","unknown_qu"}
-
-
-
-
 
 D.rare={
 [3]="rare_fushigibana",
@@ -471,10 +414,6 @@ D.rare={
 [250]="rare_houou",
 [251]="rare_cerebi",
 
-
-
-
-
 [252]="rare_kimori",
 [253]="rare_juptile",
 [254]="rare_jukain",
@@ -493,8 +432,8 @@ D.rare={
 [386]="rare_deoxys",
 }
 
-
-
+-- Not a Pokemon, but kept among them: the doll of a substitute. It has no place in any Dex.
+D.species[900]={"migawari",62016}
 
 function D.number(dex)
 return tonumber(dex) or (type(dex)=="string" and
@@ -550,9 +489,6 @@ end
 return "pkx_"..entry[1]..".fsys",entry[1]
 end
 
-
-
-
 function D.stem(dex,variant,unownForm)
 local _,stem=D.archive(dex,variant,unownForm)
 return stem
@@ -563,9 +499,6 @@ dex=D.number(dex)
 return dex~=nil and D.species[dex]~=nil
 end
 
-
-
-
 function D.sourceIdentity(dex,variant)
 local n=D.number(dex)
 if n~=177 and n~=178 then return nil end
@@ -574,9 +507,6 @@ end
 function D.sourceIdentityPath(dex,variant)
 return D.cacheRoot(dex,variant).."/source_identity_v1.complete"
 end
-
-
-
 
 D.totalCompressedBytes=60519712
 D.speciesCount=386

@@ -1,6 +1,3 @@
-
-
-
 local N={}
 local function curve(points,a,b,c,d)
 for i=1,16 do

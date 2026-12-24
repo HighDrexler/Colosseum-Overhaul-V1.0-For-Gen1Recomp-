@@ -1,38 +1,13 @@
-
-
-
-
-
-
-
-
-
+local V=... or {}
+local Tactics=V.MoveTactics
 local RC={}
-
-
-
-
-
-
-
-
-
-
-
-
-
-function RC.streamDVs(stream,maxDv)
-maxDv=maxDv or 15
+function RC.streamDVs(stream,maxDv,minDv)
+maxDv=maxDv or 15;minDv=math.max(0,math.min(maxDv,math.floor(minDv or 0)))
 return {
-attack=stream:nextInt(0,maxDv),defense=stream:nextInt(0,maxDv),
-speed=stream:nextInt(0,maxDv),special=stream:nextInt(0,maxDv),
+attack=stream:nextInt(minDv,maxDv),defense=stream:nextInt(minDv,maxDv),
+speed=stream:nextInt(minDv,maxDv),special=stream:nextInt(minDv,maxDv),
 }
 end
-
-
-
-
-
 
 RC.ROLE_STAT_WEIGHTS={
 sweeper={speed=2.0,attack=1.3,specialAttack=1.3,hp=0.3,defense=0.2,specialDefense=0.2},
@@ -48,10 +23,6 @@ revenge_killer={speed=1.8,attack=1.2,specialAttack=1.2,hp=0.5,defense=0.3,specia
 suicide_lead={speed=1.8,attack=1.0,specialAttack=1.0,hp=0.3,defense=0.2,specialDefense=0.2},
 speed_control={speed=2.2,hp=0.6,defense=0.4,specialDefense=0.4,attack=0.5,specialAttack=0.5},
 }
-
-
-
-
 
 local function unifiedStats(baseStats)
 if not baseStats then return {hp=0,attack=0,defense=0,speed=0,specialAttack=0,specialDefense=0} end
@@ -74,17 +45,11 @@ for key,weight in pairs(weights) do score=score+(stats[key] or 0)*weight end
 return score
 end
 
-
-
-
 function RC.powerIndex(baseStats)
 local s=unifiedStats(baseStats)
 return (s.hp or 0)+(s.attack or 0)+(s.defense or 0)+(s.speed or 0)
 +((s.specialAttack or 0)+(s.specialDefense or 0))*.5
 end
-
-
-
 
 function RC.powerWeight(tier,baseStats)
 local center=tonumber(tier and tier.powerCenter)
@@ -107,10 +72,6 @@ if unseen then penalty=penalty*1.14 end
 return math.max(.22,penalty)
 end
 
-
-
-
-
 function RC.pickArchetype(stream,Archetypes,AntiRepeat,save,fightIndex,tier)
 local list=Archetypes and Archetypes.ARCHETYPES or {}
 if #list==0 then return nil end
@@ -118,8 +79,6 @@ return AntiRepeat.weightedPick(stream,list,function(a)
 local w=AntiRepeat.archetypeWeight(save,a.id,fightIndex)
 local tw=tier and tier.archetypeWeights and tier.archetypeWeights[a.id]
 if tonumber(tw) then w=w*tw end
-
-
 
 if tier and tier.leaderArchetype then
 w=w*(a.id==tier.leaderArchetype and 3.35 or .72)
@@ -140,35 +99,44 @@ return w
 end)
 end
 
-
-
-
-
-
 local function coverageFreshnessWeight(AntiRepeat,save,fightIndex,id,baseStats,tier)
 if not (AntiRepeat and type(AntiRepeat.useCount)=="function") then return 1 end
 if AntiRepeat.useCount(save,id)>0 then return 1 end
-local progress=math.max(0,math.min(1,(tonumber(fightIndex) or 1)/100))
-local weight=1.22+.18*(1-progress)
-local center=tonumber(tier and tier.powerCenter)
-if center and fightIndex<=60 then
-local deficit=math.max(0,center-RC.powerIndex(baseStats))
-weight=weight+math.min(.22,deficit/360)*(1-progress*.65)
-end
-return weight
+
+-- Those about to be left behind by the climb go first.
+local floor=tonumber(tier and tier.powerFloor)
+local spare=floor and RC.powerIndex(baseStats)-floor or 99
+return spare<35 and 2.6 or spare<70 and 1.8 or 1.35
 end
 
+local fighters=setmetatable({},{__mode="k"})
 
+-- Whether a species knows enough real attacks to stand in an opponent's team.
+local function fights(data,id,movePool,generation)
+if not (Tactics and movePool) then return true end
+local known=fighters[data];if not known then known={};fighters[data]=known end
+if known[id]==nil then
+local def=data.pokemon[id]
+known[id]=Tactics.canFight(data,def,movePool(data,def),generation)==true
+end
+return known[id]
+end
 
-
-
-
-
-
-
-
-
-
+-- The species strong enough, and not too strong, for this point of the climb.
+local function inBand(data,ids,tier,wanted)
+local floor,ceiling=tonumber(tier and tier.powerFloor),tonumber(tier and tier.powerCeiling)
+if not floor then return ids end
+local out
+for slack=0,300,15 do
+out={}
+for _,id in ipairs(ids) do
+local power=RC.powerIndex(data.pokemon[id].baseStats)
+if power>=floor-slack and (not ceiling or power<=ceiling+slack) then out[#out+1]=id end
+end
+if #out>=wanted then break end
+end
+return out
+end
 
 function RC.behaviorLean(save,fightIndex,speciesTypes,PlayerBehaviorTracker,TypeChart)
 if not (PlayerBehaviorTracker and TypeChart and save) then return 1.0 end
@@ -181,14 +149,6 @@ return PlayerBehaviorTracker.typeLean(save,fightIndex,dominant)
 end
 return 1.0
 end
-
-
-
-
-
-
-
-
 
 function RC.pickSpecies(stream,AntiRepeat,save,fightIndex,data,role,eligibleSpeciesIds,behaviorCtx,tier,teamTypes)
 local candidates={}
@@ -210,303 +170,78 @@ return scores[id]*AntiRepeat.speciesWeight(save,id,fightIndex)
 end)
 end
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-function RC.pickRosterSpecies(stream,AntiRepeat,Difficulty,save,fightIndex,data,archetype,rosterSize,eligibleSpeciesIds,behaviorCtx,tier)
-local capFiltered={}
+function RC.pickRosterSpecies(stream,AntiRepeat,save,fightIndex,data,archetype,rosterSize,eligibleSpeciesIds,behaviorCtx,tier,movePool,generation)
+local able,fresh={},{}
 for _,id in ipairs(eligibleSpeciesIds or {}) do
-if AntiRepeat.canUse(save,id) then capFiltered[#capFiltered+1]=id end
+local def=data.pokemon and data.pokemon[id]
+if def and def.baseStats and def.types and fights(data,id,movePool,generation) then
+able[#able+1]=id
+if AntiRepeat.canUse(save,id) then fresh[#fresh+1]=id end
 end
-local forcedCount=AntiRepeat.forcedCoverageCount(save,fightIndex,rosterSize,capFiltered,Difficulty)
-local usedThisFight={}
-local teamTypes={}
-local species={}
+end
+if #able==0 then able=eligibleSpeciesIds or {} end
+local pool=inBand(data,fresh,tier,rosterSize*5)
+if #pool<rosterSize then pool=inBand(data,able,tier,rosterSize*5) end
+local teamTypes,species,taken={},{},{}
+local Special=V.MtBattleSpecialFights;local legends=Special and Special.legendaryLimit(tier) or 6
 for i=1,rosterSize do
 local role=archetype.roles[((i-1)%#archetype.roles)+1]
-local pool=nil
-if i<=forcedCount then
-pool={}
-for _,id in ipairs(capFiltered) do
-if AntiRepeat.useCount(save,id)==0 and not usedThisFight[id] then pool[#pool+1]=id end
+local open={}
+for _,id in ipairs(pool) do
+if not taken[id] and (legends>0 or not Special.isLegendary(id)) then open[#open+1]=id end
 end
-if #pool==0 then pool=nil end
-end
-if not pool then
-pool={}
-for _,id in ipairs(capFiltered) do
-if not usedThisFight[id] then pool[#pool+1]=id end
-end
-end
-local pick=RC.pickSpecies(stream,AntiRepeat,save,fightIndex,data,role,pool,behaviorCtx,tier,teamTypes)
+local pick=RC.pickSpecies(stream,AntiRepeat,save,fightIndex,data,role,#open>0 and open or able,behaviorCtx,tier,teamTypes)
 if pick then
 species[i]=pick
-usedThisFight[pick]=1
-local def=data.pokemon and data.pokemon[pick]
+taken[pick]=true
+if Special and Special.isLegendary(pick) then legends=legends-1 end
+local def=data.pokemon[pick]
 for _,t in ipairs((def and def.types) or {}) do teamTypes[t]=(teamTypes[t] or 0)+1 end
-end
-end
-
-
-
-
-
-
-for i=1,rosterSize do
-if not species[i] then
-local role=archetype.roles[((i-1)%#archetype.roles)+1]
-local pool={}
-for _,id in ipairs(eligibleSpeciesIds or {}) do
-local localUses=usedThisFight[id] or 0
-if AntiRepeat.useCount(save,id)+localUses<AntiRepeat.MAX_USES then pool[#pool+1]=id end
-end
-local pick=RC.pickSpecies(stream,AntiRepeat,save,fightIndex,data,role,pool,behaviorCtx,tier,teamTypes)
-
-
-
-if not pick then pick=RC.pickSpecies(stream,AntiRepeat,save,fightIndex,data,role,eligibleSpeciesIds,behaviorCtx,tier,teamTypes) end
-if pick then
-species[i]=pick
-usedThisFight[pick]=(usedThisFight[pick] or 0)+1
-local def=data.pokemon and data.pokemon[pick]
-for _,t in ipairs((def and def.types) or {}) do teamTypes[t]=(teamTypes[t] or 0)+1 end
-end
 end
 end
 return species
 end
 
+local GROUPS={"status","evasion","stall"}
 
-
-
-
-
-
-function RC.scoreMove(mdef,role,memberTypes,alreadyCovered,Archetypes,generation,personality,teamCoveredTypes,tier)
-local score=0
-local stab=mdef.type and memberTypes[mdef.type]
-if stab then score=score+3 end
-if (mdef.power or 0)>0 then
-score=score+2
-
-
-
-
-score=score+math.min(2.0,(tonumber(mdef.power) or 0)/60)
-local accuracy=tonumber(mdef.accuracy)
-if accuracy and accuracy>0 and accuracy<85 then
-score=score-math.min(1.5,(85-accuracy)/20)
-end
-if mdef.type and not alreadyCovered[mdef.type] then score=score+2 end
-if mdef.type and alreadyCovered[mdef.type] then score=score-(stab and .15 or .55) end
-
-
-
-
-local target=tonumber(tier and tier.movePowerTarget)
-if target then
-local power=tonumber(mdef.power) or 0
-score=score-math.min(2.25,math.abs(power-target)/32)
-end
-end
-local eff=tostring(mdef.effect or "")
-local isStatus=Archetypes.effectCategory(Archetypes.STATUS_EFFECTS,generation,mdef.effect)
-local isStall=Archetypes.effectCategory(Archetypes.STALL_EFFECTS,generation,mdef.effect)
-local isEvasion=Archetypes.effectCategory(Archetypes.EVASION_EFFECTS,generation,mdef.effect)
-if role=="wall" or role=="cleric" or role=="phazer" or role=="stall" then
-if isStall then score=score+3 end
-if isStatus then score=score+2 end
-end
-if role=="setup_sweeper" then
-if eff:find("UP1") or eff:find("UP2") or eff:find("_up") then score=score+3 end
-end
-if role=="support" or role=="pivot" then
-if isStatus then score=score+1 end
-end
-
-
-
-if isEvasion then score=score-2 end
-if mdef.priority and mdef.priority>0 and (role=="revenge_killer" or role=="speed_control") then
-score=score+2
-end
-if (mdef.power or 0)>0 and mdef.type and teamCoveredTypes and not teamCoveredTypes[mdef.type] then
-score=score+.65
-end
-local p=type(personality)=="table" and personality.id or personality
-if p=="aggressive" then
-if (mdef.power or 0)>0 then score=score+1 end
-if mdef.priority and mdef.priority>0 then score=score+.4 end
-elseif p=="technical" then
-if isStatus then score=score+.5 end
-if (mdef.power or 0)>0 and mdef.type and not alreadyCovered[mdef.type] then score=score+.55 end
-elseif p=="defensive" then
-if isStall then score=score+.8 elseif isStatus then score=score+.35 end
-elseif p=="disruptive" then
-if isStatus then score=score+1 end
-elseif p=="setup" then
-if eff:find("UP1") or eff:find("UP2") or eff:find("_up") then score=score+1.2 end
-end
-return score
-end
-
-local function frustrationFlags(Archetypes,generation,mdef)
-if not (Archetypes and mdef and type(Archetypes.effectCategory)=="function") then
-return {status=false,evasion=false,stall=false}
-end
-return {
-status=Archetypes.effectCategory(Archetypes.STATUS_EFFECTS,generation,mdef.effect)==true,
-evasion=Archetypes.effectCategory(Archetypes.EVASION_EFFECTS,generation,mdef.effect)==true,
-stall=Archetypes.effectCategory(Archetypes.STALL_EFFECTS,generation,mdef.effect)==true,
-}
-end
-
-local function frustrationCountsForMoves(data,ids,Archetypes,generation)
+-- How many wearing-down moves a team carries, counting only those that do nothing else.
+function RC.frustrationCounts(data,rows)
 local out={status=0,evasion=0,stall=0}
-for _,id in ipairs(ids or {}) do
-local mdef=data and data.moves and data.moves[id]
-local flags=frustrationFlags(Archetypes,generation,mdef)
-if flags.status then out.status=out.status+1 end
-if flags.evasion then out.evasion=out.evasion+1 end
-if flags.stall then out.stall=out.stall+1 end
+for _,row in ipairs(rows or {}) do
+for _,mv in ipairs(row.moves or {}) do
+local id=type(mv)=="table" and mv.id or mv
+local group=Tactics.group(data.moves and data.moves[id],id)
+if group then out[group]=(out[group] or 0)+1 end
+end
 end
 return out
 end
-RC.frustrationCountsForMoves=frustrationCountsForMoves
 
-local function frustrationBudgetAllows(data,chosen,candidate,Archetypes,generation,budget)
-if type(budget)~="table" then return true end
-local caps=budget.caps or (Archetypes and Archetypes.FRUSTRATION_CAPS) or {}
-local prior=budget.counts or {}
-local localCounts=frustrationCountsForMoves(data,chosen,Archetypes,generation)
-local flags=frustrationFlags(Archetypes,generation,candidate)
-local function within(key,capKey,adds)
-local cap=tonumber(caps[capKey]);if not cap then return true end
-return (tonumber(prior[key]) or 0)+(tonumber(localCounts[key]) or 0)+(adds and 1 or 0)<=cap
+function RC.withinFrustrationCaps(counts,caps)
+for _,key in ipairs(GROUPS) do
+if (counts[key] or 0)>(tonumber(caps and caps[key.."MovesPerTeam"]) or 24) then return false end
 end
-return within("status","statusMovesPerTeam",flags.status)
-and within("evasion","evasionMovesPerTeam",flags.evasion)
-and within("stall","stallMovesPerTeam",flags.stall)
+return true
 end
 
+function RC.newTeam(caps)
+return {covered={},counts={status=0,evasion=0,stall=0,sleep=0},
+caps={status=caps.statusMovesPerTeam,evasion=caps.evasionMovesPerTeam,stall=caps.stallMovesPerTeam,sleep=caps.sleepMovesPerTeam,protect=caps.protectMovesPerTeam}}
+end
 
-
-
-
-
-
-function RC.pickMoveset(stream,data,candidateIds,role,memberTypes,Archetypes,generation,personality,teamCoveredTypes,teamMoveBudget,tier)
-local pool={}
-for _,id in ipairs(candidateIds or {}) do
-local mdef=data.moves and data.moves[id]
-if mdef then pool[#pool+1]={id=id,def=mdef} end
-end
-local chosen={}
-local covered={}
-for _=1,4 do
-if #pool==0 then break end
-local best,bestScore,bestIdx=nil,-math.huge,nil
-for i,entry in ipairs(pool) do
-local p=type(personality)=="table" and personality.id or personality
-local tierJitter=tonumber(tier and tier.moveSearchJitter) or .01
-local jitter=(p=="unpredictable") and math.max(.65,tierJitter) or tierJitter
-local s=RC.scoreMove(entry.def,role,memberTypes,covered,Archetypes,generation,personality,teamCoveredTypes,tier)
-+stream:nextFloat()*jitter
-if frustrationBudgetAllows(data,chosen,entry.def,Archetypes,generation,teamMoveBudget)
-and s>bestScore then best,bestScore,bestIdx=entry,s,i end
-end
-if not best then break end
-chosen[#chosen+1]=best.id
-if best.def.type and (best.def.power or 0)>0 then covered[best.def.type]=true end
-table.remove(pool,bestIdx)
-end
-if #chosen==0 then chosen={"TACKLE"} end
-
-
-
-local hasDamage=false
-for _,id in ipairs(chosen) do
-local d=data.moves and data.moves[id]
-if d and (d.power or 0)>0 then hasDamage=true;break end
-end
-if not hasDamage then
-local best,bestScore=nil,-math.huge
-local selected={};for _,id in ipairs(chosen) do selected[id]=true end
-local replaceIndex=math.max(1,#chosen)
-local retained={}
-for i,id in ipairs(chosen) do if i~=replaceIndex then retained[#retained+1]=id end end
-for _,id in ipairs(candidateIds or {}) do
-local d=data.moves and data.moves[id]
-if d and (d.power or 0)>0 and not selected[id]
-and frustrationBudgetAllows(data,retained,d,Archetypes,generation,teamMoveBudget) then
-local s=RC.scoreMove(d,role,memberTypes,{},Archetypes,generation,personality,teamCoveredTypes,tier)
-if s>bestScore then best,bestScore=id,s end
-end
-end
-if best then chosen[replaceIndex]=best end
-end
-if type(teamMoveBudget)=="table" then
-teamMoveBudget.counts=teamMoveBudget.counts or {status=0,evasion=0,stall=0}
-local added=frustrationCountsForMoves(data,chosen,Archetypes,generation)
-for _,key in ipairs({"status","evasion","stall"}) do
-teamMoveBudget.counts[key]=(tonumber(teamMoveBudget.counts[key]) or 0)+(tonumber(added[key]) or 0)
-end
-end
-if type(teamCoveredTypes)=="table" then
-for _,id in ipairs(chosen) do
-local d=data.moves and data.moves[id]
-if d and (d.power or 0)>0 and d.type then teamCoveredTypes[d.type]=true end
-end
-end
+function RC.pickMoveset(stream,data,def,ids,role,generation,personality,team,tier)
+local chosen=Tactics.moveset(stream,data,def,ids,{role=role,generation=generation,team=team,
+personality=type(personality)=="table" and personality.id or personality,
+cap=tonumber(tier and tier.movePowerTarget),spread=tonumber(tier and tier.moveSearchJitter)})
+if #chosen==0 then chosen={generation==3 and 33 or "TACKLE"} end
 return chosen
 end
 
-
-
-
-
-
-local function setupEffect(effect)
-local s=tostring(effect or "")
-local upper=s:upper()
-if upper:find("_UP1_EFFECT",1,true) or upper:find("_UP2_EFFECT",1,true)
-or upper:find("SWORDS_DANCE",1,true) or upper:find("GROWTH",1,true)
-or upper:find("AMNESIA",1,true) or upper:find("AGILITY",1,true) then return true end
-local lower=s:lower()
-return lower:find("attack_up",1,true)~=nil or lower:find("defense_up",1,true)~=nil
-or lower:find("speed_up",1,true)~=nil or lower:find("sp_attack_up",1,true)~=nil
-or lower:find("sp_defense_up",1,true)~=nil or lower:find("special_attack_up",1,true)~=nil
-or lower:find("special_defense_up",1,true)~=nil
-end
-
-local function speedControlEffect(effect)
-local s=tostring(effect or ""):lower()
-return s:find("paraly",1,true)~=nil or s:find("speed_down",1,true)~=nil
-end
-
-
-
-
-
 local function typeMultiplier(data,attackType,defenderTypes)
 local chart=data and data.type_chart
-if type(chart)~="table" or type(chart.matchups)~="table" then return nil end
+if type(chart)~="table" or type(chart.matchups)~="table" then
+return Tactics and math.floor(Tactics.effectiveness(attackType,defenderTypes)*10) or nil
+end
 local mult=10
 for _,row in ipairs(chart.matchups) do
 if row.attacker==attackType then
@@ -521,7 +256,7 @@ end
 return mult
 end
 
-local function moveProfile(data,row,def,Archetypes,generation)
+local function moveProfile(data,row,def)
 local p={damage=0,strong=0,stab=0,support=0,status=0,stall=0,setup=0,speedControl=0,priority=0}
 local ownTypes={};for _,t in ipairs((def and def.types) or {}) do ownTypes[t]=true end
 for _,mv in ipairs(row.moves or {}) do
@@ -534,13 +269,11 @@ p.damage=p.damage+1
 if power>=70 then p.strong=p.strong+1 end
 if m.type and ownTypes[m.type] then p.stab=p.stab+1 end
 else p.support=p.support+1 end
-if setupEffect(m.effect) then p.setup=p.setup+1 end
-if speedControlEffect(m.effect) or (tonumber(m.priority) or 0)>0 then p.speedControl=p.speedControl+1 end
-if (tonumber(m.priority) or 0)>0 then p.priority=p.priority+1 end
-if Archetypes and type(Archetypes.effectCategory)=="function" then
-if Archetypes.effectCategory(Archetypes.STATUS_EFFECTS,generation,m.effect) then p.status=p.status+1 end
-if Archetypes.effectCategory(Archetypes.STALL_EFFECTS,generation,m.effect) then p.stall=p.stall+1 end
-end
+if Tactics.isSetup(m,id) then p.setup=p.setup+1 end
+if Tactics.controlsSpeed(m,id) then p.speedControl=p.speedControl+1 end
+if Tactics.isPriority(m,id) then p.priority=p.priority+1 end
+local group=Tactics.group(m,id)
+if group=="status" or group=="stall" then p[group]=p[group]+1 end
 end
 end
 return p
@@ -582,8 +315,7 @@ end
 
 function RC.teamQuality(data,members,roles,tier,opts)
 opts=opts or {}
-local Archetypes=opts.Archetypes
-local generation=tonumber(opts.generation) or 1
+
 local archetype=opts.archetype
 local score=0
 local typeCounts,attackTypes={},{}
@@ -612,16 +344,11 @@ score=score+math.min(1.2,(tonumber(m.power) or 0)/100)
 end
 end
 score=score+(damaging>0 and 1.8 or -5)
-local profile=moveProfile(data,row,def,Archetypes,generation)
+local profile=moveProfile(data,row,def)
 for key in pairs(teamProfile) do teamProfile[key]=teamProfile[key]+(profile[key] or 0) end
 score=score+roleRealizationScore((roles and roles[i]) or "support",profile)
 if row.item then itemCounts[row.item]=(itemCounts[row.item] or 0)+1 end
-if generation==2 then
-local role=(roles and roles[i]) or "support"
-if row.item=="LEFTOVERS" and (role=="wall" or role=="cleric") then score=score+.75 end
-if row.item=="MIRACLE_BERRY" and (role=="support" or role=="cleric" or role=="speed_control") then score=score+.4 end
-if row.item=="BERRY" and (role=="sweeper" or role=="wallbreaker" or role=="revenge_killer") then score=score+.3 end
-end
+
 end
 local distinctTypes=0
 for _,count in pairs(typeCounts) do
@@ -631,16 +358,11 @@ end
 local distinctAttacks=0;for _ in pairs(attackTypes) do distinctAttacks=distinctAttacks+1 end
 score=score+distinctTypes*1.0+distinctAttacks*1.15
 
-
-
 score=score+math.min(6,distinctAttacks)*.25
 score=score+math.min(6,teamProfile.stab)*.35+math.min(6,teamProfile.strong)*.22
 
 local defense=defensiveSynergy(data,members)
 score=score-defense.exposed*1.8-math.max(0,defense.maxWeak-3)*.9+defense.covered*.35
-
-
-
 
 if archetype=="balanced" then
 score=score+(teamProfile.support>=2 and 1.0 or -.8)+(teamProfile.damage>=8 and .7 or -.4)
@@ -655,12 +377,8 @@ score=score+(teamProfile.setup>=1 and 1.8 or -1.2)+(teamProfile.damage>=7 and .5
 elseif archetype=="speed_control" then
 score=score+(teamProfile.speedControl>=1 and 1.8 or -1.2)+(teamProfile.damage>=7 and .5 or -.4)
 end
-for _,count in pairs(itemCounts) do if count>2 then score=score-(count-2)*.35 end end
+for _,count in pairs(itemCounts) do if count>1 then score=score-(count-1)*.35 end end
 return score
 end
-
-RC._test={typeDiversityWeight=typeDiversityWeight,coverageFreshnessWeight=coverageFreshnessWeight,
-setupEffect=setupEffect,speedControlEffect=speedControlEffect,typeMultiplier=typeMultiplier,
-moveProfile=moveProfile,roleRealizationScore=roleRealizationScore,defensiveSynergy=defensiveSynergy}
 
 return RC

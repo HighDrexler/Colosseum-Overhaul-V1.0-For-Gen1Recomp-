@@ -1,8 +1,3 @@
-
-
-
-
-
 local C={}
 
 local blockers={"NICK","RELEASE","FORGET","LEARN","DELETE",
@@ -23,9 +18,6 @@ if not chooseIntent then return nil end
 for _,species in ipairs(starters) do
 if all:find(species,1,true) then return species end
 end
-
-
-
 
 if not (all:find("POK",1,true) or all:find("STARTER",1,true)
 or all:find("MONSTER",1,true)) then return nil end

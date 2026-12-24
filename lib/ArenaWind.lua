@@ -1,5 +1,3 @@
-
-
 local W={none={0,0,0,0},particleCount=144}
 W.vertex=[[
 uniform float windTime;
@@ -25,8 +23,6 @@ local LEAVES={
 function W.bind(g,id,path)
 if id=='outdoor_wild'and (g.mode or 0)>3.1 and (g.mode or 0)<3.4 then return true end
 if id=='relic_chamber'and LEAVES[path]then g.wind={1,0,1,4.2};return true end
-
-
 
 local e=g.extent
 if id=='water'and (path=='cache/stages/water/source/tex_0abb60_512x512_f14.rgba'
@@ -98,5 +94,4 @@ function W.status(profile)
 local active=PROFILES[profile]~=nil
 return {ready=mesh~=nil,active=active,particles=active and W.particleCount or 0,draws=active and mesh and 1 or 0,clock='real-time',cacheWrites=0}
 end
-W._test={profiles=PROFILES,particleVertex=VERTEX,particlePixel=PIXEL}
 return W

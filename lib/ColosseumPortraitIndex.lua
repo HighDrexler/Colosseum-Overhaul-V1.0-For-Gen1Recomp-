@@ -1,9 +1,3 @@
-
-
-
-
-
-
 local P={version=1,DEX_TO_FACE={
 [1]=1,[2]=2,[3]=3,[4]=4,[5]=5,[6]=6,[7]=7,[8]=8,[9]=9,[10]=10,
 [11]=11,[12]=12,[13]=13,[14]=14,[15]=15,[16]=16,[17]=17,[18]=18,[19]=19,[20]=20,
@@ -51,5 +45,4 @@ assert(P.FACE_TO_DEX[face]==nil,"duplicate GC6E01 portrait face id")
 P.FACE_TO_DEX[face]=dex
 end
 function P.faceForDex(dex)return P.DEX_TO_FACE[tonumber(dex)]end
-function P.dexForFace(face)return P.FACE_TO_DEX[tonumber(face)]end
 return P

@@ -1,5 +1,3 @@
-
-
 local T=... or {}
 local U={version=1}
 local portraits=setmetatable({},{__mode="k"})
@@ -8,7 +6,7 @@ local quadBuilds=0
 function U.registerPortrait(image,path)
 if image then paths[image]=path end
 end
-function U.drawPortrait(image,x,y,w,h)
+function U.drawPortrait(image,x,y,w,h,alpha)
 if not image or not (w>0 and h>0) then return false,false end
 local cached=portraits[image]
 if not cached then
@@ -24,16 +22,14 @@ cached={quad=love.graphics.newQuad(cx,cy,cw,ch,iw,ih),w=cw,h=ch}
 portraits[image]=cached;quadBuilds=quadBuilds+1
 end
 
-
 local scale=math.min(w/cached.w,h/cached.h)
-love.graphics.setColor(1,1,1,1)
+love.graphics.setColor(1,1,1,alpha or 1)
 love.graphics.draw(image,cached.quad,x+(w-cached.w*scale)/2,y+(h-cached.h*scale)/2,0,scale,scale)
 return true,true
 end
 function U.bindDexAction(state)
 if type(state)~="table" or not state.__gen3uiPokedexAction or type(state.draw)~="function" then return false end
 if state.draw==state.__colosseumDexVisualWrapper then return true end
-
 
 local native=state.draw
 local wrapped=function(self,...)

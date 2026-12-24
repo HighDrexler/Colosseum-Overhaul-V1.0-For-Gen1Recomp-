@@ -47,15 +47,11 @@ for k,v in pairs(entry) do copy[k]=v end
 copy.phase=copy.phase or phase.name
 copy.rawPath=copy.rawPath or phase.rawPath
 
-
-
 local sourceId=tonumber(copy.identifier) or tonumber(copy.index) or (#out+1)
 local sourceAnchor=math.floor(tonumber(copy.anchorEntry) or 0)
 copy.runtimeIdentifier=namespace+sourceId
 copy.runtimeAnchorEntry=sourceAnchor>0 and (namespace+sourceAnchor) or 0
 copy.runtimePhaseOrder=runtimePhase
-
-
 
 copy.runtimeSourceOrder=sourceOrder
 out[#out+1]=copy
@@ -96,10 +92,6 @@ if not v or v < -0x100000 or v > 0x100000 then return nil end
 return math.floor(v+.0)
 end
 
-
-
-
-
 local function resolveEntryStarts(entries,globalTimingPoints)
 local byId={}; local rows={}; local unresolved=0; local details={};local minStart=math.huge; local maxStart=0
 for sourceOrder,entry in ipairs(entries or {}) do
@@ -116,9 +108,6 @@ if byId[id] then
 row.timingFallback="duplicate-entry-identifier"
 else byId[id]=row end
 end
-
-
-
 
 local function resolve(row)
 if row.resolved then return true end
@@ -139,8 +128,6 @@ end
 if start==nil then
 local gp=globalPoint(globalTimingPoints,row.anchorIdx)
 if gp==nil then
-
-
 
 gp=0;fallback=fallback or "missing-global-point"
 end
@@ -172,12 +159,6 @@ row.entry.timingFallback=row.timingFallback
 if row.startFrame>maxStart then maxStart=row.startFrame end
 end
 
-
-
-
-
-
-
 table.sort(rows,function(a,b)
 if a.startFrame~=b.startFrame then return a.startFrame<b.startFrame end
 local a6=tonumber(a.entry and a.entry.entryType)==6
@@ -200,18 +181,9 @@ self.handlers[kind][#self.handlers[kind]+1]={id=id,handler=handler}
 return true
 end
 
-function W:unregisterHandler(kind,id)
-local list=self.handlers[tostring(kind or "")]
-if not list then return false end
-for i=#list,1,-1 do if list[i].id==id then table.remove(list,i) end end
-return true
-end
-
 function W:hasTimeline(spec,role)
 role=tostring(role or "attack")
 if #phaseEntries(spec,role)==0 then return false end
-
-
 
 local owns=self:canOwn(spec,role)
 return owns==true
@@ -253,8 +225,6 @@ if roleForSelectedPhase(spec,phase)==r and (phase.complete~=true or phase.parseE
 return false,"incomplete Waza phase: "..tostring(phase.name or "?")
 end
 end
-
-
 
 for _,entry in ipairs(entries) do local ok,why=entryExecutable(spec,entry,r);if not ok then return false,why end end
 end
@@ -353,10 +323,6 @@ end
 if not state.started then allStarted=false
 elseif startedNow then
 
-
-
-
-
 elseif not state.hasUpdate and not state.finished then
 state.finished=true
 closeState(ctx,inst,state,"start-only-entry-next-tick-complete",false)
@@ -452,13 +418,10 @@ fireDue(ctx or inst.ctx,inst,inst.frame)
 if inst.done then break end
 end
 
-
-
-
 local allStarted=true;local anyUpdate=false
 for _,state in ipairs(inst.entries) do
 if not state.started then allStarted=false end
-if state.hasUpdate and not state.finished then anyUpdate=true end
+if state.hasUpdate and not state.finished and not state.held then anyUpdate=true end
 end
 if allStarted and not anyUpdate and inst.frame>=inst.sourceEndFrame then
 finishInstance(ctx or inst.ctx,inst,"source-timeline-complete",false)
@@ -476,7 +439,6 @@ for _,inst in ipairs(self.active) do finishInstance(ctx,inst,reason or "battle-f
 self.active={}
 return true
 end
-
 
 function W:requestStop(inst,reason)
 if type(inst)~="table" or inst.done then return false end
@@ -496,5 +458,4 @@ timingModel="retail anchorEntry + timingPoint dependency graph; negative-start n
 end
 
 W.resolveEntryStarts=resolveEntryStarts
-W._test={phaseEntries=phaseEntries,resolveEntryStarts=resolveEntryStarts,entryPoint=entryPoint,globalPoint=globalPoint,entryExecutable=entryExecutable}
 return W

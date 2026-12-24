@@ -39,15 +39,9 @@ crowdOffsets={[0x0d5b60]=true,[0x0ddb60]=true}},
 sourceFsys="T1_ancient_colo.fsys",sourceMember="T1_ancient_colo.dat",textureRoot="cache/stages/orre/source",
 minVertices=35000,minGroups=35,maxVertices=280000,maxDisplayOps=1600000,maxSceneRoots=32,maxJobjs=18000,maxDobjs=54000,maxPobjs=90000,
 
-
-
-
 preserveSourceShell=true,crowdOffsets={[0x10f240]=true,[0x111240]=true}},
 {cache="cache/M3_shrine_1F_bf_cache.lua",id="relic_chamber",label="RELIC CHAMBER",
 sourceFsys="M3_shrine_1F_bf.fsys",sourceMember="M3_shrine_1F_bf.dat",textureRoot="cache/stages/relic_chamber/source",
-
-
-
 
 honorRenderPass=true,skipShadowMaterials=true,nativeScaleCompensation=true,preserveSourceShell=true,
 minVertices=2000,minGroups=8,maxVertices=360000,maxDisplayOps=1900000,maxSceneRoots=40,maxJobjs=22000,maxDobjs=66000,maxPobjs=110000},
@@ -58,8 +52,6 @@ minVertices=2000,minGroups=8,maxVertices=280000,maxDisplayOps=1500000,maxSceneRo
 {cache="cache/S1_out_bf_cache.lua",id="outskirts",label="OUTSKIRTS",
 sourceFsys="S1_out_bf.fsys",sourceMember="S1_out_bf.dat",textureRoot="cache/stages/outskirts/source",
 
-
-
 honorRenderPass=true,skipShadowMaterials=true,preserveSourceShell=true,
 minVertices=2000,minGroups=8,maxVertices=340000,maxDisplayOps=1800000,maxSceneRoots=36,maxJobjs=20000,maxDobjs=60000,maxPobjs=100000},
 {cache="cache/M2_earth_colo_cache.lua",id="pyrite_colosseum",label="PYRITE COLOSSEUM",
@@ -67,10 +59,6 @@ sourceFsys="M2_earth_colo.fsys",sourceMember="M2_earth_colo.dat",textureRoot="ca
 minVertices=8000,minGroups=20,maxVertices=340000,maxDisplayOps=1900000,maxSceneRoots=40,maxJobjs=20000,maxDobjs=60000,maxPobjs=100000},
 {cache="cache/M4_bottom_colo_cache.lua",id="deep_colosseum",label="DEEP COLOSSEUM",
 sourceFsys="M4_bottom_colo.fsys",sourceMember="M4_bottom_colo.dat",textureRoot="cache/stages/deep/source",
-
-
-
-
 
 honorRenderPass=true,skipShadowMaterials=true,
 minVertices=8000,minGroups=20,maxVertices=460000,maxDisplayOps=2600000,maxSceneRoots=64,maxJobjs=30000,maxDobjs=90000,maxPobjs=150000},
@@ -85,8 +73,6 @@ maxJobjs=20000,maxDobjs=60000,maxPobjs=100000,honorRenderPass=true,skipShadowMat
 {recipe="recipes/arenas/outdoor_wild.lua",cache="cache/outdoor_wild_cache.lua",id="outdoor_wild",label="ORRE WILDLANDS"},
 {cache="cache/D2_mt_battle_platform100_cache.lua",id="mt_battle_summit",label="MT. BATTLE SUMMIT",
 sourceFsys="D2_crater_colo.fsys",sourceMember="D2_crater_colo.dat",textureRoot="cache/stages/d2_crater/textures",
-
-
 
 preserveSourceShell=true,
 minVertices=8000,minGroups=20,maxVertices=360000,maxDisplayOps=1900000,maxSceneRoots=40,maxJobjs=18000,maxDobjs=54000,maxPobjs=90000},
@@ -110,11 +96,6 @@ elseif kind=="cloud" then
 local p=.62*q+.24*(.5+.5*sin(x*.055+seed))+.14*(.5+.5*cos(y*.071-seed*.3))
 local c=185+55*p;r,g,b=c,c*.99,c*.97;a=clamp((p-.34)*420)
 elseif kind=="rock" or kind=="rock_dark" then
-
-
-
-
-
 
 local wx=x+math.sin(y*.031+seed*.017)*9.0+math.sin(y*.009-seed*.023)*5.0
 local wy=y+math.sin(x*.027-seed*.019)*7.0+math.cos(x*.011+seed*.029)*4.0
@@ -194,6 +175,10 @@ if type(group)~="table" then return nil,"arena group missing" end
 if type(group.vertices)=="table" then return group.vertices end
 if type(group.verticesPacked)~="string" then return nil,"arena vertex payload missing" end
 local packed=group.verticesPacked
+if group.verticesPackedEncoding=="f32" then
+local rows,why=V.ArenaCacheIdentity.unpackRows(packed,group.verticesPackedStride)
+group.vertices=rows;return rows,why
+end
 if group.verticesPackedEncoding=="zlib" then
 local size=tonumber(group.verticesPackedBytes)
 if not size or size<1 or size>64*1024*1024 or not (love and love.data and love.data.decompress) then return nil,"arena packed vertex decoder unavailable or invalid size" end
@@ -226,11 +211,7 @@ return cache
 end
 local function serializeSourceArena(model,source,crowdOriginal)
 
-
-
-
-
-local out={"-- Generated from the user-supplied Pokemon Colosseum GC6E01 disc.\nreturn {version=33,vertexEncoding=\"packed-csv-v1\",source=",string.format("%q",source),",prototype=false,"}
+local out={"-- Generated from the user-supplied Pokemon Colosseum GC6E01 disc.\nreturn {version=33,vertexEncoding=\"packed-f32-v2\",source=",string.format("%q",source),",prototype=false,"}
 if model.textureStateVersion then out[#out+1]="textureStateVersion="..num(model.textureStateVersion).."," end
 local b=model.bounds or {};out[#out+1]="bounds={min="..(vec(b.min) or "{0,0,0}")..",max="..(vec(b.max) or "{0,0,0}").."},"
 out[#out+1]="groupCount="..tostring(#(model.groups or {}))..",vertexCount="..tostring(tonumber(model.vertexCount) or 0)..","
@@ -256,8 +237,10 @@ if g.specular then out[#out+1]="specular="..vec(g.specular).."," end
 if g.shininess then out[#out+1]="shininess="..num(g.shininess).."," end
 if g.sourceMaterialAnimation then out[#out+1]="sourceMaterialAnimation="..sourceAnimLiteral(g.sourceMaterialAnimation).."," end
 if g.sourceTextureAnimation then out[#out+1]="sourceTextureAnimation="..sourceAnimLiteral(g.sourceTextureAnimation).."," end
-local packed=packSourceVertices(g.vertices)
-if #packed>=4096 and love and love.data and love.data.compress then
+local packed,stride=V.ArenaCacheIdentity.packRows(g.vertices)
+if packed then out[#out+1]="verticesPackedEncoding=\"f32\",verticesPackedStride="..stride..","
+else packed=packSourceVertices(g.vertices) end
+if not stride and #packed>=4096 and love and love.data and love.data.compress then
 local ok,compressed=pcall(love.data.compress,"string","zlib",packed,1)
 if ok and type(compressed)=="string" and #compressed<#packed*.75 then
 out[#out+1]="verticesPackedEncoding=\"zlib\",verticesPackedBytes="..#packed..","
@@ -302,16 +285,8 @@ return true
 end
 end
 
-
-
-
-
-
-
-
 local ARENA_RUNTIME_MESH_VERSION=8
 local ARENA_RUNTIME_SETTINGS={
-
 
 cipher_lab_underground={sceneRadiusRaw=1800,maxGroupSpanRaw=4000,vertexRadiusRaw=1750},
 water={sceneRadiusRaw=1100,maxGroupSpanRaw=2600,vertexRadiusRaw=1050},
@@ -391,8 +366,6 @@ if type(meta)~="table" or tonumber(meta.runtimeMeshVersion)~=ARENA_RUNTIME_MESH_
 if tonumber(meta.sourceSize)~=tonumber(sourceSize) or tostring(meta.sourceCache or "")~=tostring(spec.cache or "") then return false end
 if not sourceFingerprint or meta.sourceFingerprint~=sourceFingerprint then return false end
 
-
-
 if (meta.preserveSourceShell==true)~=(spec.preserveSourceShell==true) then return false end
 if spec.id=="water" and meta.audienceRevision~=2 then return false end
 local bundleSize
@@ -460,9 +433,6 @@ end
 local function runtimeWithNormals(vertices,mode,vertexRadius)
 local out={};local v=vertices or {};local crowdPhase=(mode==4) and runtimeCrowdPhases(v) or nil
 
-
-
-
 local radius=(mode==4) and math.huge or (tonumber(vertexRadius) or math.huge)
 for i=1,#v,3 do local a,b,c=v[i],v[i+1],v[i+2]
 if a and b and c then
@@ -482,7 +452,6 @@ if nl>0.000001 then vnx,vny,vnz=vnx/nl,vny/nl,vnz/nl else vnx,vny,vnz=nx,ny,nz e
 elseif #src>=9 then r,g,bv,av=src[6] or 1,src[7] or 1,src[8] or 1,src[9] or 1
 elseif #src==8 then vnx,vny,vnz=src[6] or nx,src[7] or ny,src[8] or nz;local nl=math.sqrt(vnx*vnx+vny*vny+vnz*vnz);if nl>.000001 then vnx,vny,vnz=vnx/nl,vny/nl,vnz/nl else vnx,vny,vnz=nx,ny,nz end end
 if crowdPhase then
-
 
 local scale=1+(crowdPhase[i+j-1] or .5)
 vnx,vny,vnz=vnx*scale,vny*scale,vnz*scale
@@ -507,13 +476,12 @@ local function runtimeDropGhost(g,arenaId)
 local path=runtimeSourcePath(g)
 if not g.texture and g.xlu and g.noz then return not runtimeSourceGroundShadow(g,arenaId) end
 if path:find("tex_05db60_",1,true) and g.xlu and g.noz then return true end
-if path:find("cache/stages/orre/source/tex_055ec0_",1,true) then return true end
+
 if path:find("cache/stages/realgam/source/tex_0d4560_",1,true) and g.xlu and g.noz then return true end
 return false
 end
 local function runtimeMaterialDetail(g)
 local path=runtimeSourcePath(g)
-
 
 if path:find("cache/stages/wildlands/ground_",1,true) or path:find("cache/stages/wildlands/bark_",1,true) then return 1 end
 return 0
@@ -527,8 +495,6 @@ if path:find("cache/stages/d2_crater/textures/tex_0ce920_",1,true) or path:find(
 if path:find("tex_0cbb60_",1,true) then return 2 end
 if path:find("tex_0cdb60_",1,true) or path:find("tex_081b60_",1,true) then return 1 end
 
-
-
 if V.ArenaAudienceProfile and V.ArenaAudienceProfile.classifySourceTexture(arenaId,path) then return 4 end
 if binaryAlpha and (path:find("tex_05c560_",1,true) or path:find("/source/",1,true)) then return 3 end
 return 0
@@ -538,9 +504,6 @@ local lovePack=love and love.data and type(love.data.pack)=="function" and love.
 local luaPack=type(string.pack)=="function" and string.pack or nil
 if not lovePack and not luaPack then return nil,"float32 pack unavailable" end
 local stride=12
-
-
-
 
 local batch=math.max(1,math.floor(192/stride));local rowFmt=string.rep("f",stride);local batchFmt=string.rep(rowFmt,batch);local buf,chunks={},{};local i=1
 while i<=#rows do local take=math.min(batch,#rows-i+1);local k=0
@@ -563,10 +526,9 @@ out[#out+1]="}";seen[v]=nil;return table.concat(out)
 end
 local function runtimeCompactEntry(g,textureSpec,bin)
 
-
 return {runtimeBin=bin,texture=textureSpec,alpha=g.alpha,xlu=g.xlu,noz=g.noz,center=g.center,boundsCenter=g.boundsCenter,span=g.span,extent=g.extent,mode=g.mode,flow=g.flow,detail=g.detail,texelStep=g.texelStep,
 diffuse=g.diffuse,ambient=g.ambient,specular=g.specular,shininess=g.shininess,renderFlags=g.renderFlags,effect=g.effect,
-useConstant=g.useConstant,useVertexColor=g.useVertexColor,useDiffuseLighting=g.useDiffuseLighting,textureSlot=g.textureSlot,
+useConstant=g.useConstant,useVertexColor=g.useVertexColor,useDiffuseLighting=g.useDiffuseLighting,textureSlot=g.textureSlot,sky=g.sky,
 sourceMaterialAnimation=g.sourceMaterialAnimation,sourceTextureAnimation=g.sourceTextureAnimation}
 end
 local buildSourceArenaFromDisc
@@ -581,9 +543,6 @@ return cache
 end
 local cache,why=parse(src)
 if cache then return src,cache,false end
-
-
-
 
 if spec.sourceFsys and disc and buildSourceArenaFromDisc then
 if progress then progress((spec.label or spec.id:upper()).." / CANONICAL CACHE REBUILD",0,1) end
@@ -609,10 +568,8 @@ local sourcePath=runtimeSourcePath(g)
 local sourceAudience=V.ArenaAudienceProfile and V.ArenaAudienceProfile.classifySourceTexture
 and V.ArenaAudienceProfile.classifySourceTexture(spec.id,sourcePath)~=nil
 
-
-
-
-local preserveGroup=preserveShell or sourceAudience
+local shell=V.Sky.shell(spec.id,sourcePath,span)
+local preserveGroup=preserveShell or sourceAudience or shell
 if ((not preserveGroup) and (radial>settings.sceneRadiusRaw or span>settings.maxGroupSpanRaw)) or runtimeDropGhost(g,spec.id) then culled=culled+1;if (not preserveGroup) and span>settings.maxGroupSpanRaw then oversizeCulled=oversizeCulled+1 end
 else
 local path=g.texture and g.texture.path;local binaryAlpha=false
@@ -628,7 +585,7 @@ local detail=runtimeMaterialDetail(g);local tw=(g.texture and tonumber(g.texture
 local maxXZ=math.max((extent and extent[1]) or 0,(extent and extent[3]) or 0);local inferred=((mode==1 or mode==5) and extent and (extent[2] or 0)>math.max(35,maxXZ*1.30)) and 1 or 0
 local flow=(g.flow~=nil) and tonumber(g.flow) or inferred;flow=flow or 0
 if mode>3.10 and mode<3.40 then local wp=tostring(g.texture and g.texture.path or "");flow=wp:find("grass_tuft_",1,true) and 1 or .35 end
-local entry={alpha=tonumber(g.alpha) or 1,xlu=g.xlu,noz=g.noz and true or false,center=center,boundsCenter=boundsCenter,span=span,extent=extent,mode=mode,flow=flow,detail=detail,texelStep={1/math.max(1,tw),1/math.max(1,th)},diffuse=g.diffuse or {1,1,1},ambient=g.ambient or {1,1,1},specular=g.specular or {0,0,0},shininess=tonumber(g.shininess) or 0,renderFlags=tonumber(g.renderFlags) or 0,effect=g.effect and true or false,useConstant=g.useConstant and true or false,useVertexColor=g.useVertexColor and true or false,useDiffuseLighting=g.useDiffuseLighting~=false,textureSlot=tonumber(g.textureSlot) or -1,sourceMaterialAnimation=g.sourceMaterialAnimation,sourceTextureAnimation=g.sourceTextureAnimation}
+local entry={sky=shell or nil,alpha=tonumber(g.alpha) or 1,xlu=g.xlu,noz=g.noz and true or false,center=center,boundsCenter=boundsCenter,span=span,extent=extent,mode=mode,flow=flow,detail=detail,texelStep={1/math.max(1,tw),1/math.max(1,th)},diffuse=g.diffuse or {1,1,1},ambient=g.ambient or {1,1,1},specular=g.specular or {0,0,0},shininess=tonumber(g.shininess) or 0,renderFlags=tonumber(g.renderFlags) or 0,effect=g.effect and true or false,useConstant=g.useConstant and true or false,useVertexColor=g.useVertexColor and true or false,useDiffuseLighting=g.useDiffuseLighting~=false,textureSlot=tonumber(g.textureSlot) or -1,sourceMaterialAnimation=g.sourceMaterialAnimation,sourceTextureAnimation=g.sourceTextureAnimation}
 local bucket
 if mode==2 then bucket="additive" elseif mode==1 and spec.id=="open_water" and not g.xlu then bucket="opaque" elseif mode==1 then bucket="translucent" elseif mode==4 then
 local cpath=tostring(g.texture and g.texture.path or "");if cache.crowdPolicy=="source-hsd-crowd" or spec.id~="water" or (center[2] or 0)<=84 then bucket="crowd" else culled=culled+1;crowdOutliers=crowdOutliers+1 end
@@ -644,10 +601,9 @@ end
 end
 end
 
-
 write(mod,bundlePath,table.concat(chunks),generated,preserveExisting)
 local meta={runtimeMeshVersion=ARENA_RUNTIME_MESH_VERSION,runtimeStorage="bundle-f32-v1",runtimeBundle=bundlePath,runtimeBundleBytes=bundleBytes,
-audienceRevision=2,textureStateVersion=cache.textureStateVersion,sourceFingerprint=sourceFingerprint,sourceSize=sourceSize,sourceCache=spec.cache,bounds=cache.bounds,source=cache.source,
+audienceRevision=2,skyRevision=V.Sky.revision,textureStateVersion=cache.textureStateVersion,sourceFingerprint=sourceFingerprint,sourceSize=sourceSize,sourceCache=spec.cache,bounds=cache.bounds,source=cache.source,
 culled=culled,oversizeCulled=oversizeCulled,crowdOutliers=crowdOutliers,crowdOriginal=tonumber(cache.crowdOriginal) or 0,crowdKept=crowdKept,
 crowdPolicy=cache.crowdPolicy or "none",preserveSourceShell=preserveShell,
 opaque=runtimeRows.opaque,cutout=runtimeRows.cutout,crowd=runtimeRows.crowd,translucent=runtimeRows.translucent,additive=runtimeRows.additive}
@@ -671,11 +627,6 @@ end
 local animMeta=runtimeReadLua(mod,sourceAnimationMetaPath(spec.id))
 if animMeta then applyCanonicalAnimationMetadata(cache,animMeta,sourceSize,sourceFingerprint,spec) end
 
-
-
-
-
-
 local preserveRuntime=Persist~=nil
 writeRuntimeSidecarFromCache(mod,spec,cache,sourceSize,generated,progress,sourceFingerprint,preserveRuntime);cache=nil;built=built+1
 end
@@ -684,6 +635,24 @@ write(mod,"build/arena_runtime_sidecars.lua",("return {version=%d,built=%d,reuse
 return {ready=true,built=built,reused=kept,total=#ARENAS}
 end
 
+-- Repacks only the stages whose dome an earlier version threw away.
+function A.refreshSkies(mod,disc)
+for _,spec in ipairs(ARENAS) do
+for _,id in ipairs(V.Sky.shells) do
+local prior=spec.id==id and runtimeReadLua(mod,runtimeMetaPath(id))
+if prior and prior.skyRevision~=V.Sky.revision then
+local src=assert(runtimeRead(mod,spec.cache),"missing "..spec.cache)
+local loaded,cache,_,why=loadCanonicalArena(mod,spec,src,disc,nil,{})
+assert(cache,why)
+local fingerprint=V.ArenaCacheIdentity.fingerprint(loaded)
+local motion=runtimeReadLua(mod,sourceAnimationMetaPath(id))
+if motion then applyCanonicalAnimationMetadata(cache,motion,#loaded,fingerprint,spec) end
+writeRuntimeSidecarFromCache(mod,spec,cache,#loaded,{},nil,fingerprint,false)
+end
+end
+end
+return true
+end
 local function sourceAnimationNear(a,b)
 a,b=tonumber(a),tonumber(b);if not (a and b) then return a==b end
 local scale=math.max(1,math.abs(a),math.abs(b));return math.abs(a-b)<=scale*2e-6
@@ -720,13 +689,6 @@ local center,span,extent=runtimeGroupStats(g.vertices)
 if not sourceAnimationVecNear(center,row.center or {}) or not sourceAnimationNear(span,row.span) or not sourceAnimationVecNear(extent,row.extent or {}) then return false end
 local gp=g.texture and tostring(g.texture.path or "") or "";local rp=row.texture and tostring(row.texture.path or "") or ""
 
-
-
-
-
-
-
-
 local serializedRenderFlags=tonumber(num(g.renderFlags or 0)) or 0
 if gp~=rp or serializedRenderFlags~=tonumber(row.renderFlags or 0) or tonumber(g.textureSlot or -1)~=tonumber(row.textureSlot or -1) then return false end
 if not sourceAnimationNear(g.alpha or 1,row.alpha or 1) or (g.noz and true or false)~=(row.noz and true or false) then return false end
@@ -739,10 +701,6 @@ if row.specular and not sourceAnimationVecNear(g.specular or {0,0,0},row.specula
 return sourceAnimationNear(g.shininess or 0,row.shininess or 0)
 end
 local function blockedRuntimeAnimationDescriptor()
-
-
-
-
 
 return {sourceMaterialAnimation={revision=1,state="blocked"},
 sourceTextureAnimation={revision=1,state="blocked"}}
@@ -809,15 +767,9 @@ assert(cache,loadWhy or "invalid arena cache")
 if loaded~=src then
 src=loaded;sourceFingerprint=identity.fingerprint(src);sourceSize=#src
 
-
 prior=nil
 end
 local canonical,fromSource=nil,false
-
-
-
-
-
 
 if sourceAnimationCanonicalMetaUsable(prior,spec,sourceSize,sourceFingerprint)
 and #prior.canonical==#(cache.groups or {}) then
@@ -835,8 +787,6 @@ local runtime,runtimeMapping=buildRuntimeAnimationOverlay(cache,canonical,runtim
 local meta={contract=SOURCE_ANIMATION_CONTRACT,sourceCache=spec.cache,sourceSize=sourceSize,sourceFingerprint=sourceFingerprint,
 sourceFsys=spec.sourceFsys,sourceMember=spec.sourceMember,canonical=canonical,runtime=runtime,
 runtimeMetaFingerprint=runtimeRaw and identity.fingerprint(runtimeRaw) or nil,runtimeMappingRevision=SOURCE_ANIMATION_RUNTIME_MAPPING_REVISION,runtimeMapping=runtimeMapping}
-
-
 
 write(mod,sourceAnimationMetaPath(spec.id),"return "..runtimeSerialize(meta).."\n",generated,true)
 return {reused=false,fromSource=fromSource,canonicalRebuilt=rebuilt==true,path=sourceAnimationMetaPath(spec.id)}
@@ -879,8 +829,6 @@ groupFilter=sourceGroupFilter(spec),
 honorRenderPass=spec.honorRenderPass==true,
 skipShadowMaterials=spec.skipShadowMaterials==true,
 
-
-
 nativeScaleCompensation=spec.nativeScaleCompensation==true,
 progress=function(c,t) progress(("%s / MODELSET %d"):format(label,c),c,t) end,
 })
@@ -891,7 +839,6 @@ local written,textureCount,crowdOriginal={},0,0
 local backdropWritten=false
 for _,g in ipairs(model.groups) do
 if type(g.sourceTextureAnimation)=="table" and g.sourceTextureAnimation.state=="animated" then
-
 
 g.sourceTextureAnimation.framesPerSecond=30
 g.sourceTextureAnimation.loop=true
@@ -923,7 +870,6 @@ progress(label.." / SERIALIZE",2,3)
 local source=("Pokemon Colosseum GC6E01 / %s:%s / %d semantic modelsets / %d source textures")
 :format(file.path or spec.sourceFsys,entry.name or spec.sourceMember,model.sceneRoots or 0,textureCount)
 
-
 model.crowdPolicy="source-hsd-crowd"
 write(mod,spec.cache,serializeSourceArena(model,source,crowdOriginal),generated,preserveExisting)
 progress(label.." / READY",3,3)
@@ -931,15 +877,11 @@ return {groups=#model.groups,vertices=model.vertexCount,source=source,textures=t
 end
 function A.repair(mod,disc,progress,generated,options)
 
-
-
 local function cacheExists(path)
 if not (mod and mod.cache and type(mod.cache.info)=="function") then return false end
 local ok,info=pcall(mod.cache.info,mod.cache,path)
 return ok and type(info)=="table" and (info.type==nil or info.type=="file")
 end
-
-
 
 local complete=true
 for _,arena in ipairs(ARENAS) do if arena.sourceFsys and not cacheExists(arena.cache) then complete=false;break end end
@@ -955,8 +897,6 @@ local recipeArenas={}
 for _,arena in ipairs(ARENAS) do
 if arena.recipe then
 if scope=="recipe-open-water" then
-
-
 
 if arena.id=="open_water" then recipeArenas[#recipeArenas+1]=arena end
 elseif not scoped and not cacheExists(arena.cache) then
@@ -979,7 +919,6 @@ report[#report+1]=string.format("%s={cache=%q,groups=%d,vertices=%d,source=%q,te
 end
 for n,arena in ipairs(recipeArenas) do
 progress((arena.label or arena.id).." / AUTHORED PARITY",#sourceArenas+n-1,math.max(1,total))
-
 
 local keys={}
 if arena.id=="outdoor_wild" then
@@ -1020,8 +959,4 @@ report[#report+1]="}\n";write(mod,"build/arenas.lua",table.concat(report),genera
 progress("ARENAS READY",#ARENAS,#ARENAS)
 return true
 end
-A._test={writeRuntimeSidecar=writeRuntimeSidecarFromCache,arenas=ARENAS,runtimeWithNormals=runtimeWithNormals,runtimeMaterialMode=runtimeMaterialMode,runtimeUsable=runtimeUsable,buildSourceArena=buildSourceArenaFromDisc,runtimeDropGhost=runtimeDropGhost,serializeSourceArena=serializeSourceArena,
-runtimePackRows=runtimePackRows,packSourceVertices=packSourceVertices,decodeSourceVertices=decodeSourceVertices,materializeSourceArenaVertices=materializeSourceArenaVertices,
-augmentSourceAnimationForSpec=augmentSourceAnimationForSpec,sourceAnimationMetaPath=sourceAnimationMetaPath,sourceAnimationContract=SOURCE_ANIMATION_CONTRACT,
-applyCanonicalAnimationMetadata=applyCanonicalAnimationMetadata,buildRuntimeAnimationOverlay=buildRuntimeAnimationOverlay,write=write}
 return A

@@ -22,7 +22,7 @@ return {
 music="normal",arena="auto",arenasEnabled=true,cameraEnabled=true,pokemonModelsEnabled=true,
 playerModel="red",enemyTrainerModel="auto",rivalModel="leaf",
 doubleBattlesEnabled=true,abilitiesEnabled=true,freeLookEnabled=true,
-autoProgressEnabled=true,bossIntroEnabled=false,battleSoundsEnabled=true,
+autoProgressEnabled=true,bossIntroEnabled=false,battleSoundsEnabled=true,crowdNoiseEnabled=true,
 wildSpawnMode="mixed",expShareEnabled=false,
 }
 end
@@ -33,14 +33,13 @@ p.arenasEnabled=p.arenasEnabled and true or false
 if p.cameraEnabled==nil then p.cameraEnabled=true end
 p.cameraEnabled=p.cameraEnabled and true or false
 
-
-
 if p.pokemonModelsEnabled==nil then p.pokemonModelsEnabled=true end
 p.pokemonModelsEnabled=p.pokemonModelsEnabled and true or false
 
-
 if p.battleSoundsEnabled==nil then p.battleSoundsEnabled=true end
 p.battleSoundsEnabled=p.battleSoundsEnabled==true
+if p.crowdNoiseEnabled==nil then p.crowdNoiseEnabled=true end
+p.crowdNoiseEnabled=p.crowdNoiseEnabled==true
 if p.bossIntroEnabled==nil then p.bossIntroEnabled=false end
 p.bossIntroEnabled=p.bossIntroEnabled==true
 if p.doubleBattlesEnabled==nil then p.doubleBattlesEnabled=true end
@@ -98,12 +97,8 @@ if ok and Screens and game and game.stack then
 id=id or startMenuId()
 local top=type(game.stack.top)=="function" and game.stack:top() or nil
 
-
-
 if parent and onStack(game.stack,parent) then return parent end
 if top and top.screenId==id then return top end
-
-
 
 if type(game.openStartMenu)=="function" then
 game:openStartMenu()
@@ -131,6 +126,7 @@ local autoProgressToggle={keepOpen=true}
 local battleSpeedRow={keepOpen=true}
 local freeLookToggle={keepOpen=true}
 local soundsToggle={keepOpen=true}
+local crowdToggle={keepOpen=true}
 local wildSpawnRow={keepOpen=true}
 local wildSpawnStatusRow={keepOpen=true}
 local audioQualityRow={keepOpen=true}
@@ -149,6 +145,7 @@ freeLookToggle.label="FREE LOOK CAMERA  "..(p.freeLookEnabled~=false and "ON" or
 autoProgressToggle.label="AUTO BATTLE FLOW  "..(p.autoProgressEnabled~=false and "ON" or "OFF")
 battleSpeedRow.label="BATTLE SPEED  "..((V_BattleTempo() and V_BattleTempo().label(p.battleSpeed)) or "MATCH GAME SPEED")
 soundsToggle.label="BATTLE SOUNDS  "..(p.battleSoundsEnabled and "COLOSSEUM" or "ORIGINAL")
+crowdToggle.label="CROWD NOISE  "..(p.crowdNoiseEnabled and "ON" or "OFF")
 local aq=AudioFidelity and AudioFidelity.status(modRef) or {}
 audioQualityRow.label="AUDIO FIDELITY  "..(aq.pending and "UPDATE QUEUED" or "CACHE OPTIONS")
 bossIntroToggle.label="BOSS INTRO  "..(p.bossIntroEnabled and "ON" or "OFF")
@@ -217,6 +214,7 @@ freeLookToggle.onSelect=function()p.freeLookEnabled=not p.freeLookEnabled;refres
 autoProgressToggle.onSelect=function() p.autoProgressEnabled=not p.autoProgressEnabled;refresh() end
 battleSpeedRow.onSelect=function() local T=V_BattleTempo();if T then T.cycle(game) end;refresh() end
 soundsToggle.onSelect=function() p.battleSoundsEnabled=not p.battleSoundsEnabled;refresh() end
+crowdToggle.onSelect=function() p.crowdNoiseEnabled=not p.crowdNoiseEnabled;refresh() end
 bossIntroToggle.onSelect=function()
 p.bossIntroEnabled=not p.bossIntroEnabled;refresh()
 end
@@ -483,8 +481,7 @@ if not ok then menu.__cbeSubtitle=tostring(why or "MT. BATTLE could not open") e
 end}
 refresh()
 
-
-local mainRows={mtBattle,environmentToggle,cameraToggle,pokemonModelsToggle,doublesToggle,expShareToggle,abilitiesToggle,wildSpawnRow,wildSpawnStatusRow,autoProgressToggle,battleSpeedRow,freeLookToggle,bossIntroToggle,musicRow,soundsToggle,audioQualityRow,arenaRow,playerTrainerRow,enemyTrainerRow,rivalRow,hardCacheRow,cacheRow,back}
+local mainRows={mtBattle,environmentToggle,cameraToggle,pokemonModelsToggle,doublesToggle,expShareToggle,abilitiesToggle,wildSpawnRow,wildSpawnStatusRow,autoProgressToggle,battleSpeedRow,freeLookToggle,bossIntroToggle,musicRow,soundsToggle,crowdToggle,audioQualityRow,arenaRow,playerTrainerRow,enemyTrainerRow,rivalRow,hardCacheRow,cacheRow,back}
 menu=Menu.new(game,mainRows,{tx=1,ty=2,tw=24,maxVisible=10,onCancel=leave})
 menu.screenId="CbeBattleSettings"
 if BattleMenuUI and BattleMenuUI.mark then
@@ -510,8 +507,6 @@ if tostring(entry.label or ""):upper()=="OPTION" then at=i;break end
 end
 table.insert(out,at,{label="BATTLE",__colosseumBattleEntry=true,onSelect=function()
 
-
-
 local parent=game and game.stack and type(game.stack.top)=="function" and game.stack:top() or nil
 local returnId=(parent and (parent.screenId==GEN1_START or parent.screenId=="Gen2StartMenu"))
 and parent.screenId or startMenuId()
@@ -528,14 +523,11 @@ function S.cameraEnabled(game) return prefs(game or (modRef and modRef.game)).ca
 function S.pokemonModelsEnabled(game) return prefs(game or (modRef and modRef.game)).pokemonModelsEnabled~=false end
 function S.abilitiesEnabled(game) return prefs(game or (modRef and modRef.game)).abilitiesEnabled==true end
 function S.wildSpawnMode(game) return prefs(game or (modRef and modRef.game)).wildSpawnMode end
-function S.setCameraEnabled(game,value)
-local p=prefs(game or (modRef and modRef.game)); p.cameraEnabled=value~=false; return p.cameraEnabled
-end
 function S.status(game)
 local p=prefs(game or (modRef and modRef.game))
 return {
 installed=installed,arenasEnabled=p.arenasEnabled,cameraEnabled=p.cameraEnabled,pokemonModelsEnabled=p.pokemonModelsEnabled,
-battleSoundsEnabled=p.battleSoundsEnabled,freeLookEnabled=p.freeLookEnabled,autoProgressEnabled=p.autoProgressEnabled,bossIntroEnabled=p.bossIntroEnabled,doubleBattlesEnabled=p.doubleBattlesEnabled,
+battleSoundsEnabled=p.battleSoundsEnabled,crowdNoiseEnabled=p.crowdNoiseEnabled,freeLookEnabled=p.freeLookEnabled,autoProgressEnabled=p.autoProgressEnabled,bossIntroEnabled=p.bossIntroEnabled,doubleBattlesEnabled=p.doubleBattlesEnabled,
 abilitiesEnabled=p.abilitiesEnabled,expShareEnabled=p.expShareEnabled,wildSpawnMode=p.wildSpawnMode,wildSpawnRuntime=S.wildSpawnStatus(),
 music=p.music,musicLabel=Music and Music.themeLabel and Music.themeLabel(game,p.music),
 arena=p.arena,playerModel=p.playerModel,enemyTrainerModel=p.enemyTrainerModel,rivalModel=p.rivalModel,

@@ -22,73 +22,11 @@ local PLATFORM_OS=platformOS()
 local ANDROID_RUNTIME=PLATFORM_OS=="Android"
 local WINDOWS_RUNTIME=PLATFORM_OS=="Windows"
 
-
-
-
 local FORMAT=TrainerMorph.DENSE_FORMAT
 local FORMAT_COMPACT=TrainerMorph.COMPACT_FORMAT
 local DENSE_MESH=TrainerMorph.dense()
 local VERTEX=TrainerMorph.VERTEX
-local PIXEL = [[
-uniform vec3 cameraEye;
-uniform vec4 tintColor;
-uniform vec4 materialColor;
-uniform float useTexture;
-uniform float unlit;
-uniform float opacity;
-uniform float sourceVertexColor;
-uniform float sourceVertexAlpha;
-uniform float alphaComp0; uniform float alphaRef0; uniform float alphaOp;
-uniform float alphaComp1; uniform float alphaRef1;
-varying vec3 worldPos;
-varying vec3 worldNormal;
-varying vec4 sourceColor;
-bool sourceAlphaCompare(float value,float mode,float refValue) {
-  float a=floor(clamp(value,0.0,1.0)*255.0+0.5);
-  float r=floor(clamp(refValue,0.0,255.0)+0.5);
-  if (mode<0.5) return false;
-  if (mode<1.5) return a<r;
-  if (mode<2.5) return a==r;
-  if (mode<3.5) return a<=r;
-  if (mode<4.5) return a>r;
-  if (mode<5.5) return a!=r;
-  if (mode<6.5) return a>=r;
-  return true;
-}
-bool sourceAlphaPass(float value) {
-  bool a=sourceAlphaCompare(value,alphaComp0,alphaRef0);
-  bool b=sourceAlphaCompare(value,alphaComp1,alphaRef1);
-  if (alphaOp<0.5) return a && b;
-  if (alphaOp<1.5) return a || b;
-  if (alphaOp<2.5) return a != b;
-  return a == b;
-}
-vec4 effect(vec4 color, Image texture, vec2 uv, vec2 screen) {
-  vec4 texel = Texel(texture,uv);
-  float texAlpha=mix(1.0,texel.a,useTexture);
-  float sourceAlpha=mix(1.0,sourceColor.a,sourceVertexAlpha);
-  float sourceA = texAlpha * materialColor.a * sourceAlpha;
-  if (!sourceAlphaPass(sourceA)) discard;
-  float a = sourceA * tintColor.a * opacity * color.a;
-  /* HSD material diffuse still modulates textured DOBJ groups.  The old path
-     replaced it with raw texture RGB whenever a texture existed, washing out
-     source-tinted clothes/skin/material accents. */
-  vec3 vertexRGB=mix(vec3(1.0),sourceColor.rgb,sourceVertexColor);
-  vec3 sourceBase=mix(materialColor.rgb,texel.rgb*materialColor.rgb,useTexture)*vertexRGB;
-  if (unlit > 0.5) return vec4(sourceBase*tintColor.rgb,a);
-  vec3 n = normalize(worldNormal);
-  vec3 lightDir = normalize(vec3(-0.42,0.82,0.38));
-  float key = abs(dot(n,lightDir));
-  float hemi = clamp(n.y*0.5+0.5,0.0,1.0);
-  vec3 viewDir = normalize(cameraEye-worldPos);
-  float rim = pow(1.0-clamp(abs(dot(n,viewDir)),0.0,1.0),2.4);
-  float light = 0.72 + key*0.24 + hemi*0.07;
-  vec3 rgb = sourceBase * light;
-  rgb += vec3(0.055,0.075,0.10)*rim;
-  rgb = clamp((rgb-vec3(0.5))*1.035+vec3(0.5),vec3(0.0),vec3(1.0));
-  return vec4(rgb*tintColor.rgb,a);
-}
-]]
+local PIXEL=TrainerMorph.PIXEL
 
 local scene, sceneKey, shader, shadowImage, shadowMesh
 local sceneCache,sceneErrors,sceneUseSerial={}, {}, 0
@@ -126,7 +64,7 @@ local REFERENCE_ENEMY_SCALE = 0.205
 local drawFrames=0
 
 local function clamp(v,a,b) if v<a then return a elseif v>b then return b else return v end end
-local function smooth(t) t=clamp(t,0,1); return t*t*(3-2*t) end
+
 local function log(ctx,level,msg,...)
 local l=ctx and ctx.services and ctx.services.log
 if l and type(l[level])=="function" then pcall(l[level],l,"[ColosseumTrainer] "..msg,...) end
@@ -147,8 +85,6 @@ local function trainerRuntimeBinPath(wanted,i) return trainerRuntimeRoot(wanted)
 local function trainerSourceSize(cfg,meta)
 local info=GeneratedAssets and GeneratedAssets.info and GeneratedAssets.info(cfg and cfg.cache) or nil
 if not info then return nil end
-
-
 
 return tonumber(info.size) or tonumber(meta and meta.sourceSize) or 0
 end
@@ -185,22 +121,7 @@ return ok
 end
 local function imageFromRaw(spec,wrapS,wrapT)
 local bytes,readErr=GeneratedAssets.read(spec.path); if not bytes then return nil,readErr or ("missing "..tostring(spec.path)) end
-local ok,data=pcall(love.image.newImageData,spec.w,spec.h,"rgba8",bytes)
-if not ok then return nil,data end
-local ok2,img=pcall(love.graphics.newImage,data)
-if not ok2 then return nil,img end
-if img.setFilter then
-local minFilt=tonumber(spec.effectiveMinFilt)
-if minFilt==nil then local raw=tonumber(spec.minFilt) or 5;minFilt=spec.mipmap and raw or raw%2 end
-local minName=(minFilt%2)==0 and "nearest" or "linear"
-local magName=(tonumber(spec.magFilt) or 1)==0 and "nearest" or "linear"
-local gxAniso=math.max(0,math.min(2,math.floor(tonumber(spec.maxAnisotropy) or 0)))
-local anisotropy=2^gxAniso
-local okf=pcall(img.setFilter,img,minName,magName,anisotropy)
-if not okf then pcall(img.setFilter,img,minName,magName) end
-end
-if img.setWrap then pcall(img.setWrap,img,wrapS or "clamp",wrapT or "clamp") end
-return img
+return TrainerMorph.textureImage(spec,bytes,wrapS,wrapT)
 end
 local function shadowVertex(x,y,z,u,v)
 if not DENSE_MESH then return TrainerMorph.staticCompactVertex(x,y,z,u,v,0,1,0) end
@@ -282,14 +203,11 @@ if shared then MODEL_SCALE=shared;return end
 local h=b and b.max and b.min and ((tonumber(b.max[2]) or 0)-(tonumber(b.min[2]) or 0)) or nil
 if target and h and h>0.01 then
 
-
-
 MODEL_SCALE=(target/h)*(arenaModelScale/REFERENCE_ENEMY_SCALE)
 else
 MODEL_SCALE=arenaModelScale*(cfg.scaleMul or 1)
 end
 end
-
 
 local function releaseLoveObject(obj,seen)
 if obj==nil then return end
@@ -342,8 +260,6 @@ if not (love and love.graphics and love.image and love.graphics.newMesh and love
 errorText="LÖVE mesh/shader API unavailable";sceneErrors[wanted]=errorText;return nil,errorText
 end
 
-
-
 if not shader then
 local ok,sh=pcall(love.graphics.newShader,VERTEX,PIXEL)
 if not ok or not sh then errorText=(cfg.label or wanted).." shader: "..tostring(sh or "unavailable");sceneErrors[wanted]=errorText;return nil,errorText end
@@ -366,6 +282,18 @@ if tonumber(cache.formatVersion)~=27 then
 errorText=(cfg.label or wanted).." trainer cache format "..tostring(cache.formatVersion or "?").." is stale; rebuild required for dense source animation"
 sceneErrors[wanted]=errorText;return nil,errorText
 end
+if cache.bodyPack then
+local entry,why=TrainerMorph.loadPacked(cache,wanted)
+local shadowOK,shadowErr=ensureShadow()
+if not (entry and shadowOK) then
+releaseScene(entry);errorText=(cfg.label or wanted)..": "..tostring(why or shadowErr);sceneErrors[wanted]=errorText;return nil,errorText
+end
+entry.drawGroups=TrainerMorph.materialOrder(entry.groups)
+entry.nativeTrack=TrainerMorph.loadTracks(wanted,entry.groups)
+sceneCache[wanted]=entry
+activateScene(cfg,reason,wanted,entry);trimSceneCache()
+return entry
+end
 local textures={}; local groups={}
 local canonicalFallback=nil
 for i,g in ipairs(cache.groups or {}) do
@@ -387,10 +315,6 @@ if fromRuntime and RuntimeMeshCache and type(RuntimeMeshCache.meshFromPath)=="fu
 mesh,meshErr=RuntimeMeshCache.meshFromPath(FORMAT,binPath,48,"static")
 end
 if not mesh then
-
-
-
-
 
 local sourceGroup=g
 if fromRuntime and type(g.vertices)~="table" then
@@ -422,19 +346,8 @@ local wok=RuntimeMeshCache.writeRows(binPath,vertices,48,nil,preserveTrainerRunt
 if not wok then meshErr="runtime sidecar write failed" end
 end
 end
-if img then mesh:setTexture(img) end
-local d=g.diffuse or {1,1,1};local a=g.ambient or {0,0,0};local sp=g.specular or {0,0,0}
-local renderFlags=tonumber(g.renderFlags) or 0
-local alphaMode=math.floor(renderFlags/0x2000)%4
-groups[#groups+1]={mesh=mesh,material=g.material,image=img,textured=img~=nil,
-diffuse={tonumber(d[1]) or 1,tonumber(d[2]) or 1,tonumber(d[3]) or 1},
-ambient={tonumber(a[1]) or 0,tonumber(a[2]) or 0,tonumber(a[3]) or 0},
-specular={tonumber(sp[1]) or 0,tonumber(sp[2]) or 0,tonumber(sp[3]) or 0},shininess=tonumber(g.shininess) or 0,
-alpha=tonumber(g.alpha) or 1,xlu=g.xlu==true,noz=g.noz==true,
-pe=g.pe,useConstant=g.useConstant==true,useVertexColor=g.useVertexColor==true,
-useVertexAlpha=alphaMode==2 or alphaMode==3,useDiffuseLighting=g.useDiffuseLighting~=false,
-renderFlags=renderFlags,shadow=g.shadow==true,effect=g.effect==true,
-poseSourceRows=(not DENSE_MESH) and denseVertices or nil,posePair=nil}
+groups[#groups+1]=TrainerMorph.renderGroup(g,mesh,img)
+groups[#groups].poseSourceRows=(not DENSE_MESH) and denseVertices or nil
 end
 local sok,serr=ensureShadow()
 if not sok then errorText=(cfg.label or wanted).." shadow: "..tostring(serr);sceneErrors[wanted]=errorText;releaseScene({groups=groups,textures=textures});return nil,errorText end
@@ -467,13 +380,6 @@ end
 local function battleOf(ctx)
 if type(ctx)~="table" then return nil end
 return ctx.battle or (ctx.kind and ctx) or nil
-end
-
-function T:isBossBattle(ctx)
-if TrainerRoster and type(TrainerRoster.isBoss)=="function" then
-return TrainerRoster.isBoss(ctx)
-end
-return false
 end
 
 function T:getMode(game)
@@ -517,18 +423,6 @@ end
 end
 return #prewarmQueue
 end
-function T:drainPrewarm(game,limit)
-limit=math.max(1,math.floor(tonumber(limit) or #prewarmQueue))
-local warmed=0
-while #prewarmQueue>0 and warmed<limit do
-local row=table.remove(prewarmQueue,1)
-if not row then break end
-local ok=self:prewarmModel(row.config,{game=game,phase="trainer-game-ready",services={androidResidentWarm=ANDROID_RUNTIME}},row.reason)
-if ok then warmed=warmed+1 end
-end
-prewarmNextAt=0
-return warmed,#prewarmQueue
-end
 
 function T:pumpPrewarm(game)
 if #prewarmQueue==0 then return false,0 end
@@ -546,8 +440,6 @@ local b=battleOf(ctx)
 if not b or b.kind~="trainer" then return false end
 local cfg=trainerModelFor(ctx)
 if not cfg then return false end
-
-
 
 if battleKey==b and activationReason=="load-error" then return false end
 return true
@@ -574,6 +466,7 @@ activationReason="load-error"
 log(ctx,"error","Enemy Colosseum actor failed to load: %s",tostring(err or errorText))
 return false,err or errorText
 end
+TrainerMorph.renew(scene,performanceId())
 end
 return true
 end
@@ -603,15 +496,9 @@ local step=TrainerPerformance and TrainerPerformance.presentationDt(ctx,dt,activ
 if activeNow then
 age=age+idleStep
 
-
-
-
 if not initialOpeningQueued and (animationClock.fixed or age)>=.70 then initialOpeningQueued=true;trigger("opening",.90) end
 local sending=(b and b.enemySendingOut==true) or false
 local growing=(b and b.growIn and b.growIn.battler==b.enemy) and true or false
-
-
-
 
 if growing and not initialSendoutQueued then
 initialSendoutQueued=true
@@ -637,26 +524,21 @@ end
 if activeNow and TrainerPerformance then
 local id=performanceId();local duration=actionKind and actionDuration(actionKind) or nil
 if actionKind and actionAge>(duration or 1.2) then
-if TrainerPerformance.terminal(actionKind) then actionAge=duration
+if TrainerPerformance.terminal(actionKind) then
+if not TrainerMorph.loops(scene and scene.nativeTrack,actionKind) then actionAge=duration end
 else actionKind=nil;actionStrength=0 end
 end
 if not actionKind and pendingReaction then
 local queued=pendingReaction;pendingReaction=nil;trigger(queued.kind,queued.strength)
 end
 currentMotion,performanceState=TrainerPerformance.step(performanceState,id,age,actionKind,actionAge,actionStrength,"enemy",idleStep)
+TrainerMorph.follow(performanceState,scene and scene.nativeTrack,currentMotion,step)
 end
 end
 
+-- Colosseum trainers are already in place when the arena appears.
 function T:entryPose()
-local p=smooth((age-0.08)/1.18)
-
-local sx=FINAL_X-2.8
-local sz=FINAL_Z-5.0
-local x=sx+(FINAL_X-sx)*p
-local z=sz+(FINAL_Z-sz)*p
-local y=-0.18+0.18*p
-local yaw=-0.12*(1-p)
-return {x=x,y=y,z=z,yaw=yaw,progress=p}
+return {x=FINAL_X,y=0,z=FINAL_Z,yaw=0}
 end
 
 local function payloadSide(ctx,payload,fields)
@@ -691,14 +573,7 @@ end
 function T:event(ctx,name,payload)
 payload=type(payload)=="table" and payload or {}
 local b0=battleOf(ctx)
-local gen2=b0 and b0.__cbeGeneration==2
-local gen3Owned=b0 and b0.__cbeGeneration==3 and V.Gen3Presentation
-and V.Gen3Presentation.session and (V.Gen3Presentation.session.screen==b0
-or V.Gen3Presentation.session.screen._model==b0._model)
-local queueSync=b0 and b0.__cbePresentationQueueSync==true
-if queueSync and ((gen2 or gen3Owned) and
-(name=="battle.move_used" or name=="battle.damage_dealt" or name=="battle.fainted")) then return end
-if queueSync and name=="battle.fainted" then return end
+if V.BattleSides and V.BattleSides.awaitsPresentation(b0,name) then return end
 local semantic=name
 if name=="battle.presentation_damage" then semantic="battle.damage_dealt"
 elseif name=="battle.presentation_faint" then semantic="battle.fainted" end
@@ -719,10 +594,6 @@ elseif name=="battle.status_inflicted" then
 local target=payloadSide(ctx,payload,{"target","battler","side","targetSide"})
 if target=="enemy" then trigger("concern",.72) end
 elseif name=="battle.battler_switched" then
-
-
-
-
 
 local switched=payloadSide(ctx,payload,{"side","battler","target","switchedSide"})
 if switched=="enemy" then
@@ -758,20 +629,17 @@ return {breath=.12,look=0,arm=0,shift=0,settle=0,lean=0,turn=0,bob=0,sway=0,comm
 end
 local function animatedModel(p,motion)
 
-
-
-
-
 local sourceRoot=scene and scene.nativeTrack and TrainerMorph.nativeTrackOwnsRoot
 and TrainerMorph.nativeTrackOwnsRoot(scene.nativeTrack,motion)
 local root=sourceRoot and {pitch=0,roll=0,yaw=0,compression=0}
 or (TrainerPerformance and TrainerPerformance.root(performanceId(),motion)
 or {pitch=0,roll=0,yaw=(motion.turn or 0)*.8,compression=(motion.brace or 0)*.032})
 local pivotY=(currentConfig and tonumber(currentConfig.pivotY)) or ((MODEL_CONFIG[currentModel] or MODEL_CONFIG.dakim).pivotY or 12.8)
+local aheadX,aheadZ=TrainerMorph.ahead(performanceState)
 local localAnim=Mat4.mul(Mat4.translate(0,pivotY,0),
 Mat4.mul(Mat4.rotateZ(root.roll or 0),
 Mat4.mul(Mat4.rotateX(root.pitch or 0),
-Mat4.mul(Mat4.rotateY(root.yaw or 0),Mat4.translate(0,-pivotY,0)))))
+Mat4.mul(Mat4.rotateY(root.yaw or 0),Mat4.translate(aheadX,-pivotY,aheadZ)))))
 local sway=sourceRoot and 0 or (motion.sway or 0)
 local bob=sourceRoot and 0 or (motion.bob or 0)
 local forward=sourceRoot and 0 or (motion.forward or 0)
@@ -782,8 +650,6 @@ end
 function T:cameraCenter(y)
 local motion=idleMotion()
 local track=scene and scene.nativeTrack
-
-
 
 if track and TrainerPerformance and TrainerPerformance.terminal(actionKind) then
 local point=TrainerMorph.trackJoint(track,5,motion)
@@ -812,14 +678,23 @@ shader:send("sourceVertexColor",0)
 shader:send("sourceVertexAlpha",0)
 shader:send("alphaComp0",7);shader:send("alphaRef0",0);shader:send("alphaOp",0)
 shader:send("alphaComp1",7);shader:send("alphaRef1",0)
+V.StageLight.send(shader)
 TrainerMorph.sendMixes(shader,motion)
 end
 
+function T:castShadow(vp)
+if not (activeNow and scene and shader) then return false end
+local p=self:entryPose()
+local motion=idleMotion()
+TrainerMorph.bindPair(scene.groups,motion)
+setShader(vp,animatedModel(p,motion),nil,0,{1,1,1,1},1,motion)
+TrainerMorph.cast(shader,scene.drawGroups or scene.groups)
+return true
+end
 function T:drawShadow(ctx,vp,pose)
-if not activeNow then return end
+if not activeNow or V.GroundShadow.available() then return end
 local s=loadScene(ctx); if not s then return end
 local p=self:entryPose()
-if p.progress<0.05 then return end
 local motion=idleMotion()
 local sourceRoot=s.nativeTrack and TrainerMorph.nativeTrackOwnsRoot
 and TrainerMorph.nativeTrackOwnsRoot(s.nativeTrack,motion)
@@ -828,7 +703,7 @@ love.graphics.setDepthMode("lequal",false)
 love.graphics.setBlendMode("alpha","alphamultiply")
 love.graphics.setMeshCullMode("none")
 love.graphics.setColor(1,1,1,1)
-setShader(vp,model,pose,1,{0,0,0,0.62},smooth(p.progress/0.55),{})
+setShader(vp,model,pose,1,{0,0,0,0.62},1,{})
 love.graphics.draw(shadowMesh)
 love.graphics.setShader()
 end
@@ -838,7 +713,8 @@ if not activeNow then return end
 drawFrames=drawFrames+1
 local s=loadScene(ctx); if not s then return end
 local p=self:entryPose()
-if p.progress<0.03 then return end
+local seen=TrainerRig.clearOfView(pose,p.x,p.z,T:battleHeight())
+if seen<=0 then return end
 local motion=idleMotion()
 local model=animatedModel(p,motion)
 TrainerMorph.bindPair(s.groups,motion)
@@ -846,8 +722,7 @@ love.graphics.setDepthMode("lequal",true)
 love.graphics.setBlendMode("alpha","alphamultiply")
 if love.graphics.setMeshCullMode then love.graphics.setMeshCullMode("none") end
 love.graphics.setColor(1,1,1,1)
-setShader(vp,model,pose,0,{1,1,1,1},smooth(p.progress/0.40),motion)
-
+setShader(vp,model,pose,0,{1,1,1,1},seen,motion)
 
 for _,grp in ipairs(s.drawGroups or s.groups) do
 local animated=TrainerMorph.materialSample and TrainerMorph.materialSample(grp,motion) or nil
@@ -856,8 +731,8 @@ shader:send("materialColor",channels.color)
 shader:send("useTexture",grp.textured and 1 or 0)
 shader:send("sourceVertexColor",channels.vertexColor)
 shader:send("sourceVertexAlpha",channels.vertexAlpha)
-shader:send("unlit",grp.useDiffuseLighting==false and 1 or 0)
-local pe=TrainerMorph.materialState and TrainerMorph.applyMaterialState(grp,animated) or nil
+TrainerMorph.sendSurface(shader,grp)
+local pe=TrainerMorph.materialState and TrainerMorph.applyMaterialState(grp,animated,seen) or nil
 if pe then
 shader:send("alphaComp0",pe.alphaComp0);shader:send("alphaRef0",pe.alphaRef0);shader:send("alphaOp",pe.alphaOp)
 shader:send("alphaComp1",pe.alphaComp1);shader:send("alphaRef1",pe.alphaRef1)
@@ -912,7 +787,7 @@ local id=performanceId();local d=actionDuration("sendout") or 1.48
 local releaseT=enemyReleaseFraction()*d
 if actionAge<releaseT then
 local hand=enemyHand(idleMotion())
-return {hand[1],hand[2],hand[3],0,handAttached=true,kind="sendout",yaw=sendoutYaw()}
+return {hand[1],hand[2],hand[3],0,handAttached=true,kind="sendout",yaw=sendoutYaw(),ball=sendoutTarget and sendoutTarget.ball}
 end
 if not normalReleasePoint then
 local motion=TrainerPerformance and TrainerPerformance.idle(id,age,"sendout",releaseT,actionStrength,"enemy") or idleMotion()
@@ -920,7 +795,7 @@ normalReleasePoint=enemyHand(motion)
 end
 local p,q=TrainerMorph.ballFlight(normalReleasePoint,enemyTarget(),actionAge-releaseT)
 if q>=1 then return nil end
-return {p[1],p[2],p[3],q,kind="sendout",yaw=sendoutYaw(),spin=q*math.pi*5}
+return {p[1],p[2],p[3],q,kind="sendout",yaw=sendoutYaw(),spin=q*math.pi*5,ball=sendoutTarget and sendoutTarget.ball}
 end
 local function enemyBallLanded()
 if actionKind~="sendout" or not normalReleasePoint then return false end
@@ -939,8 +814,8 @@ end
 function T:beginSendout(target,forward)
 if not activeNow then return nil end
 if not trigger("sendout",1,true) then return nil end
-ballOpened=false
-sendoutTarget=target and {target[1],target[2],target[3]} or nil
+ballOpened=false;initialSendoutQueued=true
+sendoutTarget=target and {target[1],target[2],target[3],hop=target.hop,ball=target.ball} or nil
 sendoutForward=forward and {forward[1],forward[2]} or nil
 initialOpeningQueued=true;pendingReaction=nil;pendingFrustration=nil;pendingApproval=nil
 return actionDuration("sendout") or 1.48
@@ -967,7 +842,6 @@ end
 function T:finish(ctx,reason)
 battleKey=nil;age=0;animationClock.fixed=0;actionKind=nil;actionAge=0;actionStrength=0;initialSendoutQueued=false;initialOpeningQueued=false;lastSendingOut=false;pendingFrustration=nil;pendingApproval=nil;pendingReaction=nil;resultSeen=nil;activeNow=false;activationReason=nil
 end
-
 
 function T:setArenaProfile(def)
 local t=def and def.trainers and def.trainers.enemy
@@ -1021,9 +895,6 @@ end
 return T
 end
 
-
-
-
 local T=createTrainer()
 local primary={}
 for k,v in pairs(T) do primary[k]=v end
@@ -1045,11 +916,9 @@ partnerBattle.oppClass=identity.className or identity.class
 partnerBattle.__cbeTrainerArchetype=identity.__cbeTrainerArchetype
 partnerBattle.__cbeNativeRival=identity.__cbeNativeRival==true
 partnerBattle.enemy=b.battlers and b.battlers[3] or b.enemy
-local p=arenaProfile and arenaProfile.trainers and arenaProfile.trainers.enemy or {-13,-27.8}
-local q=arenaProfile and arenaProfile.pokemon and arenaProfile.pokemon.player or {5,18}
-local dx,dz=q[1]-p[1],q[2]-p[2];local n=math.max(.001,math.sqrt(dx*dx+dz*dz))
-local sx,sz=dz/n*4.4,-dx/n*4.4
-primary.setPlacement(T,p[1]-sx,p[2]-sz);partner:setPlacement(p[1]+sx,p[2]+sz)
+local grid=arenaProfile and arenaProfile.lane and arenaProfile or V.ArenaCatalog.grid(0,true)
+local z,lane=grid.trainers.enemy[2],grid.lane
+primary.setPlacement(T,lane*22/30,z);partner:setPlacement(-lane*38/30,z)
 return partnerContext
 end
 function T:forBattler(id)

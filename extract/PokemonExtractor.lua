@@ -1,46 +1,14 @@
 local V=...
 local HSD,FSYS,Dex,PKXMetadata=V.HSD,V.FSYS,V.ColosseumDex,V.PKXMetadata
+local PosePack=V.PosePack
 local Persist,GeneratedAssets=V.PayloadPreserver,V.GeneratedAssets
 local P={revision=39}
 function P.installGeneratedAssets(assets) GeneratedAssets=assets;return true end
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 local MORPH_SLOTS=12
 local STRIDE=44
 local checkpoint
 local MAX_CLIP_PROBE=8
-
-
-
-
-
-
-
-
-
-
-
-
 
 local POSE_COHERENCE_MAX=0.16
 
@@ -50,18 +18,13 @@ if type(x)~="number" or x~=x or x==math.huge or x==-math.huge then return "0" en
 return ("%.6g"):format(x)
 end
 local function safe(v) return (tostring(v or ""):gsub("[%c\r\n]","?")) end
+local textureSignatures=setmetatable({},{__mode="k"})
 local function signature(tex)
 if not tex then return "none" end
-
-
-
-return table.concat({tex.w,tex.h,tex.format,tex.rgba},":")
+local value=textureSignatures[tex]
+if not value then value=table.concat({tex.w,tex.h,tex.format,tex.rgba},":");textureSignatures[tex]=value end
+return value
 end
-
-
-
-
-
 
 local function measure(model,targetHeight)
 local mn,mx=model.bounds.min,model.bounds.max
@@ -81,8 +44,6 @@ end
 end
 end
 
-
-
 for _,j in ipairs(model.jointPositions or {}) do
 j[1]=((tonumber(j[1]) or 0)-t.cx)*t.s
 j[2]=((tonumber(j[2]) or 0)-t.cy)*t.s
@@ -92,11 +53,6 @@ model.bounds={min=nmin,max=nmax,center={(nmin[1]+nmax[1])/2,(nmin[2]+nmax[2])/2,
 return model
 end
 
-
-
-
-
-
 local function retailWazaOwnerBound(base,metadata,transform)
 if not (HSD and type(HSD.extractRetailModelBoundFromModel)=="function") then
 return nil,"retail-bound extractor unavailable"
@@ -104,8 +60,6 @@ end
 if type(base)~="table" or base.semanticRootsOnly~=true then
 return nil,"retail-bound body lacks semantic-root provenance"
 end
-
-
 
 if tonumber(base.semanticRootCount)~=1 then
 return nil,"retail-bound Pokemon resource root is ambiguous"
@@ -137,36 +91,32 @@ sourceToCache={s=t.s,cx=t.cx,cy=t.cy,cz=t.cz,exact=true},
 }
 end
 
-
-
-
-
 local function topologyMatches(base,sample)
 if not (base and sample) then return false end
 local bg,sg=base.groups or {},sample.groups or {}
 if #bg~=#sg then return false end
-for i=1,#bg do
-if #(bg[i].vertices or {})~=#(sg[i].vertices or {}) then return false end
-end
+for i=1,#bg do if bg[i].n~=sg[i].n or #bg[i].x~=#sg[i].x then return false end end
 return true
 end
 
-
-
-
 local function motionRatio(base,sample,height)
 if not topologyMatches(base,sample) then return nil end
-local H=math.max(.001,height or 1)
+local H=math.max(1e-6,height or 1)
 local sum,n=0,0
 for gi,g in ipairs(base.groups) do
-local sgv=sample.groups[gi].vertices
-for vi,v in ipairs(g.vertices) do
-local o=sgv[vi]
-local dx=(o[1] or 0)-(v[1] or 0)
-local dy=(o[2] or 0)-(v[2] or 0)
-local dz=(o[3] or 0)-(v[3] or 0)
-sum=sum+dx*dx+dy*dy+dz*dz;n=n+1
+local uses=g.uses
+if not uses then
+uses={};for i=1,#g.x do uses[i]=0 end
+for i=1,g.n do local p=g.pi[i];uses[p]=uses[p]+1 end
+g.uses=uses
 end
+local s=sample.groups[gi]
+local x,y,z,sx,sy,sz=g.x,g.y,g.z,s.x,s.y,s.z
+for i=1,#x do
+local dx,dy,dz=sx[i]-x[i],sy[i]-y[i],sz[i]-z[i]
+sum=sum+(dx*dx+dy*dy+dz*dz)*uses[i]
+end
+n=n+g.n
 end
 if n<12 then return nil end
 return math.sqrt(sum/n)/H
@@ -191,14 +141,6 @@ if dx<0 or dy<0 or dz<0 then return nil end
 return {(min[1]+max[1])*.5,(min[2]+max[2])*.5,(min[3]+max[3])*.5},math.sqrt(dx*dx+dy*dy+dz*dz)
 end
 
-
-
-
-
-
-
-
-
 local REACTION_SLOT={damage=true,damageHeavy=true,faint=true}
 local ACTION_DRIFT_MAX={idle=1.25,extra1=3.5,extra2=3.5,extra3=3.5,extra4=3.5,
 specialA=2.25,specialB=2.25,specialC=2.25,
@@ -214,9 +156,6 @@ if ss>ts*7.0 then return false,("exploded span %.4f vs %.4f"):format(ss,ts) end
 local dx,dy,dz=sc[1]-tc[1],sc[2]-tc[2],sc[3]-tc[3]
 local centerDistance=math.sqrt(dx*dx+dy*dy+dz*dz)/H
 if REACTION_SLOT[label] then
-
-
-
 
 if centerDistance>6.0 then
 return false,("reaction center displaced %.3f model heights"):format(centerDistance)
@@ -256,58 +195,38 @@ tostring(g.renderFlags or 0),
 },"|")
 end
 
-
-
-
-
-
-
-local function mergeGroups(model)
-local map,out={},{}
-for _,g in ipairs(model.groups) do
-local key=materialSignature(g)
-local dst=map[key]
-if not dst then
-dst={
-vertices={},texture=g.texture,
-alpha=g.alpha,xlu=g.xlu,noz=g.noz,
+local function copyGroupShell(g)
+return {
+texture=g.texture,alpha=g.alpha,xlu=g.xlu,noz=g.noz,
 diffuse=g.diffuse,ambient=g.ambient,specular=g.specular,shininess=g.shininess,
 renderFlags=g.renderFlags,shadow=g.shadow,effect=g.effect,
 useConstant=g.useConstant,useVertexColor=g.useVertexColor,
 useDiffuseLighting=g.useDiffuseLighting,textureSlot=g.textureSlot,
 sourceTextureAnimation=g.sourceTextureAnimation,sourceDobj=g.sourceDobj,
+sources={},vertexCount=0,
 }
-map[key]=dst;out[#out+1]=dst
 end
-for _,v in ipairs(g.vertices) do dst.vertices[#dst.vertices+1]=v end
+local function materialPlan(model)
+local map,out={},{}
+for gi,g in ipairs(model.groups) do
+local key=materialSignature(g)
+local dst=map[key]
+if not dst then dst=copyGroupShell(g);map[key]=dst;out[#out+1]=dst end
+dst.sources[#dst.sources+1]=PosePack.source(gi,g.vertices)
+dst.vertexCount=dst.vertexCount+#g.vertices
 end
-model.groups=out
-return model
+return out
 end
-
-
-
-
-
-
-
-
 
 local DECODE={
 textures=true,sourceTextureState=true,sourceTextureAnimation=true,maxRoots=64,maxVertices=200000,
 maxDisplayOps=600000,maxJobjs=8192,maxDobjs=24576,maxPobjs=49152,
 maxSceneRoots=64,
 
-
-
-
 semanticRootsOnly=true,
-
-
 
 skipShadowMaterials=true,
 }
-
 
 local MAIN={}
 local extractionContexts=setmetatable({}, {__mode="k"})
@@ -333,24 +252,11 @@ if clip~=nil then o.nativePose={clip=clip,frame=frame or 0} end
 return o
 end
 
-
-
-
-
-
-
-
-
-
-
-
 local function decodeBest(blob,clip,frame,withTextures,trail,label,mode)
 mode=mode or "auto"
 local opts=decodeOpts(clip,frame,withTextures)
 
 checkpoint("Decoding source pose")
-
-
 
 local scene,single,singleErr
 local function readScene()
@@ -369,33 +275,6 @@ end
 checkpoint()
 local sv=scene and tonumber(scene.vertexCount) or 0
 local nv=single and tonumber(single.vertexCount) or 0
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 local DUPLICATION_FACTOR=1.9
 local chosen,path
@@ -428,11 +307,6 @@ if chosen then return chosen,path,tonumber(chosen.vertexCount) or 0 end
 return nil,nil,0,singleErr
 end
 
-
-
-
-
-
 local function boundsReport(model)
 local xs,ys,zs={},{},{}
 for _,g in ipairs(model.groups or {}) do
@@ -442,8 +316,6 @@ end
 end
 if #ys<8 then return nil end
 table.sort(xs);table.sort(ys);table.sort(zs)
-
-
 
 local function trimmed(t)
 local n=#t
@@ -463,36 +335,48 @@ count=#ys,
 }
 end
 
-
-
+local function poseMatchesRows(model,pose)
+if #model.groups~=#pose.groups then return false end
+for gi,g in ipairs(model.groups) do
+local s=pose.groups[gi]
+if s.n~=#g.vertices then return false end
+for vi=1,s.n,7 do
+local v,p=g.vertices[vi],s.pi[vi]
+if not (math.abs(v[1]-s.x[p])<1e-4 and math.abs(v[2]-s.y[p])<1e-4 and math.abs(v[3]-s.z[p])<1e-4) then return false end
+end
+end
+return true
+end
+local function poseSource(blob,model,mode)
+local sampler=type(HSD.poseSampler)=="function" and HSD.poseSampler(model) or nil
+return function(clip,frame,transform)
+checkpoint("Decoding source pose")
+if sampler then return sampler.sample(clip,frame,transform) end
+local sample=decodeBest(blob,clip,frame,false,nil,nil,mode)
+if not sample then return nil end
+if transform then applyTransform(sample,transform) end
+return HSD.flatPose(sample)
+end
+end
 
 local function chooseIdleClip(blob,targetHeight,trail,mode)
 local base=decodeBest(blob,0,0,false,trail,"bind",mode)
 if not base then return nil,nil,"clip probe: bind frame did not decode" end
-
-
-local probe=HSD.extractModel(blob,decodeOpts(0,0,false))
-local clipCount=(probe and probe.stats and tonumber(probe.stats.nativeClipCount)) or 0
+local clipCount=(base.stats and tonumber(base.stats.nativeClipCount)) or 0
 trail[#trail+1]=("clips=%d"):format(clipCount)
 if clipCount<2 then
 
 return 0,clipCount,"only a bind clip is present"
 end
-
-
-
-
-
-
-
+local pose=poseSource(blob,base,mode)
+local bind=pose(0,0)
 local referenceVerts=tonumber(base.vertexCount) or 0
 trail[#trail+1]=("bind-pose reference vertices=%d"):format(referenceVerts)
 
 local bestClip,bestScore,bestRatio=nil,1e30,nil
 local limit=math.min(clipCount-1,MAX_CLIP_PROBE)
 for clip=1,limit do
-local a=decodeBest(blob,clip,0,false,nil,nil,mode)
-local b=decodeBest(blob,clip,12,false,nil,nil,mode)
+local a,b=pose(clip,0),pose(clip,12)
 local av=a and tonumber(a.vertexCount) or 0
 if referenceVerts>0 and av<referenceVerts*0.995 then
 trail[#trail+1]=("clip %d REJECTED: %d verts vs %d at bind (%.1f%% lost)")
@@ -500,18 +384,9 @@ trail[#trail+1]=("clip %d REJECTED: %d verts vs %d at bind (%.1f%% lost)")
 a=nil
 end
 if a and b then
-local t=measure(a,targetHeight)
-applyTransform(a,t);applyTransform(b,t)
-local r=motionRatio(a,b,targetHeight)
-
-
-
-local bindCopy=decodeBest(blob,0,0,false,nil,nil,mode)
-local drift=nil
-if bindCopy then
-applyTransform(bindCopy,t)
-drift=motionRatio(bindCopy,a,targetHeight)
-end
+local height=targetHeight/measure(a,targetHeight).s
+local r=motionRatio(a,b,height)
+local drift=bind and motionRatio(bind,a,height) or nil
 if drift and drift>POSE_COHERENCE_MAX then
 trail[#trail+1]=("clip %d REJECTED: drifts %.3f from bind (max %.2f). "
 .."Joint sampling is displacing geometry, not animating it.")
@@ -519,7 +394,6 @@ trail[#trail+1]=("clip %d REJECTED: drifts %.3f from bind (max %.2f). "
 elseif r then
 trail[#trail+1]=("clip %d motion=%.5f drift=%s")
 :format(clip,r,drift and ("%.4f"):format(drift) or "?")
-
 
 if r>=.0015 then
 local score=math.abs(r-.030)
@@ -539,41 +413,28 @@ trail[#trail+1]=("selected clip %d motion=%.5f"):format(bestClip,bestRatio or 0)
 return bestClip,clipCount,nil
 end
 
+local function packPoses(pack,plan,poses)
+local page={groups={},floor=PosePack.floor(poses,MORPH_SLOTS)}
+for mi,material in ipairs(plan) do
+local bytes,count,indices=PosePack.group(material.sources,poses,MORPH_SLOTS,HSD,checkpoint)
+page.groups[mi]={offset=PosePack.append(pack,bytes),rawBytes=#bytes,vertexCount=count,indexCount=indices}
+end
+page.joints=PosePack.joints(pack,poses,MORPH_SLOTS)
+return page
+end
 
-
-
-
-local function attachFrames(blob,base,clip,transform,targetHeight,spacing,trail,decodeMode,actionLabel)
+local function attachFrames(pose,poses,template,clip,transform,spacing,trail,actionLabel)
 local attached=0
 local validSlots={}
-base.jointFrames=base.jointFrames or {}
 for slot=1,MORPH_SLOTS do
 local frame=slot*spacing
-local sample=decodeBest(blob,clip,frame,false,nil,nil,decodeMode)
-if sample then applyTransform(sample,transform) end
+local sample=pose(clip,frame,transform)
 local usable,reason
 if sample then
-if actionLabel then usable,reason=actionPoseUsable(base,sample,actionLabel)
-else usable=topologyMatches(base,sample);reason=usable and nil or "topology mismatch" end
+if actionLabel then usable,reason=actionPoseUsable(template,sample,actionLabel)
+else usable=topologyMatches(template,sample);reason=usable and nil or "topology mismatch" end
 else reason="frame did not decode" end
-for gi,g in ipairs(base.groups) do
-local sv=usable and sample.groups[gi].vertices or nil
-for vi,v in ipairs(g.vertices) do
-local o=sv and sv[vi] or v
-
-
-
-local at=5+slot*3
-v[at+1]=o[1];v[at+2]=o[2];v[at+3]=o[3]
-end
-end
-
-
-
-local joints=(usable and sample and sample.jointPositions) or base.jointPositions or {}
-local jf={}
-for ji,j in ipairs(joints) do jf[ji]={j[1] or 0,j[2] or 0,j[3] or 0} end
-base.jointFrames[slot]=jf
+poses[slot]=usable and sample or nil
 validSlots[slot]=usable and true or false
 if usable then
 attached=attached+1
@@ -585,32 +446,9 @@ end
 return attached,validSlots
 end
 
-
-
-
-
-
-
-
-local function copyGroupShell(g)
-return {
-vertices={},texture=g.texture,alpha=g.alpha,xlu=g.xlu,noz=g.noz,
-diffuse=g.diffuse,ambient=g.ambient,specular=g.specular,shininess=g.shininess,
-renderFlags=g.renderFlags,shadow=g.shadow,effect=g.effect,
-useConstant=g.useConstant,useVertexColor=g.useVertexColor,
-useDiffuseLighting=g.useDiffuseLighting,textureSlot=g.textureSlot,
-sourceTextureAnimation=g.sourceTextureAnimation,sourceDobj=g.sourceDobj,
-}
-end
-
 local function actionSpacing(duration,endFrame)
 duration=tonumber(duration) or 0
 endFrame=tonumber(endFrame)
-
-
-
-
-
 
 if endFrame and endFrame>0.5 then
 return math.max(.25,endFrame/MORPH_SLOTS)
@@ -622,41 +460,22 @@ end
 return 4
 end
 
-local function buildActionModel(blob,template,clip,transform,duration,endFrame,trail,decodeMode,label)
+local function buildActionModel(pose,template,plan,clip,transform,duration,endFrame,trail,label)
 clip=tonumber(clip)
 if clip==nil or clip<0 then return nil,"no animation index" end
-local first=decodeBest(blob,clip,0,false,nil,nil,decodeMode)
+local first=pose(clip,0,transform)
 if not first then return nil,"frame 0 did not decode" end
-applyTransform(first,transform)
 local usable,poseErr=actionPoseUsable(template,first,label)
 if not usable then return nil,"frame 0 "..tostring(poseErr or "pose invalid") end
-
-local model={groups={},bounds=first.bounds,vertexCount=template.vertexCount,jointPositions=first.jointPositions}
-for gi,tg in ipairs(template.groups or {}) do
-local fg=first.groups[gi]
-local outg=copyGroupShell(tg)
-for vi,tv in ipairs(tg.vertices or {}) do
-local fv=fg.vertices[vi]
-
-
-local v={fv[1],fv[2],fv[3],tv[4] or 0,tv[5] or 0,tv[6] or 0,tv[7] or 1,tv[8] or 0}
-outg.vertices[vi]=v
-end
-model.groups[gi]=outg
-end
+local poses={[0]=first}
 local spacing=actionSpacing(duration,endFrame)
-local attached,validSlots=attachFrames(blob,model,clip,transform,nil,spacing,trail,decodeMode,label)
+local attached,validSlots=attachFrames(pose,poses,first,clip,transform,spacing,trail,label)
 if attached<1 then return nil,"no authored target frames decoded" end
-return model,nil,spacing,attached,validSlots
+local pack=PosePack.new()
+local page=packPoses(pack,plan,poses)
+page.validSlots=validSlots;page.pack=pack
+return page,nil,spacing,attached
 end
-
-
-
-
-
-
-
-
 
 local function denseReactionIntervals(label,duration,endFrame)
 if label=="idle" then return MORPH_SLOTS end
@@ -666,70 +485,42 @@ local seconds=math.max(.05,tonumber(duration) or 0)
 sourceIntervals=math.max(1,math.floor(seconds*30+.5)-1)
 end
 
-
-
-
 return math.max(MORPH_SLOTS,math.min(144,sourceIntervals))
 end
 
-local function buildActionPage(blob,template,clip,transform,spacing,startInterval,slotCount,trail,decodeMode,label)
-local baseFrame=startInterval*spacing
-local first=decodeBest(blob,clip,baseFrame,false,nil,nil,decodeMode)
+local function buildActionPage(pose,template,plan,pack,clip,transform,spacing,startInterval,slotCount,trail,label,previous)
+local first=previous
+if not first then
+first=pose(clip,startInterval*spacing,transform)
 if not first then return nil,"page base frame did not decode" end
-applyTransform(first,transform)
 local usable,poseErr=actionPoseUsable(template,first,label)
 if not usable then return nil,"page base "..tostring(poseErr or "pose invalid") end
-
-local model={groups={},bounds=first.bounds,vertexCount=template.vertexCount,
-jointPositions=first.jointPositions,jointFrames={}}
-for gi,tg in ipairs(template.groups or {}) do
-local fg=first.groups[gi]
-local outg=copyGroupShell(tg)
-for vi,tv in ipairs(tg.vertices or {}) do
-local fv=fg.vertices[vi]
-outg.vertices[vi]={fv[1],fv[2],fv[3],tv[4] or 0,tv[5] or 0,tv[6] or 0,tv[7] or 1,tv[8] or 0}
 end
-model.groups[gi]=outg
-end
-
+local poses={[0]=first}
 local validSlots={}
 local attached=0
 for slot=1,MORPH_SLOTS do
-local usableSlot=slot<=slotCount
-local frame=(startInterval+math.min(slot,slotCount))*spacing
-local sample=usableSlot and decodeBest(blob,clip,frame,false,nil,nil,decodeMode) or nil
-if sample then applyTransform(sample,transform) end
 local ok,reason=false,nil
+if slot<=slotCount then
+local frame=(startInterval+slot)*spacing
+local sample=pose(clip,frame,transform)
 if sample then ok,reason=actionPoseUsable(template,sample,label)
-elseif usableSlot then reason="frame did not decode" end
-for gi,g in ipairs(model.groups or {}) do
-local sv=ok and sample.groups[gi].vertices or nil
-for vi,v in ipairs(g.vertices or {}) do
-local o=sv and sv[vi] or v
-local at=5+slot*3
-v[at+1]=o[1];v[at+2]=o[2];v[at+3]=o[3]
-end
-end
-local joints=(ok and sample and sample.jointPositions) or model.jointPositions or {}
-local jf={}
-for ji,j in ipairs(joints) do jf[ji]={j[1] or 0,j[2] or 0,j[3] or 0} end
-model.jointFrames[slot]=jf
-validSlots[slot]=ok and true or false
-if ok then attached=attached+1
-elseif usableSlot then
+else reason="frame did not decode" end
+if ok then poses[slot]=sample;attached=attached+1
+else
 trail[#trail+1]=("native %s dense frame %.3f unusable (%s); page slot %d bridges")
 :format(label,frame,tostring(reason or "invalid pose"),slot)
 end
 end
+validSlots[slot]=ok and true or false
+end
 if attached<1 then return nil,"dense page has no authored target frames" end
-return {
-model=model,morphFrames=slotCount,validSlots=validSlots,
-startInterval=startInterval,endInterval=startInterval+slotCount,
-attached=attached,
-}
+local page=packPoses(pack,plan,poses)
+page.morphFrames=slotCount;page.validSlots=validSlots;page.attached=attached
+return page,nil,slotCount==MORPH_SLOTS and poses[MORPH_SLOTS] or nil
 end
 
-local function buildActionPages(blob,template,clip,transform,duration,endFrame,trail,decodeMode,label)
+local function buildActionPages(pose,template,plan,clip,transform,duration,endFrame,trail,label)
 local intervals=denseReactionIntervals(label,duration,endFrame)
 if intervals<=MORPH_SLOTS then return nil end
 local finalFrame=tonumber(endFrame)
@@ -738,9 +529,12 @@ local spacing=math.max(.25,finalFrame/intervals)
 local pages={}
 local start=0
 local validTotal=0
+local pack=PosePack.new()
+local last
 while start<intervals do
 local count=math.min(MORPH_SLOTS,intervals-start)
-local page,err=buildActionPage(blob,template,clip,transform,spacing,start,count,trail,decodeMode,label)
+local page,err
+page,err,last=buildActionPage(pose,template,plan,pack,clip,transform,spacing,start,count,trail,label,last)
 if not page then return nil,err end
 page.startPhase=start/intervals
 page.endPhase=(start+count)/intervals
@@ -748,22 +542,16 @@ pages[#pages+1]=page
 validTotal=validTotal+(page.attached or 0)
 start=start+count
 end
+pages.pack=pack
 return pages,nil,spacing,intervals,validTotal
 end
 
-local function extractActionBanks(blob,template,transform,metadata,clipCount,trail,decodeMode,wantedActions)
+local function extractActionBanks(pose,base,template,plan,transform,metadata,clipCount,trail,wantedActions)
 local actions={}
 if not (metadata and type(metadata.slots)=="table") then
 trail[#trail+1]="PKX action banks: metadata unavailable; retaining legacy single-clip fallback"
 return actions
 end
-
-
-
-
-
-
-
 
 local semanticOrder={
 {"idle",{"idle"}},
@@ -803,7 +591,7 @@ local slot,clip,duration=slotInfo(sourceKey)
 if slot then
 local clipInfo=nil
 if HSD and type(HSD.nativeAnimationInfo)=="function" then
-local okInfo,value=pcall(HSD.nativeAnimationInfo,template,clip)
+local okInfo,value=pcall(HSD.nativeAnimationInfo,base,clip)
 if okInfo and type(value)=="table" then clipInfo=value end
 end
 local endFrame=clipInfo and tonumber(clipInfo.endFrame) or nil
@@ -817,7 +605,7 @@ end
 
 if not failedClip[clip] then
 local pages,pageErr,pageSpacing,pageIntervals,pageValid=
-buildActionPages(blob,template,clip,transform,duration,endFrame,trail,decodeMode,requestKey)
+buildActionPages(pose,template,plan,clip,transform,duration,endFrame,trail,requestKey)
 if pages then
 ownerByClip[clip]=requestKey
 actions[requestKey]={pages=pages,clip=clip,duration=duration,frameSpacing=pageSpacing,sourceEndFrame=endFrame,
@@ -827,12 +615,12 @@ trail[#trail+1]=("native %-11s -> clip %d (source %s) dense=%d intervals / %d pa
 return true
 end
 
-local model,err,spacing,attached,validSlots=
-buildActionModel(blob,template,clip,transform,duration,endFrame,trail,decodeMode,requestKey)
-if model then
+local page,err,spacing,attached=
+buildActionModel(pose,template,plan,clip,transform,duration,endFrame,trail,requestKey)
+if page then
 ownerByClip[clip]=requestKey
-actions[requestKey]={model=model,clip=clip,duration=duration,frameSpacing=spacing,sourceEndFrame=endFrame,
-morphFrames=MORPH_SLOTS,validMorphFrames=attached,validSlots=validSlots}
+actions[requestKey]={page=page,clip=clip,duration=duration,frameSpacing=spacing,sourceEndFrame=endFrame,
+morphFrames=MORPH_SLOTS,validMorphFrames=attached}
 trail[#trail+1]=("native %-11s -> clip %d (source %s) %d/%d valid targets playback=%d spacing=%.3f duration=%.3fs")
 :format(requestKey,clip,sourceKey,attached,MORPH_SLOTS,MORPH_SLOTS,spacing,duration)
 return true
@@ -857,19 +645,8 @@ end
 return actions
 end
 
-local function jointLua(joints)
-local out={"{"}
-for _,j in ipairs(joints or {}) do
-out[#out+1]="{"..num(j[1] or 0)..","..num(j[2] or 0)..","..num(j[3] or 0).."},"
-end
-out[#out+1]="}"
-return table.concat(out)
-end
-local function jointFramesLua(frames)
-local out={"{"}
-for slot=1,MORPH_SLOTS do out[#out+1]=jointLua(frames and frames[slot] or {}).."," end
-out[#out+1]="}"
-return table.concat(out)
+local function jointBlockLua(joints)
+return joints and "{offset="..joints.offset..",count="..joints.count.."}" or "nil"
 end
 local function validSlotsLua(slots)
 local out={"{"}
@@ -877,114 +654,6 @@ for slot=1,MORPH_SLOTS do out[#out+1]=(slots and slots[slot] and "true" or "fals
 out[#out+1]="}"
 return table.concat(out)
 end
-
-
-
-
-
-
-
-
-local function normalizedVertexRow(v)
-local row={v[1],v[2],v[3],v[4] or 0,v[5] or 0,v[6] or 0,v[7] or 1,v[8] or 0}
-for slot=1,MORPH_SLOTS do
-local at=5+slot*3
-row[#row+1]=v[at+1] or v[1]
-row[#row+1]=v[at+2] or v[2]
-row[#row+1]=v[at+3] or v[3]
-end
-return row
-end
-
-
-
-
-local function packedVerticesLua(vertices)
-
-
-
-local chunks,parts={},{}
-local n,rows=0,0
-for vi,v in ipairs(vertices or {}) do
-local row=normalizedVertexRow(v)
-if vi>1 then n=n+1;parts[n]="\n" end
-for i=1,STRIDE do
-if i>1 then n=n+1;parts[n]="," end
-n=n+1;parts[n]=num(row[i])
-end
-rows=rows+1
-if rows==64 then
-chunks[#chunks+1]=table.concat(parts,"",1,n);n=0;rows=0
-if checkpoint then checkpoint("Writing source vertex cache") end
-end
-end
-if n>0 then chunks[#chunks+1]=table.concat(parts,"",1,n) end
-if checkpoint then checkpoint() end
-return q(table.concat(chunks))
-end
-
-local unpackArgs=table.unpack or unpack
-
-
-
-local RUNTIME_PACK_BATCH=64
-local RUNTIME_PACK_SCALAR_LIMIT=192
-local runtimePackFFI
-do
-local ok,ffi=pcall(require,"ffi")
-if ok and ffi.sizeof("float")==4 then runtimePackFFI=ffi end
-end
-local function runtimeVerticesBytes(vertices)
-local lovePack=love and love.data and type(love.data.pack)=="function" and love.data.pack or nil
-local luaPack=type(string.pack)=="function" and string.pack or nil
-if not lovePack and not luaPack and not runtimePackFFI then return nil end
-vertices=vertices or {}
-local count=#vertices
-if count==0 then return nil end
-if runtimePackFFI then
-
-
-
-local buffer=runtimePackFFI.new("float[?]",count*STRIDE)
-local offset=0
-for vi,v in ipairs(vertices) do
-for j=1,STRIDE do
-local value=v[j]
-if j<=8 then
-if j>=4 and value==nil then value=j==7 and 1 or 0 end
-elseif value==nil then value=v[(j-9)%3+1] end
-buffer[offset]=value;offset=offset+1
-end
-if checkpoint and vi%128==0 then checkpoint("Packing model cache") end
-end
-return runtimePackFFI.string(buffer,count*STRIDE*4)
-end
-local rowFmt=string.rep("f",STRIDE)
-local rowsPerBatch=math.max(1,math.min(RUNTIME_PACK_BATCH,math.floor(RUNTIME_PACK_SCALAR_LIMIT/STRIDE)))
-local batchFmt=string.rep(rowFmt,rowsPerBatch)
-local buf={}
-local chunks,chunkCount={},0
-local i=1
-while i<=count do
-local take=count-i+1;if take>rowsPerBatch then take=rowsPerBatch end
-local k=0
-for r=i,i+take-1 do
-local row=normalizedVertexRow(vertices[r])
-for j=1,STRIDE do k=k+1;buf[k]=row[j] end
-end
-local fmt=take==rowsPerBatch and batchFmt or string.rep(rowFmt,take)
-local ok,bytes
-if lovePack then ok,bytes=pcall(lovePack,"string",fmt,unpackArgs(buf,1,k)) end
-if (not ok or type(bytes)~="string") and luaPack then ok,bytes=pcall(luaPack,"<"..fmt,unpackArgs(buf,1,k)) end
-if not ok or type(bytes)~="string" then return nil end
-chunkCount=chunkCount+1;chunks[chunkCount]=bytes
-i=i+take
-if checkpoint then checkpoint("Packing model cache") end
-end
-return table.concat(chunks,"",1,chunkCount)
-end
-
-
 
 local ACTION_ORDER={
 "idle","specialA","physicalA","physicalB","physicalC","physicalD","specialB","physicalE",
@@ -1008,8 +677,6 @@ elseif ref and ref.path then out[#out+1]=",path="..q(ref.path) end
 out[#out+1]="}\n"
 return table.concat(out)
 end
-
-
 
 local function metadataCacheLua(metadata)
 if type(metadata)~="table" then return nil end
@@ -1073,7 +740,7 @@ local out={"{"}
 for _,k in ipairs(keys) do out[#out+1]="["..materialTableLua(k).."]="..materialTableLua(value[k]).."," end
 out[#out+1]="}";return table.concat(out)
 end
-local function cacheLua(stem,dex,model,texturePaths,clip,clipCount,frameSpacing,attached,sourceName,decodeMode,actionRefs,runtimeBins,runtimeStamp,actionProfile)
+local function cacheLua(stem,dex,model,texturePaths,clip,clipCount,frameSpacing,attached,sourceName,decodeMode,actionRefs,body,runtimeStamp,actionProfile)
 local b=model.bounds
 local rb=model.__cbeRetailWazaOwnerBound
 local function vec3(v)return "{"..num(v and v[1])..","..num(v and v[2])..","..num(v and v[3]).."}" end
@@ -1139,16 +806,15 @@ local out={
 "bounds={min={",num(b.min[1]),",",num(b.min[2]),",",num(b.min[3]),
 "},max={",num(b.max[1]),",",num(b.max[2]),",",num(b.max[3]),
 "},center={",num(b.center[1]),",",num(b.center[2]),",",num(b.center[3]),"}},\n",
-"jointPositions=",jointLua(model.jointPositions),",jointFrames=",jointFramesLua(model.jointFrames),",\n",
+"joints=",jointBlockLua(body.page.joints),",\n",
+"bodyPack={path=",q(body.path),",compression=",q(body.compression),",rawBytes=",tostring(body.rawBytes),",storedBytes=",tostring(body.storedBytes),"},\n",
 "groups={\n",
 }
-if runtimeBins then
 table.insert(out,3,"runtimeMeshVersion=1,stamp="..q(runtimeStamp or "")..",\n")
-end
 for gi,g in ipairs(model.groups) do
 out[#out+1]="{material="..q("pkx_group_"..gi)
 local tp=texturePaths[gi]
-if tp then out[#out+1]=",texture={path="..q(tp.path)..",w="..tp.w..",h="..tp.h..",wrapS="..tostring(tp.wrapS or 0)..",wrapT="..tostring(tp.wrapT or 0).."}" end
+if tp then out[#out+1]=",texture={path="..q(tp.path)..",w="..tp.w..",h="..tp.h..",wrapS="..tostring(tp.wrapS or 0)..",wrapT="..tostring(tp.wrapT or 0)..",offset="..tp.offset.."}" end
 local d=g.diffuse or {1,1,1}
 local a=g.ambient or {1,1,1}
 local sp=g.specular or {0,0,0}
@@ -1173,11 +839,9 @@ out[#out+1]=",textureTexgen="..tostring(sourceTexture and tonumber(sourceTexture
 if coordMode==1 and HSD and type(HSD.reflectionTextureMatrix)=="function" then
 out[#out+1]=",reflectionTexMtx="..mat4Lua(HSD.reflectionTextureMatrix(sourceTexture))
 end
-if runtimeBins and runtimeBins[gi] then
-out[#out+1]=",vertexStride="..tostring(STRIDE)..",runtimeBin="..q(runtimeBins[gi]).."},\n"
-else
-out[#out+1]=",vertexStride="..tostring(STRIDE)..",verticesPacked="..packedVerticesLua(g.vertices).."},\n"
-end
+local range=body.page.groups[gi]
+out[#out+1]=",vertexStride="..tostring(STRIDE)..",vertexCount="..range.vertexCount..",indexCount="..range.indexCount
+..",runtimeOffset="..range.offset..",runtimeBytes="..range.rawBytes.."},\n"
 end
 out[#out+1]="},\nactions={\n"
 for _,key in ipairs(ACTION_ORDER) do
@@ -1199,8 +863,6 @@ local _,why=Persist.preserve(mod,"pokemon",path,data)
 assert(why==nil,why)
 end
 
-
-
 local ok,err
 if GeneratedAssets and type(GeneratedAssets.write)=="function" then
 ok,err=GeneratedAssets.write(path,data)
@@ -1209,32 +871,8 @@ assert(ok,err or ("cache write failed: "..path))
 if generated then generated[#generated+1]=path end
 end
 
-
-
-
-
-
-
-
-
 local ACTION_PACK_VERSION=1
 local ACTION_PACK_GUARD_VERSION=3
-local function floorSlotsForGroups(groups)
-local out={}
-for slot=0,MORPH_SLOTS do out[slot+1]=math.huge end
-for _,g in ipairs(groups or {}) do
-for vi,v in ipairs(g.vertices or {}) do
-if checkpoint and vi%128==0 then checkpoint("Measuring animation floor") end
-for slot=0,MORPH_SLOTS do
-local at=(slot==0) and 1 or (9+(slot-1)*3)
-local y=tonumber(v[at+1] or v[2])
-if y and y<out[slot+1] then out[slot+1]=y end
-end
-end
-end
-for i=1,#out do if out[i]==math.huge then out[i]=0 end end
-return out
-end
 local function numberListLua(values)
 local out={"{"}
 for i=1,#(values or {}) do out[#out+1]=num(values[i]);out[#out+1]="," end
@@ -1243,20 +881,8 @@ end
 local function actionPackTag(key)
 return tostring(key or "action"):gsub("[^%w_%-]","_")
 end
-local function compressActionBytes(bytes)
-if love and love.data and type(love.data.compress)=="function" then
-
-
-local ok,value=pcall(love.data.compress,"string","zlib",bytes,3)
-if ok and type(value)=="string" and #value<#bytes then return value,"zlib" end
-end
-return bytes,"raw"
-end
 local function packedGroupLua(g)
-return "{binaryPath="..q(g.binaryPath)..",compression="..q(g.compression)
-..",bundleRawBytes="..tostring(g.bundleRawBytes or 0)..",bundleStoredBytes="..tostring(g.bundleStoredBytes or 0)
-..",offset="..tostring(g.offset or 0)..",rawBytes="..tostring(g.rawBytes or 0)
-..",vertexCount="..tostring(g.vertexCount or 0)..",vertexStride="..tostring(g.vertexStride or STRIDE).."}"
+return "g("..g.offset..","..g.rawBytes..","..g.vertexCount..","..g.indexCount..")"
 end
 local function packedGroupsLua(groups,floorSlots)
 local out={"{_packedActionVersion="..ACTION_PACK_VERSION..",_poseGuardVersion="..ACTION_PACK_GUARD_VERSION
@@ -1265,206 +891,41 @@ for _,g in ipairs(groups or {}) do out[#out+1]=packedGroupLua(g).."," end
 out[#out+1]="}";return table.concat(out)
 end
 local function actionPackedPayloadLua(mod,cacheRoot,key,a,generated,written)
-
-
-
-
-local chunks,offset={},0
-local function packGroups(sourceGroups)
-local packed={}
-for _,g in ipairs(sourceGroups or {}) do
-local raw=runtimeVerticesBytes(g.vertices)
-if type(raw)~="string" then return nil,"float32 action pack unavailable" end
-packed[#packed+1]={offset=offset,rawBytes=#raw,vertexCount=#(g.vertices or {}),vertexStride=STRIDE}
-chunks[#chunks+1]=raw;offset=offset+#raw
-end
-return packed
-end
-local pagePacked=nil
-local singlePacked=nil
-if a.pages then
-pagePacked={}
-for pi,page in ipairs(a.pages or {}) do
-local packed,why=packGroups(page.model and page.model.groups)
-if not packed then return nil,why end
-pagePacked[pi]=packed
-end
-else
-singlePacked=select(1,packGroups(a.model and a.model.groups))
-if not singlePacked then return nil,"float32 action pack unavailable" end
-end
-if offset<=0 then return nil,"compact action has no geometry" end
-local raw=table.concat(chunks)
-local body,compression=compressActionBytes(raw)
-local ext=compression=="zlib" and ".f32z" or ".f32"
-local path=cacheRoot.."/actions/packed_v1/"..actionPackTag(key)..ext
+local pack=a.pages and a.pages.pack or a.page and a.page.pack
+if not pack or pack.size<=0 then return nil,"compact action has no geometry" end
+local raw=PosePack.bytes(pack);pack.chunks={}
+local body,compression=PosePack.compress(raw)
+local path=cacheRoot.."/actions/packed_v1/"..actionPackTag(key)..(compression=="raw" and ".f32" or ".f32z")
 write(mod,path,body,generated);written[#written+1]=path
-local function attach(groups)
-for _,g in ipairs(groups or {}) do
-g.binaryPath=path;g.compression=compression;g.bundleRawBytes=#raw;g.bundleStoredBytes=#body
+local function pageLua(page)
+return ",validSlots="..validSlotsLua(page.validSlots)
+..",joints="..jointBlockLua(page.joints)
+..",groups="..packedGroupsLua(page.groups,page.floor)
 end
-return groups
-end
-local out={"-- Compact canonical native Pokemon action bank.\nreturn {packedActionVersion="..ACTION_PACK_VERSION
+local out={"-- Compact canonical native Pokemon action bank.\nlocal function g(o,b,n,i) return {binaryPath="..q(path)
+..",compression="..q(compression)..",bundleRawBytes="..#raw..",bundleStoredBytes="..#body
+..",offset=o,rawBytes=b,vertexCount=n,indexCount=i,vertexStride="..STRIDE.."} end\nreturn {packedActionVersion="..ACTION_PACK_VERSION
 ..",poseGuardVersion="..ACTION_PACK_GUARD_VERSION..",clip="..tostring(a.clip or -1)
 ..",duration="..num(a.duration or 0)}
 if a.pages then
 out[#out+1]=",dense=true,frameSpacing="..tostring(a.frameSpacing or 1)
 ..",totalIntervals="..tostring(a.totalIntervals or 0)..",pages={\n"
-for pi,page in ipairs(a.pages or {}) do
-local packed=attach(pagePacked[pi])
-out[#out+1]="{startPhase="..num(page.startPhase or 0)..",endPhase="..num(page.endPhase or 1)
-..",morphFrames="..tostring(page.morphFrames or 0)
-..",validSlots="..validSlotsLua(page.validSlots)
-..",jointPositions="..jointLua(page.model and page.model.jointPositions)
-..",jointFrames="..jointFramesLua(page.model and page.model.jointFrames)
-..",groups="..packedGroupsLua(packed,floorSlotsForGroups(page.model and page.model.groups)).."},\n"
-end
-out[#out+1]="}"
-else
-local packed=attach(singlePacked)
-out[#out+1]=",frameSpacing="..tostring(a.frameSpacing or 1)
-..",morphFrames="..tostring(a.morphFrames or 0)
-..",validSlots="..validSlotsLua(a.validSlots)
-..",jointPositions="..jointLua(a.model and a.model.jointPositions)
-..",jointFrames="..jointFramesLua(a.model and a.model.jointFrames)
-..",groups="..packedGroupsLua(packed,floorSlotsForGroups(a.model and a.model.groups))
-end
-out[#out+1]="}\n"
-return table.concat(out)
-end
-
-
-
-
-
-
-local REACTION_RUNTIME_DEFER={damage=true,damageHeavy=true,faint=true}
-local function eagerRuntimeActionAllowed(actionProfile,key,a)
-if REACTION_RUNTIME_DEFER[key] then return false end
-if key=="idle" then return true end
-
-
-
-return false
-end
-local function runtimeActionTag(name) return tostring(name or "action"):gsub("[^%w_%-]","_") end
-local function runtimeActionRoot(cacheRoot) return cacheRoot.."/runtime_mesh_v1" end
-local function runtimeActionManifestPath(cacheRoot,name)
-return runtimeActionRoot(cacheRoot).."/action_"..runtimeActionTag(name)..".lua"
-end
-local function runtimeActionBinPath(cacheRoot,name,i)
-return runtimeActionRoot(cacheRoot).."/action_"..runtimeActionTag(name)..("_%02d.f32"):format(tonumber(i) or 0)
-end
-local function runtimeActionFloorPath(cacheRoot,name)
-return runtimeActionRoot(cacheRoot).."/action_"..runtimeActionTag(name).."_floor.lua"
-end
-local function scalarArrayLua(values,count)
-local out={"{"}
-for i=1,count or #(values or {}) do out[#out+1]=num(values and values[i] or 0).."," end
-out[#out+1]="}"
-return table.concat(out)
-end
-local function actionFloorSlots(model)
-local mins={}
-for slot=0,MORPH_SLOTS do mins[slot+1]=math.huge end
-for _,g in ipairs((model and model.groups) or {}) do
-for _,v in ipairs(g.vertices or {}) do
-local row=normalizedVertexRow(v)
-for slot=0,MORPH_SLOTS do
-local at=(slot==0) and 1 or (9+(slot-1)*3)
-local y=tonumber(row[at+1])
-if y and y<mins[slot+1] then mins[slot+1]=y end
-end
-end
-end
-for i=1,MORPH_SLOTS+1 do if mins[i]==math.huge then mins[i]=0 end end
-return mins
-end
-local function runtimeActionManifestLua(a,stamp)
-local out={"return {runtimeMeshVersion=1,stamp="..q(stamp)
-..",clip="..tostring(tonumber(a and a.clip) or -1)
-..",duration="..num(tonumber(a and a.duration) or 0)}
-if a and a.alias then
-out[#out+1] = ",alias="..q(a.alias)
-elseif a and type(a.pages)=="table" and #a.pages>0 then
-out[#out+1] = ",frameSpacing="..num(a.frameSpacing or 1)
-..",totalIntervals="..tostring(tonumber(a.totalIntervals) or 0)..",pages={"
 for _,page in ipairs(a.pages) do
-local model=page and page.model
-out[#out+1]="{startPhase="..num(page and page.startPhase or 0)
-..",endPhase="..num(page and page.endPhase or 1)
-..",morphFrames="..tostring(tonumber(page and page.morphFrames) or 0)
-..",jointPositions="..jointLua(model and model.jointPositions)
-..",jointFrames="..jointFramesLua(model and model.jointFrames)
-..",validSlots="..validSlotsLua(page and page.validSlots)
-..",groupCount="..tostring(type(model and model.groups)=="table" and #model.groups or 0).."},"
+out[#out+1]="{startPhase="..num(page.startPhase or 0)..",endPhase="..num(page.endPhase or 1)
+..",morphFrames="..tostring(page.morphFrames or 0)..pageLua(page).."},\n"
 end
 out[#out+1]="}"
 else
-local model=a and a.model
-out[#out+1] = ",frameSpacing="..num(a and a.frameSpacing or 1)
-..",morphFrames="..tostring(tonumber(a and a.morphFrames) or 0)
-..",jointPositions="..jointLua(model and model.jointPositions)
-..",jointFrames="..jointFramesLua(model and model.jointFrames)
-..",validSlots="..validSlotsLua(a and a.validSlots)
-..",groupCount="..tostring(type(model and model.groups)=="table" and #model.groups or 0)
+out[#out+1]=",frameSpacing="..tostring(a.frameSpacing or 1)
+..",morphFrames="..tostring(a.morphFrames or 0)..pageLua(a.page)
 end
 out[#out+1]="}\n"
 return table.concat(out)
-end
-local function emitRuntimeActionSidecar(mod,cacheRoot,key,a,stamp,generated,runtimePaths,trail)
-if not (type(a)=="table" and type(stamp)=="string" and stamp~=""
-and ((love and love.data and type(love.data.pack)=="function") or type(string.pack)=="function")) then return false,"runtime pack unavailable" end
-runtimePaths=runtimePaths or {}
-if REACTION_RUNTIME_DEFER[key] and not a.alias then return false,"reaction stabilization deferred" end
-local function emit(path,data)
-local ok,err=pcall(write,mod,path,data,generated)
-if not ok then return false,tostring(err) end
-runtimePaths[#runtimePaths+1]=path
-return true
-end
-local function emitModel(tag,model)
-if not (type(model)=="table" and type(model.groups)=="table" and #model.groups>0) then return false,"action model unavailable" end
-for gi,g in ipairs(model.groups) do
-local bytes=runtimeVerticesBytes(g.vertices)
-if not bytes then return false,"action runtime pack failed" end
-local ok,why=emit(runtimeActionBinPath(cacheRoot,tag,gi),bytes);if not ok then return false,why end
-end
-local floor=actionFloorSlots(model)
-local floorLua="return {runtimeMeshVersion=1,stamp="..q(stamp)
-..",groupCount="..tostring(#model.groups)..",floorMinYSlots="..scalarArrayLua(floor,MORPH_SLOTS+1).."}\n"
-return emit(runtimeActionFloorPath(cacheRoot,tag),floorLua)
-end
-if not a.alias then
-if type(a.pages)=="table" and #a.pages>0 then
-for pi,page in ipairs(a.pages) do
-local ok,why=emitModel(key.."/page"..pi,page and page.model);if not ok then return false,why end
-end
-else
-local ok,why=emitModel(key,a.model);if not ok then return false,why end
-end
-end
-
-
-
-local ok,why=emit(runtimeActionManifestPath(cacheRoot,key),runtimeActionManifestLua(a,stamp))
-if ok and trail then trail[#trail+1]="runtime action sidecar: "..tostring(key).." READY (direct float32)" end
-return ok,why
 end
 
 function P.cachePath(dex,variant) return Dex.cacheRoot(dex,variant).."/model_cache.lua" end
-function P.compactActionMarkerPath(dex,variant) return Dex.cacheRoot(Dex.modelKey(dex,variant)).."/actions/compact_v1.complete" end
 function P.revPath(dex,variant) return Dex.cacheRoot(dex,variant).."/rev.txt" end
 function P.materialTexgenPath(dex,variant) return Dex.cacheRoot(dex,variant).."/material_texgen_v1.complete" end
-
-
-
-
-
-
-
-
 
 local function stampOptions(opts)
 opts=opts or {}
@@ -1480,9 +941,6 @@ local o=stampOptions(opts)
 return ("pkx-extractor=%d\nstride=%d\nmorphSlots=%d\nskinFix=%s\nrenderPassFilter=%s\ndecodeMode=%s\n")
 :format(P.revision,STRIDE,MORPH_SLOTS,tostring(o.skinFix),tostring(o.renderPassFilter),o.decodeMode)
 end
-
-
-
 
 local CACHE_COMPAT_REVISIONS={[39]=true}
 local function stampForRevision(revision,opts)
@@ -1508,10 +966,6 @@ end
 local info=mod.cache:info(P.cachePath(dex,opts and opts.variant))
 if not (type(info)=="table" and (info.type==nil or info.type=="file")) then return false end
 
-
-
-
-
 local ok,raw=pcall(mod.cache.read,mod.cache,P.revPath(dex,opts and opts.variant))
 return ok and P.isCompatibleStamp(raw,opts)==true
 end
@@ -1521,14 +975,6 @@ P.MANIFEST_SHARD_SIZE=32
 local MANIFEST_SHARD_COUNT=math.ceil((tonumber(Dex and Dex.speciesCount) or 386)/P.MANIFEST_SHARD_SIZE)
 local manifestMemo=setmetatable({}, {__mode="k"})
 local manifestStats={reads=0,parses=0,memoHits=0,writes=0,serializedEntries=0}
-
-
-
-
-
-
-
-
 
 local function manifestShardIndex(dex)
 dex=tonumber(dex)
@@ -1586,7 +1032,6 @@ end
 
 function P.manifestPaths(mod)
 
-
 local out,seen={},{}
 appendManifestPaths(out,seen,readLegacyManifest(mod,true))
 for index=1,MANIFEST_SHARD_COUNT do
@@ -1605,6 +1050,9 @@ return true
 end
 
 local function recordManifest(mod,dex,stem,paths,variant,mergeExisting)
+if P.manifestSink then
+P.manifestSink({dex=dex,stem=stem,paths=paths,variant=variant,merge=mergeExisting});return true
+end
 local cacheKey=Dex.modelKey(dex,variant)
 local index=manifestShardIndex(dex)
 if not index or index>MANIFEST_SHARD_COUNT then return false,"invalid manifest dex" end
@@ -1642,9 +1090,6 @@ local bucket=memoBucket(mod);if bucket then bucket["shard:"..tostring(index)]=ni
 return false,tostring(written)
 end
 
-
-
-
 if stalePaths and GeneratedAssets and type(GeneratedAssets.delete)=="function" then
 local keep={};for _,path in ipairs(paths or {}) do keep[path]=true end
 for _,path in ipairs(stalePaths) do
@@ -1654,12 +1099,7 @@ end
 return true
 end
 
-
-
-
-
-
-
+P.recordManifest=recordManifest
 local function commitSelectiveActions(mod,dex,variant,stem,cacheRoot,actions,wantedActions,stamp,generated,trail)
 local requested={}
 for _,key in ipairs(ACTION_ORDER) do
@@ -1685,7 +1125,6 @@ write(mod,path,payload,generated)
 ref.path=path;written[#written+1]=path
 end
 
-
 local descriptor=selectiveActionRefPathFromRoot(cacheRoot,key)
 write(mod,descriptor,selectiveActionRefLua(ref,stamp),generated)
 written[#written+1]=descriptor;refs[key]=ref
@@ -1695,9 +1134,6 @@ local ok,why=recordManifest(mod,dex,stem,written,variant,true)
 if not ok then return nil,"selective action manifest update failed: "..tostring(why) end
 return {ready=true,actions=refs,paths=written,count=#requested}
 end
-
-
-
 
 local function extractSpeciesImpl(mod,disc,dex,opts)
 opts=opts or {}
@@ -1715,9 +1151,6 @@ local generated=opts.generated
 local currentSkinFix=opts.skinFix~=false
 local currentRenderPassFilter=opts.renderPassFilter~=false
 
-
-
-
 local selectiveActions=opts.selectiveActions==true and type(opts.wantedActions)=="table"
 -- A cold required model needs a body plus its concrete action plan, not every
 -- source animation. Store it under the existing bounded/storage contract so
@@ -1725,16 +1158,6 @@ local selectiveActions=opts.selectiveActions==true and type(opts.wantedActions)=
 local requiredActions=opts.actionProfile=="required" and type(opts.wantedActions)=="table"
 local actionProfile=selectiveActions and "selective" or ((opts.actionProfile=="storage" or requiredActions) and "storage" or "full")
 local wantedActions=(selectiveActions or requiredActions) and opts.wantedActions or (actionProfile=="storage" and {idle=true} or nil)
-
-
-
-
-
-
-
-
-
-
 
 pcall(function()
 mod.cache:write("cache/pokemon/_last_attempt.txt",
@@ -1755,7 +1178,6 @@ if not okArc then return nil,("FSYS open failed for %s: %s"):format(archiveName,
 
 local members=arc:list()
 if #members==0 then return nil,("archive %s has no members"):format(archiveName) end
-
 
 local entry=members[1]
 local typed=arc:modelEntries()
@@ -1816,12 +1238,6 @@ if not base then
 return nil,("HSD decode failed for %s: %s"):format(archiveName,safe(decodeErr))
 end
 
-
-
-
-
-
-
 local pre=boundsReport(base)
 if pre then
 trail[#trail+1]=("pre-normalize height raw=%.4f trimmed=%.4f ratio=%.2f | width raw=%.4f trimmed=%.4f ratio=%.2f | verts=%d")
@@ -1842,11 +1258,6 @@ else
 trail[#trail+1]="retail Waza owner bound blocked: "..safe(retailOwnerBoundWhy)
 end
 applyTransform(base,transform)
-
-
-
-
-
 
 local bindRef=not trustedIdle and decodeBest(blob,0,0,true,nil,nil,decodeMode) or nil
 local bindVerts=bindRef and tonumber(bindRef.vertexCount) or 0
@@ -1871,14 +1282,12 @@ attachedOverride=0
 end
 base.__cbeRetailWazaOwnerBound=retailOwnerBound
 
-
-
 base.__cbeSourceNormalization={s=transform.s,cx=transform.cx,cy=transform.cy,cz=transform.cz,
 rawHeight=pre and pre.rawH or (transform.s>0 and targetHeight/transform.s or nil)}
 if V.PokemonMaterial then
 for _,g in ipairs(base.groups or {}) do
 local baked,why=V.PokemonMaterial.bakeTexture(g.texture)
-if baked then trail[#trail+1]="source static texture TEV baked"
+if baked then trail[#trail+1]="source static texture TEV baked";textureSignatures[g.texture]=nil
 elseif why then trail[#trail+1]="source texture TEV: "..why end
 end
 end
@@ -1891,9 +1300,17 @@ base.__cbeDrift=finalDrift or 0
 trail[#trail+1]=("decoded via %s: vertices=%d groups=%d")
 :format(tostring(decodePath),base.vertexCount or 0,#(base.groups or {}))
 
-
-
-local actions=extractActionBanks(blob,base,transform,metadata,clipCount or 0,trail,decodeMode,wantedActions)
+local plan=materialPlan(base)
+local pose=poseSource(blob,base,decodeMode)
+local rest=pose(clip,0,transform)
+if not (rest and poseMatchesRows(base,rest)) then
+trail[#trail+1]="flat pose sampler disagrees with the decoded body; sampling through the full decoder"
+base.posePlan=nil
+pose=poseSource(blob,base,decodeMode)
+rest=pose(clip,0,transform)
+if not (rest and poseMatchesRows(base,rest)) then return nil,"pose sampling unavailable for "..archiveName end
+end
+local actions=extractActionBanks(pose,base,rest,plan,transform,metadata,clipCount or 0,trail,wantedActions)
 trail[#trail+1]="action extraction profile: "..actionProfile
 
 local spacing=trustedIdle and actionSpacing(idleSlot.duration,sourceInfo.endFrame)
@@ -1903,18 +1320,17 @@ if base.__cbeIdleDuration<=0 and trustedIdle then
 base.__cbeIdleDuration=(tonumber(sourceInfo.endFrame) or 0)/30
 end
 local attached=0
+local restPoses={[0]=rest}
 if attachedOverride==0 then clip=0 end
 if attachedOverride~=0 and (trustedIdle or clip>0) then
 progress(("POKEMON %s FRAMES"):format(stem:upper()),0,1)
-attached=attachFrames(blob,base,clip,transform,targetHeight,spacing,trail,decodeMode,"idle")
+attached=attachFrames(pose,restPoses,rest,clip,transform,spacing,trail,"idle")
 trail[#trail+1]=("authored frames attached=%d/%d spacing=%.3f"):format(attached,MORPH_SLOTS,spacing)
 else
 trail[#trail+1]="static: no authored clip selected"
 end
 
 base.__cbeDecodePath=decodePath
-
-
 
 local st=base.stats or {}
 base.__cbeEnvBlends=tonumber(st.envelopeBlends) or 0
@@ -1926,12 +1342,6 @@ base.__cbeQuat=tonumber(st.quatJobjs) or 0
 trail[#trail+1]=("envelopes: %d matrices (%d multi-bone) across %d enveloped meshes")
 :format(base.__cbeEnvBlends,base.__cbeEnvBlendsMulti,base.__cbeEnvPobjs)
 
-
-
-
-
-
-
 base.__cbeJointCount=tonumber(st.jointCount) or 0
 base.__cbeJointScaleMin=tonumber(st.jointScaleMin) or 0
 base.__cbeJointScaleMedian=tonumber(st.jointScaleMedian) or 0
@@ -1939,10 +1349,6 @@ base.__cbeJointScaleMax=tonumber(st.jointScaleMax) or 0
 base.__cbeJointScaleOutliers=tonumber(st.jointScaleOutliers) or 0
 trail[#trail+1]=("joint world scale: %d contributing joints, min=%.4f median=%.4f max=%.4f, %d outlier(s) >=10x off median")
 :format(base.__cbeJointCount,base.__cbeJointScaleMin,base.__cbeJointScaleMedian,base.__cbeJointScaleMax,base.__cbeJointScaleOutliers)
-
-
-
-
 
 base.__cbeRenderPassFilter=currentRenderPassFilter
 base.__cbeNonRenderJobjs=tonumber(st.nonRenderJobjs) or 0
@@ -1963,41 +1369,10 @@ trail[#trail+1]=("envelope coord: %d palette entries use owner coord; single-bon
 :format(base.__cbeEnvelopeCoordEntries,base.__cbeSingleEnvelopeCoord,base.__cbeSingleEnvelopeNoCoord,base.__cbeInverseBindMissing)
 if pre then base.__cbeHeightRatio=pre.heightRatio;base.__cbeWidthRatio=pre.widthRatio end
 
-
-
-
 base.__cbePlaceholderGroupsRemoved=tonumber(st.placeholderGroupsRemoved) or 0
 base.__cbePlaceholderVertsRemoved=tonumber(st.placeholderVertsRemoved) or 0
 
-base=mergeGroups(base)
-
-
-
-
-
-
-
-
-for key,a in pairs(actions or {}) do
-local valid=true
-if a.model then
-a.model=mergeGroups(a.model)
-valid=topologyMatches(base,a.model)
-elseif type(a.pages)=="table" and #a.pages>0 then
-for pi,page in ipairs(a.pages) do
-if not (page and page.model) then valid=false;break end
-page.model=mergeGroups(page.model)
-if not topologyMatches(base,page.model) then
-trail[#trail+1]=("native %s page %d rejected after material merge: topology mismatch"):format(key,pi)
-valid=false;break
-end
-end
-end
-if not valid then
-trail[#trail+1]=("native %s rejected after material merge: topology mismatch"):format(key)
-actions[key]=nil
-end
-end
+base.groups=plan
 
 if selectiveActions then
 local stamp=P.stamp({skinFix=currentSkinFix,renderPassFilter=currentRenderPassFilter,decodeMode=decodeMode})
@@ -2015,25 +1390,26 @@ actions=committed.actions,paths=committed.paths,actionProfile="selective",trail=
 end
 
 local texturePaths,textureMap={},{}
+local bodyPack=PosePack.new()
+local bodyPage=packPoses(bodyPack,plan,restPoses)
+local bodyPath=cacheRoot.."/runtime_mesh_v1/body.pack"
 for gi,g in ipairs(base.groups) do
 if g.texture then
 local sig=signature(g.texture)
 local tp=textureMap[sig]
 if not tp then
-local path=(cacheRoot.."/tex_%02d.rgba"):format(gi)
-write(mod,path,g.texture.rgba,generated)
-tp={path=path,w=g.texture.w,h=g.texture.h}
+tp={path=bodyPath,offset=PosePack.append(bodyPack,g.texture.rgba),w=g.texture.w,h=g.texture.h}
 textureMap[sig]=tp
 end
 
-texturePaths[gi]={path=tp.path,w=tp.w,h=tp.h,wrapS=g.texture.wrapS or 0,wrapT=g.texture.wrapT or 0}
+texturePaths[gi]={path=tp.path,offset=tp.offset,w=tp.w,h=tp.h,wrapS=g.texture.wrapS or 0,wrapT=g.texture.wrapT or 0}
 end
 end
 
 for gi,g in ipairs(base.groups or {}) do
 local d=g.diffuse or {1,1,1}
 trail[#trail+1]=("  group %d: %d verts%s slot=%d diffuse=%.3f,%.3f,%.3f alpha=%.3f flags=0x%08X%s%s")
-:format(gi,#(g.vertices or {}),
+:format(gi,g.vertexCount or 0,
 g.texture and (" tex %dx%d"):format(g.texture.w or 0,g.texture.h or 0) or " (untextured)",
 g.textureSlot or -1,d[1] or 1,d[2] or 1,d[3] or 1,g.alpha or 1,g.renderFlags or 0,
 g.shadow and " SHADOW" or "",g.effect and " EFFECT" or "")
@@ -2042,13 +1418,6 @@ end
 local sourceName=archiveName.." :: "..tostring(entry.name)
 local cachePath=P.cachePath(cacheKey)
 local diagPath=cacheRoot.."/extract.txt"
-
-
-
-
-
-
-
 
 local stamp=P.stamp({skinFix=currentSkinFix,renderPassFilter=currentRenderPassFilter,decodeMode=decodeMode})
 local actionRefs,actionPaths={},{}
@@ -2067,8 +1436,6 @@ actionRefs[key]={path=path,clip=a.clip,duration=a.duration}
 actionPaths[#actionPaths+1]=path
 end
 
-
-
 end
 end
 
@@ -2081,38 +1448,15 @@ end
 local metadataPath=cacheRoot.."/metadata_v1.lua"
 local metadataLua=metadataCacheLua(metadata)
 if metadataLua then write(mod,metadataPath,metadataLua,generated) end
-write(mod,cachePath,cacheLua(stem,dex,base,texturePaths,clip,clipCount or 0,spacing,attached,sourceName,decodeMode,actionRefs,nil,nil,actionProfile),generated)
-
-
-
-
-
-local runtimeBins={}
-local runtimeOK=(love and love.data and type(love.data.pack)=="function") or type(string.pack)=="function"
-if runtimeOK then
-for gi,g in ipairs(base.groups or {}) do
-local bytes=runtimeVerticesBytes(g.vertices)
-local path=(cacheRoot.."/runtime_mesh_v1/base_%02d.f32"):format(gi)
-if not bytes then runtimeOK=false;break end
-local okWrite=write(mod,path,bytes,generated)
-if okWrite==false then runtimeOK=false;break end
-runtimeBins[gi]=path;runtimePaths[#runtimePaths+1]=path
-end
-end
-if runtimeOK and #runtimeBins==#(base.groups or {}) and #runtimeBins>0 then
+local bodyRaw=table.concat(bodyPack.chunks)
+local bodyBytes,bodyCompression=PosePack.compress(bodyRaw)
+write(mod,bodyPath,bodyBytes,generated);runtimePaths[#runtimePaths+1]=bodyPath
+local bodyLua=cacheLua(stem,dex,base,texturePaths,clip,clipCount or 0,spacing,attached,sourceName,decodeMode,actionRefs,
+{page=bodyPage,path=bodyPath,compression=bodyCompression,rawBytes=#bodyRaw,storedBytes=#bodyBytes},stamp,actionProfile)
 local runtimeMeta=cacheRoot.."/runtime_mesh_v1/base.lua"
-write(mod,runtimeMeta,cacheLua(stem,dex,base,texturePaths,clip,clipCount or 0,spacing,attached,sourceName,decodeMode,actionRefs,runtimeBins,stamp,actionProfile),generated)
-runtimePaths[#runtimePaths+1]=runtimeMeta
-trail[#trail+1]="runtime mesh sidecar: READY (direct float32 upload)"
-else
-trail[#trail+1]="runtime mesh sidecar: deferred to first runtime materialization"
-end
+write(mod,runtimeMeta,bodyLua,generated);runtimePaths[#runtimePaths+1]=runtimeMeta
+write(mod,cachePath,bodyLua,generated)
 write(mod,diagPath,table.concat(trail,"\n").."\n",generated)
-
-
-
-
-
 
 local materialTexgenPath=P.materialTexgenPath(cacheKey)
 write(mod,materialTexgenPath,"material-texgen=1\n",generated)
@@ -2120,9 +1464,6 @@ write(mod,materialTexgenPath,"material-texgen=1\n",generated)
 local identity=Dex.sourceIdentity and Dex.sourceIdentity(cacheKey)
 local identityPath=identity and Dex.sourceIdentityPath(cacheKey)
 if identityPath then write(mod,identityPath,identity,generated) end
-
-
-
 
 local revPath=P.revPath(cacheKey)
 write(mod,revPath,stamp,generated)
@@ -2132,16 +1473,7 @@ if identityPath then written[#written+1]=identityPath end
 for _,path in ipairs(runtimePaths) do written[#written+1]=path end
 if metadataLua then written[#written+1]=metadataPath end
 for _,path in ipairs(actionPaths) do written[#written+1]=path end
-local seenTex={}
-for _,tp in pairs(texturePaths) do
-if tp and not seenTex[tp.path] then seenTex[tp.path]=true;written[#written+1]=tp.path end
-end
 recordManifest(mod,dex,stem,written,variant)
-
-
-
-
-
 
 pcall(function()
 mod.cache:write("cache/pokemon/_last_attempt.txt",
@@ -2160,10 +1492,6 @@ actionProfile=actionProfile,bounds=base.bounds,trail=trail,
 }
 end
 
-
-
-
-
 function P.prefetch(mod,disc,list,progress,generated)
 progress=progress or function() end
 local done,failed={},{}
@@ -2179,17 +1507,9 @@ end
 return {cached=done,failed=failed,total=#(list or {})}
 end
 
-
-
-P._test={normalizedVertexRow=normalizedVertexRow,denseActionIntervals=denseReactionIntervals,metadataCacheLua=metadataCacheLua,
-retailWazaOwnerBound=retailWazaOwnerBound,runtimeVerticesBytes=runtimeVerticesBytes,floorSlotsForGroups=floorSlotsForGroups}
-
 function P.extractSpecies(mod,disc,dex,opts)
 opts=opts or {}
 local key=contextKey();local previous=extractionContexts[key]
-
-
-
 
 local preserveExisting=opts.preserveExisting~=false and Persist and Persist.has(mod,P.cachePath(dex,opts.variant)) or false
 extractionContexts[key]={skinFix=opts.skinFix~=false,renderPassFilter=opts.renderPassFilter~=false,
@@ -2218,23 +1538,4 @@ for k,v in pairs(opts) do selective[k]=v end
 selective.selectiveActions=true;selective.wantedActions=requested
 return P.extractSpecies(mod,disc,dex,selective)
 end
-P._test=P._test or {}
-P._test.recordManifest=recordManifest
-P._test.manifestStats=function() local o={};for k,v in pairs(manifestStats)do o[k]=v end;return o end
-P._test.resetManifestStats=function() manifestStats={reads=0,parses=0,memoHits=0,writes=0,serializedEntries=0};P.invalidateManifestMemo();return true end
-P._test.actionPoseUsable=actionPoseUsable
-P._test.decodeBest=decodeBest
-P._test.packedVerticesLua=packedVerticesLua
-P._test.normalizedVertexRow=normalizedVertexRow
-P._test.emitRuntimeActionSidecar=emitRuntimeActionSidecar
-P._test.eagerRuntimeActionAllowed=eagerRuntimeActionAllowed
-P._test.cacheLua=cacheLua
-P._test.write=write
-P._test.selectiveActionRefLua=selectiveActionRefLua
-P._test.commitSelectiveActions=commitSelectiveActions
-P._test.actionPackVersion=ACTION_PACK_VERSION
-P._test.actionPackGuardVersion=ACTION_PACK_GUARD_VERSION
-P._test.actionPackedPayloadLua=actionPackedPayloadLua
-P._test.textureSignature=signature
-P._test.mergeGroups=mergeGroups
 return P

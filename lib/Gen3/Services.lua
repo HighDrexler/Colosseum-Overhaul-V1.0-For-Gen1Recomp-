@@ -1,5 +1,3 @@
-
-
 local V=...
 local req=V.engineRequire or require
 local S={wrapped=setmetatable({},{__mode='k'}),models={}}
@@ -8,75 +6,26 @@ local P=req('src.core.game3.profile')
 if P.family then return P.family(session)=='rse' end
 local GV=req('src.core.GameVersion');return GV.layout and GV.layout(GV.get())=='rse' or false
 end
-S.ink={.94,.94,.85,1};S.muted={.68,.73,.7,1};S.accent={.96,.79,.28,1}
-function S.canvas(w,h)
-local k=math.min(w/268,h/192)
-local c={k=k,x=(w-240*k)/2,y=(h-160*k)/2}
-function c.panel(x,y,cw,ch,selected)
-V.Gen3Screens.panel(c.x+x*k,c.y+y*k,cw*k,ch*k,k*.24)
-if selected then
-love.graphics.setColor(.92,.73,.22,.16)
-love.graphics.rectangle('fill',c.x+(x+1)*k,c.y+(y+1)*k,(cw-2)*k,(ch-2)*k,2*k)
-love.graphics.setColor(S.accent);love.graphics.rectangle('fill',c.x+(x+1)*k,c.y+(y+3)*k,k,(ch-6)*k)
-end
-end
-function c.text(value,x,y,cw,ch,size,color,align)
-value=V.Gen3Screens.decodeText(tostring(value or ''))
-local pxSize=(size or 5)*k;local f,lines
-repeat
-f=V.Gen3Screens.font(pxSize);local _;_,lines=f:getWrap(value,math.max(1,cw*k))
-if #lines*f:getHeight()<=ch*k or pxSize<=8 then break end
-pxSize=pxSize-1
-until false
-local G=love.graphics;G.setFont(f)
-local px,py=math.floor(c.x+x*k),math.floor(c.y+y*k+math.max(0,(ch*k-#lines*f:getHeight())/2))
-G.setColor(0,0,0,.75);G.printf(value,px+1,py+1,cw*k,align or 'left')
-G.setColor(color or S.ink);G.printf(value,px,py,cw*k,align or 'left')
-end
-function c.image(img,x,y,cw,ch,quad)
-if not img then return end
-local iw,ih=img:getDimensions();if quad then local _,_,qw,qh=quad:getViewport();iw,ih=qw,qh end
-local scale=math.min(cw*k/iw,ch*k/ih)
-love.graphics.setColor(1,1,1,1)
-local px,py=c.x+(x+cw/2)*k-iw*scale/2,c.y+(y+ch/2)*k-ih*scale/2
-if quad then love.graphics.draw(img,quad,px,py,0,scale,scale) else love.graphics.draw(img,px,py,0,scale,scale) end
-end
-function c.portrait(mon,x,y,cw,ch)
-if not mon then return end
+S.ink=V.ServiceKit.ink;S.muted=V.ServiceKit.muted;S.accent=V.ServiceKit.accent
+local kitOptions={
+decode=function(value) return V.Gen3Screens.decodeText(value) end,
+controls=function(owner) return V.Gen3UI.modelControls(owner) end,
+portrait=function(c,mon,x,y,cw,ch)
+local k=c.k
 if req('src.core.game3.pokemon').isEgg(mon) then c.text('EGG',x,y+ch*.35,cw,ch*.4,4,S.muted,'center');return end
 local size=math.min(cw,ch)*k
 local ok=V.Gen3Screens.drawPortrait(mon,c.x+(x+cw/2)*k-size/2,c.y+(y+ch/2)*k-size/2,size)
 if not ok then local pic=req('src.core.game3.pokemon').monFrontPic(mon);if pic then c.image(pic.image,x,y,cw,ch) end end
-end
-function c.model(mon,x,y,cw,ch,owner)
-if not mon or req('src.core.game3.pokemon').isEgg(mon) or V.Gen3Runtime.prefs().menuModels==false then return c.portrait(mon,x,y,cw,ch) end
+end,
+model=function(c,mon,x,y,cw,ch,owner)
+local k=c.k
+if req('src.core.game3.pokemon').isEgg(mon) or V.Gen3Runtime.prefs().menuModels==false then return c.portrait(mon,x,y,cw,ch) end
 local U=V.Gen3UI;local prev=U.modelViewport
 U.modelViewport={c.x+x*k,c.y+y*k,cw*k,ch*k,noFrame=true}
 U.drawModel(mon,0,0,0,0);U.viewer.owner=owner;c.modelOwner=owner
 U.modelViewport=prev
-end
-function c.header(title,detail)
-c.panel(0,-13,240,17);c.text(title,6,-9,148,10,6)
-c.text(detail or '',157,-8,77,9,4,S.muted,'right')
-end
-function c.footer(value)
-c.panel(0,151,240,13)
-local controls=c.modelOwner and V.Gen3UI.modelControls(c.modelOwner)
-if controls then
-c.text(value,6,152,228,5,3.5,S.muted)
-c.text(controls,6,158,228,5,3.2,S.muted)
-else c.text(value,6,154,228,7,3.7,S.muted) end
-c.footerControls=controls
-end
-function c.rows(rows,cursor,x,y,cw,rh,first,count)
-first=first or 1;count=count or #rows
-for i=first,math.min(#rows,first+count-1) do
-local yy=y+(i-first)*rh;c.panel(x,yy,cw,rh-1,i==cursor)
-local row=rows[i];c.text(type(row)=='table' and row.label or row,x+5,yy+2,cw-10,rh-4,5,i==cursor and S.accent or S.ink)
-end
-end
-return c
-end
+end}
+function S.canvas(w,h) return V.ServiceKit.canvas(w,h,kitOptions) end
 function S.mon(species,dex)
 local D=req('src.core.game3.dex')
 local personality=dex and D.defaultPersonality(dex,species) or 0
@@ -88,7 +37,6 @@ function S.alive(owner)
 for _,layer in ipairs(req('src.ui.game3.stack').drawOrder()) do if layer.mod==owner then return true end end
 return false
 end
-
 
 function S.capture(draw,...)
 local F=req('src.ui.game3.frlg_font');local C=req('src.ui.game3.chrome');local W=req('src.ui.game3.window')
@@ -145,19 +93,33 @@ end
 local displayAdapter
 local function displayContext(w,h)
 local cached=displayAdapter
-if not cached or cached.w~=w or cached.h~=h or cached.graphics~=love.graphics then
-cached={w=w,h=h,graphics=love.graphics,context=S.canvas(w,h)}
+if not cached or cached.w~=w or cached.h~=h or cached.graphics~=love.graphics or cached.epoch~=V.UIStyle.epoch then
+cached={w=w,h=h,graphics=love.graphics,epoch=V.UIStyle.epoch,context=S.canvas(w,h)}
 displayAdapter=cached
 end
 local c=cached.context;c.modelOwner=nil;c.footerControls=nil
 return c
 end
+-- One of the mod's own pages, drawn at full resolution over whatever is behind it.
+function S.paint(draw)
+local function page(w,h) draw(displayContext(w,h)) end
+if V.Gen3MtBattleHub and V.Gen3MtBattleHub.active() then return V.Gen3MtBattleHub.present(page) end
+if V.Gen3Overlay.paint(page) then return true end
+return page(240,160)
+end
+local SWITCH={['PC / STORAGE']='revampedPokemonPC',['POKéMON STORAGE']='revampedPokemonPC',['ITEM STORAGE']='revampedItemPCUI',
+['SAVE GAME']='revampedSaveUI',['POKé MART']='revampedPokeMartUI',['MOVE REMINDER']='revampedMoveManagerUI',
+MAILBOX='revampedMailUI',MAIL='revampedMailUI',['TRAINER CARD']='revampedTrainerCardUI',EVOLUTION='revampedEvolutionUI',
+['EGG HATCH']='revampedEvolutionUI',['POKéNAV']='revampedPokegearUI',['POKéDEX']='revampedPokedex',
+['POKéDEX / HOENN']='revampedPokedex',['REGION MAP']='revampedMapRadioUI',['REGION MAP / HOENN']='revampedMapRadioUI',
+['HALL OF FAME']='revampedHallOfFameUI'}
 function S.wrap(N,title,render,owner,captureNative)
+local key=assert(SWITCH[title],title)
 if not N or type(N.draw)~='function' or S.wrapped[N] then return end
 local original=N.draw;owner=owner or N;S.wrapped[N]=original
-V.Gen3MenuScene.register(owner)
+V.Gen3MenuScene.register(owner,nil,key)
 N.draw=function(...)
-if not S.alive(owner) or not V.Gen3Overlay.available() then return original(...) end
+if not S.alive(owner) or not V.Gen3Overlay.wanted(key) then return V.Gen3Overlay.native(key,original,...) end
 local events=captureNative==false and {} or S.capture(original,...);local args={...}
 return V.Gen3Overlay.paint(function(w,h)
 local c=displayContext(w,h);c.header(title)
@@ -269,7 +231,6 @@ or (row[1]=='move_relearner' or row[1]=='rse.move_relearner') and S.relearner or
 S.wrap(N,row[2],render)
 end end
 
-
 local PC=req('src.ui.game3.pc_menu')
 for _,key in ipairs({'show','handleInput','draw'}) do
 local original=PC[key]
@@ -285,7 +246,6 @@ local result={pcall(original,...)};for _,from in ipairs(added) do R.overrides[fr
 if not result[1] then error(result[2],0) end;return unpack(result,2)
 end
 end
-
 
 local Sell=req('src.ui.game3.sell_flow')
 for _,key in ipairs({'start','handleInput','draw'}) do
@@ -308,7 +268,6 @@ end
 R.overrides[from]=copy;added[#added+1]=from
 end
 end
-
 
 local Q=req('src.core.game3.quest_log_recorder');local location,event=Q.location,Q.event
 Q.location=function() return '' end;Q.event=function() end

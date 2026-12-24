@@ -1,4 +1,3 @@
-
 local V=...
 local req=V.engineRequire or require
 local U={installed=false,clock=0}
@@ -29,7 +28,6 @@ if V.Gen3Audio then V.Gen3Audio.leaveLobby() end
 end
 req('src.ui.game3.stack').pop('cbe-gen3');U.menu=nil
 local top=req('src.ui.game3.stack').top()
-
 
 if not (summaryOwnsViewer() and top and top.mod==U.viewer.owner) then
 if U.viewer and U.viewer.actor then U.viewer.actor:release() end
@@ -101,6 +99,7 @@ U.show('COLOSSEUM',{
 {label=U.battleSpeedLabel,run=U.cycleBattleSpeed},
 {label='POKEMON CATALOG - 386 SPECIES',run=U.dex},
 {label='BATTLE SETTINGS',run=U.settings},
+{label='UI OPTIONS',run=U.interface},
 {label='PARTY / MOVE PREP',run=U.party},
 {label='MODEL CACHE',run=U.cache},
 {label='RETURN TO GAME',run=U.close},
@@ -130,12 +129,22 @@ local v=T.cycle(V.Gen3Runtime.game or V.mod.game)
 if U.menu then U.menu.footer=v=='game' and 'BATTLES FOLLOW THE GAME SPEED SETTING'
 or ('BATTLES RUN AT '..tostring(v)..'X / OVERWORLD KEEPS THE GAME SPEED') end
 end
+-- Colours, text, sizes and the switch of every screen: what the settings page of the mod manager holds.
+function U.interface()
+local Style,Options=V.UIStyle,V.UIOptions
+local rows={}
+for _,row in ipairs(Options.rows(3)) do
+rows[#rows+1]={label=function() return row.label..': '..Options.show(row,Style.option(row.key)) end,
+run=function() Style.set(row.key,Options.next(row,Style.option(row.key))) end}
+end
+U.show('UI OPTIONS',rows,'A CHANGES THE OPTION / B RETURNS',U.home)
+end
 function U.settings()
 local p=V.Gen3Runtime.prefs()
 local rows={}
 for _,pair in ipairs({{'arenasEnabled','3D ARENAS'},{'pokemonModelsEnabled','3D POKEMON'},
 {'doubleBattlesEnabled','TRAINER DOUBLES'},{'cameraEnabled','CAMERA'},
-{'menuModels','MENU MODELS'}}) do
+{'menuModels','MENU MODELS'},{'crowdNoiseEnabled','CROWD NOISE'}}) do
 local key,label=pair[1],pair[2]
 rows[#rows+1]={label=function() return label..'  '..(p[key]~=false and 'ON' or 'OFF') end,
 run=function() p[key]=not (p[key]~=false) end}
@@ -195,46 +204,19 @@ if v.actor then
 local bodyHeight=math.max(1,h)
 v.modelRect={x=x,y=y,w=w,h=bodyHeight}
 v.hintRect=nil
-local cw,ch=hd and math.ceil(w) or 256,hd and math.ceil(bodyHeight) or 256
-if not U.modelCanvas or U.modelCanvas:getWidth()~=cw or U.modelCanvas:getHeight()~=ch then
-if U.modelCanvas then U.modelCanvas:release() end
-U.modelCanvas=G.newCanvas(cw,ch,{dpiscale=1})
+local cw,ch=hd and w or 256,hd and bodyHeight or 256
+local cam=V.Gen3ModelCamera and V.Gen3ModelCamera.state(v) or {yaw=0,pitch=.04,zoom=1,panX=0,panY=0}
+if v.shownActor~=v.actor then v.shownActor,v.shownAt=v.actor,U.clock end
+local canvas,why=V.ModelStage.paint('gen3:info',v.actor,cw,ch,{yaw=cam.yaw,pitch=cam.pitch,zoom=cam.zoom,
+panX=cam.panX,panY=cam.panY,scale=v.framingScale,shadow=not v.silhouette})
+if canvas then
+if v.silhouette and not U.modelSilhouette then
+U.modelSilhouette=G.newShader('vec4 effect(vec4 c, Image t, vec2 uv, vec2 px) { return vec4(Texel(t,uv).a)*c; }')
 end
-local target=G.getCanvas()
-G.push('all');G.setCanvas({U.modelCanvas,depth=true});G.origin();G.clear(0,0,0,0);G.setShader()
-local bounds=v.actor.scene and v.actor.scene.bounds
-local span=v.actor.height or 16
-if bounds and bounds.min and bounds.max then
-span=math.max(span,bounds.max[1]-bounds.min[1],bounds.max[3]-bounds.min[3])
-end
-local scale=v.framingScale or v.actor.worldScale or 1
-local radius=span*scale*.62
-local center=9
-if bounds and bounds.min and bounds.max then
-local lo,hi=bounds.min,bounds.max
-local rx=math.max(math.abs(lo[1]),math.abs(hi[1]))
-local rz=math.max(math.abs(lo[3]),math.abs(hi[3]))
-radius=math.sqrt(rx*rx+rz*rz+((hi[2]-lo[2])*.5)^2)*scale
-center=((lo[2]+hi[2])*.5+math.max(0,-(v.actor.scene.floorMinY or lo[2])))*scale
-end
-
-
-v.modelFocus={0,center,0}
-local halfFov=math.atan(math.tan(math.rad(20))*math.min(1,cw/ch))
-local distance=math.max(33,radius/math.sin(halfFov)*1.12)
-local eye={0,center+distance*.15,distance};local focus={0,center,0};local yaw=0
-if V.Gen3ModelCamera then eye,focus,yaw=V.Gen3ModelCamera.pose(v,distance) end
-local vp=V.Mat4.mul(V.Mat4.perspective(math.rad(40),cw/ch,.1,math.max(300,distance*3.2+radius*2)),V.Mat4.lookAt(eye,focus,{0,1,0}))
-vp=V.Mat4.mul(V.Mat4.scale(1,-1,1),vp)
-V.PokemonActors.service.withRenderer(vp,function()
-local matrix=v.actor:matrix(0,0,0,math.sin(yaw),math.cos(yaw))
-v.actor:draw(matrix);return true
-end,{eye=eye,focus=focus,width=cw,height=ch,context={services={informationSurface=true}}})
-G.setCanvas(target);G.pop();G.setColor(1,1,1,1)
-if v.silhouette then
-U.modelSilhouette=U.modelSilhouette or G.newShader('vec4 effect(vec4 c, Image t, vec2 uv, vec2 px) { vec4 s=Texel(t,uv); return vec4(1.0,1.0,1.0,s.a)*c; }')
-G.push('all');G.setShader(U.modelSilhouette);G.draw(U.modelCanvas,x,y,0,w/cw,bodyHeight/ch);G.pop()
-else G.draw(U.modelCanvas,x,y,0,w/cw,bodyHeight/ch) end
+local fade=v.silhouette and 1 or math.min(1,(U.clock-v.shownAt)/.16)
+V.ModelStage.present(canvas,x,y,w,bodyHeight,fade*fade*(3-2*fade),v.silhouette and U.modelSilhouette)
+G.setColor(1,1,1,1)
+else v.error=why end
 else
 local size=math.min(128,math.min(w,h)*.8)
 local shown=not v.nativeForm and V.Gen3Screens.drawPortrait(mon,x+(w-size)/2,y+(h-size)/2,size)
@@ -268,7 +250,13 @@ if v.actor then v.actor.worldScale=18/math.max(.1,v.actor.height or 16);v.actor:
 elseif pending then v.error=nil
 elseif why then v.error=tostring(why) end
 end
-if v.actor then v.actor:update(dt or 1/60) end
+if v.actor then
+v.actor:update(dt or 1/60)
+if not v.nativeForm then
+local session=V.Gen3Runtime.session(v.game)
+V.ModelStage.ahead(v.game,v.mon,session and session.party)
+end
+end
 end
 function U.dex()
 local P=req('src.core.game3.pokemon');local rows={};local mons={}
@@ -287,6 +275,7 @@ end
 end
 U.show('COLOSSEUMDEX / NATIONAL ORDER',rows,nil,U.home,function(menu)
 local mon=mons[menu.cursor];if mon then U.drawModel(mon,137,31,96,102) end
+V.ModelStage.near(mons,menu.cursor,function(at) return mons[at] end)
 end)
 end
 function U.party()
@@ -298,51 +287,66 @@ end
 rows[#rows+1]={label='BACK',run=U.home}
 U.show('PARTY / MOVE PREP',rows,'FIELD TEAM: NATIVE LEARNSET + TM COMPATIBILITY',U.home)
 end
-function U.prep(mon,challenge,back)
-local P=req('src.core.game3.pokemon');local rows={};local moves={};local seen={}
-local species=P.speciesOf(mon)
-if not challenge and V.Gen3MoveMemory then
-for _,id in ipairs(V.Gen3MoveMemory.pool(mon)) do moves[#moves+1]=id;seen[id]=true end
+local function prepHost(mon,challenge)
+local P=req('src.core.game3.pokemon');local D=req('src.core.game3.summary_data')
+local function row(id,slot,badge)
+local def=P.battleMove(id) or {};local name=P.moveName(id)
+return {id=id,name=name,type=V.Gen3Summary.typeName(def.type),pp=slot and (mon.pp or {})[slot],
+maxPp=slot and (mon.maxPp or {})[slot] or def.pp or 5,power=def.power,accuracy=def.accuracy,badge=badge,
+text=(tostring(D.moveDescription(id,name) or ''):gsub('%-%s+','-'):gsub('%s+',' '))}
 end
-
-
-for _,entry in ipairs(P.learnset(species) or {}) do
-local id=entry.move or entry.moveId or entry[2];local lv=entry.level or entry[1] or 1
-if tonumber(id) and (challenge or lv<=(mon.level or 1)) and not seen[id] then moves[#moves+1]=id;seen[id]=true end
+local host={mon=mon,owner='cbe-gen3',name=P.displayMonName(mon),level=mon.level,types={}}
+for _,id in ipairs(P.types(P.speciesOf(mon)) or {}) do
+local name=V.Gen3Summary.typeName(id);if name~=host.types[1] then host.types[#host.types+1]=name end
 end
+function host.moves()
+local rows={}
+for i=1,4 do local id=P.moveIdAt(mon,i);if id and id>0 then rows[#rows+1]=row(id,i) end end
+return rows
+end
+function host.pool()
+local rows={}
 if challenge then
-local pool=V.ColosseumMoveCatalog.pool(V.Gen3Runtime.game or V.mod.game,mon)
-for _,row in ipairs(pool or {}) do
-local id=tonumber(row.id)
-if id and not seen[id] then moves[#moves+1]=id;seen[id]=true end
+for _,entry in ipairs(V.ColosseumMoveCatalog.pool(V.Gen3Runtime.game or V.mod.game,mon) or {}) do
+local id=tonumber(entry.id)
+if id and not P.knowsMove(mon,id) then rows[#rows+1]=row(id,nil,entry.level and 'Lv.'..entry.level or entry.itemId and 'TM' or '') end
 end
+else for i,entry in ipairs(V.Gen3MoveMemory.rows(mon)) do rows[i]=row(entry.id,nil,entry.badge) end end
+return rows
 end
-for _,move in ipairs(moves) do local id=move
-rows[#rows+1]={label=P.moveName(id),run=function()
-local slots={}
-for i=1,4 do local slot=i
-local current=P.moveIdAt(mon,slot)
-slots[#slots+1]={label=(current and current>0 and P.moveName(current) or 'EMPTY'),run=function()
-if not challenge and P.knowsMove(mon,id) then U.menu.footer='ALREADY KNOWS THIS MOVE';return end
-if not challenge and P.isHmMove(P.moveIdAt(mon,slot)) then U.menu.footer='HM MOVE: VISIT THE MOVE DELETER';return end
-local _,why=P.replaceMove(mon,slot,id)
-if why then U.menu.footer='COULD NOT LEARN MOVE: '..tostring(why);return end
-
+function host.learn(slot,choice)
+if P.isHmMove(P.moveIdAt(mon,slot)) then
+if not challenge then return false,'HM moves can only be forgotten at the MOVE DELETER.' end
+mon.moves[slot]=0
+end
+local _,why=P.replaceMove(mon,slot,choice.id)
+if why then return false,'That move could not be learned.' end
 for _,key in ipairs({'ppBonuses','ppBonus','ppUp'}) do
 if type(mon[key])=='table' then mon[key][slot]=0 end
 end
 if type(mon.ppBonusesPacked)=='number' then
 local bit=req('bit');mon.ppBonusesPacked=bit.band(mon.ppBonusesPacked,bit.bnot(bit.lshift(3,(slot-1)*2)))
 end
-U.prep(mon,challenge,back)
-U.menu.footer=P.moveName(id)..' LEARNED   /   A SELECT   B BACK'
-end}
+return true
 end
-U.show('REPLACE WHICH MOVE?',slots,'LEARN '..P.moveName(id)..'   /   A CONFIRM   B CANCEL',function() U.prep(mon,challenge,back) end)
-end}
+function host.forget(slot)
+if #host.moves()<=1 then return false,'A POKéMON has to know at least one move.' end
+if not challenge and P.isHmMove(P.moveIdAt(mon,slot)) then return false,'HM moves can only be forgotten at the MOVE DELETER.' end
+if not challenge then V.Gen3MoveMemory.record(mon) end
+return req('src.core.game3.move_learn').forgetMove(mon,slot-1)
 end
-rows[#rows+1]={label='BACK',run=back or U.party}
-U.show('REMEMBER MOVES / '..P.displayMonName(mon),rows,'LEVEL-UP HISTORY THROUGH LV. '..tostring(mon.level or 1)..'   /   A SELECT   B BACK',back or U.party)
+function host.swap(a,b) return P.swapMoves(mon,a,b) end
+return host
+end
+function U.prep(mon,challenge,back)
+local Manager=V.MoveManager;back=back or U.party
+local menu={title=Manager.title,rows={},cursor=1,manager=Manager.new(prepHost(mon,challenge))}
+function menu.handleInput(input) if Manager.update(menu.manager,input) then back() end end
+function menu.draw() V.Gen3Services.paint(function(c) Manager.draw(c,menu.manager) end) end
+U.menu=menu
+if V.Gen3MenuScene then V.Gen3MenuScene.register(menu) end
+req('src.ui.game3.stack').push('cbe-gen3',menu,{fullscreen=true})
+return menu
 end
 function U.cache()
 local C=V.CacheManager
@@ -381,6 +385,7 @@ end},
 },'MODELS + AUTHORED IDLE / SAVED TO DISK / A SELECT   B BACK',U.home)
 end
 function U.drawBattle(f,ui,w,h)
+if V.Gen3MtBattle.drawBattle() then return true end
 if V.Gen3Screens then
 V.Gen3Screens.battlePainted=nil;V.Gen3Screens.battleMessagePainted=nil
 end
@@ -399,9 +404,6 @@ end
 if V.Gen3Screens then return V.Gen3Screens.battle(f,ui,surface) end
 w=w or 240;h=h or 160
 local G=g();G.push('all');G.setShader();G.setDepthMode();G.setColor(1,1,1,1)
-
-
-
 
 local Renderer=req('src.render.Renderer')
 local Display=req('src.core.game3.display')
@@ -451,136 +453,19 @@ end
 local function themedColors()
 return {fg={.92,.98,.98,1},shadow={.02,.10,.13,1},bg={.045,.10,.15,1}}
 end
-local NAMING_PAGES={
-{id='UPPER',rows={{'A','B','C','D','E','F',' ','.'},{'G','H','I','J','K','L',' ',','},
-{'M','N','O','P','Q','R','S'},{'T','U','V','W','X','Y','Z'}},colX={0,12,24,56,68,80,92,123}},
-{id='LOWER',rows={{'a','b','c','d','e','f',' ','.'},{'g','h','i','j','k','l',' ',','},
-{'m','n','o','p','q','r','s'},{'t','u','v','w','x','y','z'}},colX={0,12,24,56,68,80,92,123}},
-{id='OTHERS',rows={{'0','1','2','3','4'},{'5','6','7','8','9'},
-{'!','?','♂','♀','/','-'},{'…','“','”','‘',"'"}},colX={0,22,44,66,88,110}},
-}
-local function namingFont(size)
-if V.Gen3Screens then return V.Gen3Screens.font(size) end
-size=math.max(8,math.floor(size+.5))
-U.namingFonts=U.namingFonts or {}
-if not U.namingFonts[size] then
-
-
-local f=g().newFont(size,'normal',1)
-f:setFilter('linear','linear');U.namingFonts[size]=f
-end
-return U.namingFonts[size]
-end
 local function releaseNamingSurface()
 if U.namingCanvas then U.namingCanvas:release();U.namingCanvas=nil end
-for _,f in pairs(U.namingFonts or {}) do f:release() end
-U.namingFonts=nil
 end
-
 
 function U.drawNamingSurface(st,w,h,rect,floating)
-local G=g();G.push('all');G.origin();G.setShader();G.setDepthMode()
-G.setScissor();G.setBlendMode('alpha');G.setLineStyle('smooth')
-if not floating then G.clear(.035,.045,.041,1) end
-rect=rect or {x=0,y=0,w=w,h=h}
-local s=math.min(rect.w/960,rect.h/640)
-local ox=rect.x+(rect.w-960*s)/2;local oy=rect.y+(rect.h-640*s)/2
-local function xy(x,y) return math.floor(ox+x*s+.5),math.floor(oy+y*s+.5) end
-local ink={.88,.90,.82,1};local muted={.65,.69,.62,1};local accent={.96,.82,.49,1}
-local function label(value,x,y,width,size,color,align)
-value=tostring(value or '')
-local f=namingFont(size*s);local maxWidth=width*s
-if f:getWidth(value)>maxWidth then f=namingFont(size*s*maxWidth/f:getWidth(value)) end
-local px,py=xy(x,y)
-if align=='center' then px=px+(maxWidth-f:getWidth(value))/2
-elseif align=='right' then px=px+maxWidth-f:getWidth(value) end
-G.setFont(f);G.setColor(0,0,0,.753);G.print(value,math.floor(px+.5)+1,py+1)
-G.setColor(color or ink);G.print(value,math.floor(px+.5),py)
-end
-local function card(x,y,cw,ch,selected,key)
-local px,py=xy(x,y)
-if not key then V.Gen3Screens.panel(px,py,cw*s,ch*s,s) end
-if selected then V.Gen3Screens.select(px+7*s,py+3*s,(cw-14)*s,(ch-6)*s,s) end
-end
-local function glyph(ch,x,y,cw,chh,size,color)
-if ch=='♂' or ch=='♀' then
-
-
-local cx,cy=xy(x+cw/2,y+chh*.42);local r=size*s*.21
-G.setColor(color or ink);G.setLineWidth(math.max(1,size*s*.065))
-G.circle('line',cx,cy,r,32)
-if ch=='♀' then
-G.line(cx,cy+r,cx,cy+r*2.3);G.line(cx-r*.6,cy+r*1.75,cx+r*.6,cy+r*1.75)
-else
-local ex,ey=cx+r*1.8,cy-r*1.8
-G.line(cx+r*.7,cy-r*.7,ex,ey);G.line(ex-r,ey,ex,ey,ex,ey+r)
-end
-else
-local f=namingFont(size*s)
-label(ch,x,y+(chh-f:getHeight()/s)/2,cw,size,color,'center')
-end
-end
-local title=tostring(st.title or 'Name')
-if st.template=='PLAYER' then title='Your name' end
-label(title,40,32,880,30,ink)
-card(40,90,880,122)
-local chars={}
-for ch in tostring(st.name or ''):gmatch('[%z\1-\127\194-\244][\128-\191]*') do chars[#chars+1]=ch end
-local count=math.max(1,tonumber(st.maxLen) or 7)
-label(#chars..' / '..count,770,104,126,14,muted,'right')
-local step=math.min(56,800/count)
-for i=1,count do
-local x=64+(i-1)*step
-local current=i==#chars+1
-if current then card(x,128,step-9,60,true,true) end
-if chars[i] then glyph(chars[i],x,128,step-9,60,30) end
-local px,py=xy(x+5,190)
-G.setColor(current and accent or {.35,.39,.34,1})
-G.rectangle('fill',px,py,(step-19)*s,math.max(1,2*s))
-end
-local pages=st.pages or NAMING_PAGES
-local pageIndex=(st.swapT and st.swapT>=64 and st.swapTo) or st.page or 1
-local page=pages[pageIndex] or pages[1]
-local pageNames={UPPER='Uppercase',LOWER='Lowercase',OTHERS='Symbols'}
-card(40,236,648,318)
-label(pageNames[page.id] or 'Keyboard',64,251,410,17,muted)
-label(pageIndex..' / '..#pages,590,251,74,15,muted,'right')
-local columns=1
-for _,row in ipairs(page.rows or {}) do columns=math.max(columns,#row) end
-local keyStep=608/columns
-for rowIndex,row in ipairs(page.rows or {}) do
-for col,ch in ipairs(row) do
-local x=64+(col-1)*keyStep;local y=286+(rowIndex-1)*62
-local selected=st.swapT==nil and st.row==rowIndex and st.col==col
-card(x,y,keyStep-8,52,selected,true)
-glyph(ch==' ' and 'Space' or ch,x,y,keyStep-8,52,ch==' ' and 12 or 25,selected and accent or ink)
-end
-end
-local nextPage=pages[pageIndex%#pages+1]
-local hints={pageNames[nextPage.id] or 'Next page','B button','START, then A'}
-for i,value in ipairs({'Page','Delete','Confirm'}) do
-local x,y=712,236+(i-1)*112
-local selected=st.col>(#((page.rows or {})[st.row] or {})) and st.btn==i
-card(x,y,208,94,selected)
-label(value,x+22,y+18,164,23,selected and accent or ink)
-label(hints[i],x+22,y+55,164,13,muted)
-end
-label('D-pad  Move     A  Select     B  Delete     SELECT  Page',40,583,880,14,muted,'center')
-if st.pcPages then
-G.setColor(0,0,0,.65);G.rectangle('fill',0,0,w,h)
-card(70,220,820,190)
-local px,py=xy(100,248)
-G.setFont(namingFont(24*s));G.setColor(ink)
-G.printf(st.pcPages[st.pcPage or 1] or '',px,py,760*s,'left')
-label('A  Continue',100,369,760,17,accent,'right')
-end
-G.pop();return true
+return V.NamingKeys.draw({title=st.template=='PLAYER' and 'Your name' or tostring(st.title or 'Name'),
+name=st.name,maxLen=st.maxLen,pages=st.pages,page=st.page,swapT=st.swapT,swapTo=st.swapTo,
+row=st.row,col=st.col,btn=st.btn,message=st.pcPages and (st.pcPages[st.pcPage or 1] or '')},w,h,rect,floating)
 end
 function U.drawNaming(st)
 if not st then return false end
 if st.template~='PLAYER' and st.template~='RIVAL' and V.Gen3MenuScene.floating()
 and V.Gen3Overlay.available() then
-
 
 if V.Gen3Overlay.namingPainted==st then return true end
 local painted=V.Gen3Overlay.paint(function(w,h) U.drawNamingSurface(st,w,h,nil,true) end)
@@ -621,16 +506,19 @@ table.insert(rows,math.max(1,#rows),{id='cbe-gen3',label='COLOSSEUM',onSelect=U.
 return rows
 end,115)
 
-
 local Chrome=req('src.ui.game3.chrome')
+local std,fixed,user,dialogueFrame=Chrome.stdFrame,Chrome.fixedStdFrame,Chrome.userFrame,Chrome.dialogueFrame
+local function plain() return V.Gen3Overlay and V.Gen3Overlay.plain end
 local function frame(tx,ty,tw,th)
 local G=g();G.push('all');G.setShader();G.setDepthMode()
 panel(tx*8-3,ty*8-3,tw*8+6,th*8+6)
 G.pop()
 end
-Chrome.stdFrame=frame;Chrome.fixedStdFrame=frame
-Chrome.userFrame=function(_,...) return frame(...) end
-Chrome.dialogueFrame=function()
+Chrome.stdFrame=function(...) if plain() then return std(...) end return frame(...) end
+Chrome.fixedStdFrame=function(...) if plain() then return fixed(...) end return frame(...) end
+Chrome.userFrame=function(kind,...) if plain() then return user(kind,...) end return frame(...) end
+Chrome.dialogueFrame=function(...)
+if plain() then return dialogueFrame(...) end
 local l,t,w,h=2,15,26,4
 if Chrome.dialogueWindow then l,t,w,h=Chrome.dialogueWindow() end
 frame(math.max(0,l-2),math.max(0,t-1),math.min(30,w+4),h+2)
@@ -640,7 +528,7 @@ local originalText=Message.drawText
 Message.drawText=function(...)
 local Screens=V.Gen3Screens
 if Screens and Screens.ownsBattleMessage and Screens.ownsBattleMessage(Message) then return end
-if Message._frame=='battle' or Message._frame=='braille' then return originalText(...) end
+if Message._frame=='battle' or Message._frame=='braille' or plain() then return originalText(...) end
 local old=Message._colors
 Message._colors=req('src.ui.game3.frlg_font').COLOR.WHITE
 local result={pcall(originalText,...)}
@@ -652,11 +540,11 @@ local Naming=req('src.ui.game3.naming')
 V.Gen3MenuScene.register(Naming,function()
 local st=Naming._state
 return st and st.template~='PLAYER' and st.template~='RIVAL'
-end)
+end,'revampedNamingUI')
 local nativeNamingDraw=Naming.draw
 Naming.draw=function(...)
-if Naming.isOpen and Naming.isOpen() and Naming._state then return U.drawNaming(Naming._state) end
-return nativeNamingDraw(...)
+if Naming.isOpen and Naming.isOpen() and Naming._state and V.UIStyle.feature('revampedNamingUI') then return U.drawNaming(Naming._state) end
+return V.Gen3Overlay.native('revampedNamingUI',nativeNamingDraw,...)
 end
 local namingClose,namingDismiss=Naming.close,Naming.dismiss
 Naming.close=function(...)
@@ -669,13 +557,16 @@ if V.Gen3Screens then V.Gen3Screens.install() end
 local okKit,Kit=pcall(req,'src.ui.game3.rse.scene_kit')
 local okBirch,Birch=pcall(req,'src.ui.game3.rse.birch_speech')
 if okKit and okBirch and Kit and Birch then
-Kit.birchDialogueFrame=function(tx,ty,tw,th)
+local birchFrame=Kit.birchDialogueFrame
+Kit.birchDialogueFrame=function(tx,ty,tw,th,...)
+if plain() then return birchFrame(tx,ty,tw,th,...) end
 local G=g();G.push('all');G.setShader();G.setDepthMode()
 panel((tx-1)*8,(ty-1)*8,(tw+1)*8,(th+2)*8)
 G.pop()
 end
 local nativeBirchDraw=Birch.draw
 Birch.draw=function(self,...)
+if plain() then return nativeBirchDraw(self,...) end
 local normal=Kit.messageColors
 Kit.messageColors=themedColors
 local result={pcall(nativeBirchDraw,self,...)}

@@ -1,10 +1,3 @@
-
-
-
-
-
-
-
 local V=... or {}
 local req=V.engineRequire or require
 local SaveState=V.MtBattleSaveState
@@ -51,7 +44,6 @@ local doubles=DoublesRuntime and type(DoublesRuntime.session)=="function" and Do
 if doubles and not doubles.closed then return doubles.core and doubles.core.phase=="command" end
 if screen.phase~="menu" then return false end
 
-
 if generation==1 and screen.player and screen.player.mon and (tonumber(screen.player.mon.hp) or 0)<=0 then return false end
 return true
 end
@@ -82,16 +74,12 @@ local stack=game and game.stack
 if not (stack and type(stack.top)=="function" and type(stack.pop)=="function") then return false,"state stack unavailable" end
 if stack:top()~=screen then return false,"battle screen is not active" end
 
-
-
-
 local liveBag=save.bag
 SaveState.restoreBag(game)
 if not SaveState.pauseSession(game,persist) then
 save.bag=liveBag
 return false,"save write failed"
 end
-
 
 battle.__cbeMtBattleSuspended=true
 screen.__cbeMtBattleSuspended=true
@@ -106,17 +94,9 @@ local restoreFinale=battle.__cbeMtBattleRestoreFinalePrefs
 battle.__cbeMtBattleRestoreFinalePrefs=nil
 if type(restoreFinale)=="function" then pcall(restoreFinale) end
 
-
-
 if BattleRuntime and type(BattleRuntime.closeWithoutResult)=="function" then
 pcall(BattleRuntime.closeWithoutResult,battle,"mt-battle-suspended")
 end
-
-
-
-
-
-
 
 if generation==2 then
 if type(screen.stopAlarm)=="function" then pcall(screen.stopAlarm,screen) end
@@ -166,5 +146,4 @@ SR.installed=true
 return true
 end
 
-SR._test={safeDecision=safeDecision,battleFor=battleFor,hostGameFor=hostGameFor}
 return SR

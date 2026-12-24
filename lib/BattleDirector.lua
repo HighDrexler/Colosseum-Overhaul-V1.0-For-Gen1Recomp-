@@ -83,8 +83,6 @@ state.prefetch.ready=tonumber(result.ready) or 0
 state.prefetch.queued=tonumber(result.queued) or 0
 state.prefetch.failed=tonumber(result.failed) or 0
 
-
-
 if state.prefetch.queued>0 and type(MoveFX.pumpPrefetch)=="function"
 and not (MoveFX.runtime and MoveFX.runtime.WorkBudget) then
 local okPump,pumped=pcall(MoveFX.pumpPrefetch,math.min(b and b.__cbeGeneration==3 and 16 or 8,state.prefetch.queued))
@@ -110,9 +108,13 @@ for _,side in ipairs({"player","enemy"}) do
 local seq=state.moves[side]
 if seq then
 seq.phase=phaseFor(seq)
+if seq.onLanding and self:landed(ctx,side) then
+local call=seq.onLanding;seq.onLanding=nil;pcall(call)
+end
 local d=math.max(.05,tonumber(seq.attackDuration) or .9)
-local tail=seq.impactAt and .42 or .18
-if state.time-(seq.startedAt or state.time)>d+tail and (not seq.fxSpec or seq.fxStarted) then
+-- An original animation runs on its own clock, so its move stays open until the hit has been shown.
+local tail=seq.impactAt and .42 or (type(seq.fxSpec)=="table" and 12 or .18)
+if state.time-(seq.startedAt or state.time)>d+tail and (not seq.fxSpec or seq.fxStarted or tail==12) then
 state.moves[side]=nil
 end
 end
@@ -128,19 +130,7 @@ if prev==name then return end
 state.seen[payload]=name
 end
 local b=battleOf(ctx)
-local gen2=b and b.__cbeGeneration==2
-local gen3Owned=b and b.__cbeGeneration==3 and V.Gen3Presentation
-and V.Gen3Presentation.session and V.Gen3Presentation.session.screen==b
-local queueSync=b and b.__cbePresentationQueueSync==true
-
-
-
-
-
-
-if queueSync and ((gen2 or gen3Owned) and
-(name=="battle.move_used" or name=="battle.damage_dealt" or name=="battle.fainted")) then return end
-if queueSync and name=="battle.fainted" then return end
+if S and S.awaitsPresentation(b,name) then return end
 local semantic=name
 if name=="battle.presentation_damage" then semantic="battle.damage_dealt"
 elseif name=="battle.presentation_faint" then semantic="battle.fainted" end
@@ -189,9 +179,6 @@ state.prefetch.ready=state.prefetch.ready+(tonumber(r.ready) or 0)
 state.prefetch.queued=state.prefetch.queued+queued
 state.prefetch.failed=state.prefetch.failed+(tonumber(r.failed) or 0)
 
-
-
-
 if queued>0 and type(MoveFX.pumpPrefetch)=="function"
 and not (MoveFX.runtime and MoveFX.runtime.WorkBudget) then
 local okPump,pumped=pcall(MoveFX.pumpPrefetch,math.min(4,queued))
@@ -209,10 +196,6 @@ elseif name=="battle.ended" then
 state.moves={player=nil,enemy=nil}
 end
 end
-
-
-
-
 
 function D:bindAttack(ctx,side,moveId,move,duration,fxSpec,wazaTimingPoints,presentationFrames,animationSlot,animationName)
 ensure(ctx)
@@ -238,10 +221,6 @@ if WazaSequence and type(WazaSequence.hasTimeline)=="function" and type(WazaSequ
 local okHas,has=pcall(WazaSequence.hasTimeline,WazaSequence,fxSpec,"attack")
 if okHas and has and not seq.wazaAttackSerial then
 
-
-
-
-
 local okStart,inst=pcall(WazaSequence.start,WazaSequence,ctx,side,fxSpec,{
 role="attack",target=seq.target,moveId=seq.moveId,move=seq.move,startedAt=seq.startedAt,
 globalTimingPoints=seq.wazaTimingPoints,presentationFrames=seq.presentationFrames,
@@ -252,7 +231,92 @@ end
 end
 seq.fxAt=fxCueTime(seq)
 seq.phase=phaseFor(seq)
+seq.boundAt=state.time
+seq.impactTime=D.impactTime(seq.wazaTimingPoints,seq.attackDuration)
+seq.awaitTransit=seq.wazaAttackSerial and D.sourceTransit(seq.fxSpec,tonumber(seq.fxSpec.moveId)) or false
 return seq
+end
+-- When an attack lands: the hit frame of the attacker's own animation, or the arrival of what it threw.
+function D.impactTime(points,body)
+points=type(points)=="table" and points or {}
+body=math.max(.05,tonumber(body) or .95)
+local frame=tonumber(points[2])
+if not frame or frame<=0 then frame=tonumber(points[1]) end
+local fallback=not frame or frame<=0 or frame/60>body
+if fallback then frame=body*60*.58 end
+return math.max(.08,frame/60),fallback
+end
+function D.sourceTransit(spec,moveId)
+local C=V.CurrentSpriteModels
+if not (type(spec)=="table" and C and C.particleTransitSpan) then return false end
+for _,phase in ipairs(spec.wazaPhases or {}) do
+local name=tostring(phase.name or ""):lower()
+if not name:match("^damage") and name~="status" then
+for _,entry in ipairs(phase.entries or {}) do
+if entry.kind=="particle" and C:particleTransitSpan(moveId,"attack",entry)~=100 then return true end
+end
+end
+end
+return false
+end
+function D.arrived(particles,moveId,serial)
+local C=V.CurrentSpriteModels
+if not (C and C.particleTransitSpan) then return false end
+for _,fx in ipairs(particles or {}) do
+if not fx.modelLinked and (serial==nil or fx.wazaSerial==serial) then
+local span=C:particleTransitSpan(moveId,"attack",fx.wazaEntry)
+if span~=100 then
+for _,p in ipairs(fx.vm and fx.vm.particles or {}) do
+local progress=C.particleTransitProgress and C:particleTransitProgress(fx,p)
+local there=(progress~=nil and progress>=.90) or (progress==nil and p.position and (tonumber(p.position[3]) or 0)>=span*.90)
+if p.alive~=false and there then return true end
+end
+end
+end
+end
+return false
+end
+local function sequence(serial)
+for _,inst in ipairs(serial and WazaSequence and WazaSequence.active or {}) do
+if inst.serial==serial and not inst.done then return inst end
+end
+end
+function D:landed(ctx,side)
+ensure(ctx)
+local seq=side and state.moves[side]
+if not seq or seq.impactAt then return true end
+if not seq.boundAt then return state.time-(seq.startedAt or state.time)>1.5 end
+if not seq.wazaAttackSerial then return true end
+if state.time-seq.boundAt<(seq.impactTime or .5) then return false end
+if not seq.awaitTransit or not sequence(seq.wazaAttackSerial) then return true end
+local C=V.CurrentSpriteModels
+return D.arrived(C and C.moveFxActive,tonumber(seq.fxSpec and seq.fxSpec.moveId),seq.wazaAttackSerial)
+end
+-- What a move does to its target is seen when it gets there, also when it does no harm.
+function D:whenLanded(ctx,side,call)
+ensure(ctx)
+local seq=side and state.moves[side]
+if not seq or self:landed(ctx,side) then return false end
+seq.onLanding=call
+return true
+end
+-- Something of the move can still be seen; the echo of its sound holds nobody up.
+function D:playing(ctx)
+ensure(ctx)
+for _,seq in pairs(state.moves) do if seq.onLanding then return true end end
+for _,inst in ipairs(WazaSequence and WazaSequence.active or {}) do
+if not inst.done then
+if inst.frame<(inst.sourceEndFrame or 0) then return true end
+for _,row in ipairs(inst.entries) do
+if row.entry.kind~="sound" and (not row.started or (row.hasUpdate and not row.finished)) then return true end
+end
+end
+end
+local C=V.CurrentSpriteModels
+for _,fx in ipairs(C and C.moveFxActive or {}) do
+if fx.wazaSerial and fx.vm and not fx.vm.done then return true end
+end
+return false
 end
 
 function D:bindDamage(ctx,attacker,target,fxSpec,moveId,move,wazaTimingPoints,presentationFrames)
@@ -263,8 +327,6 @@ return nil,"WazaSequence unavailable"
 end
 local okHas,has=pcall(WazaSequence.hasTimeline,WazaSequence,fxSpec,"damage")
 if not okHas or not has then return nil,"no damage Waza timeline" end
-
-
 
 local seq=state.moves[attacker]
 local okStart,inst,why=pcall(WazaSequence.start,WazaSequence,ctx,attacker,fxSpec,{

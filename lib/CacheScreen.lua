@@ -1,5 +1,3 @@
-
-
 local Screen={version=5}
 local fonts={}
 local color={bg={.028,.044,.049,1},panel={.065,.10,.11,1},edge={.29,.40,.39,1},
@@ -45,7 +43,6 @@ end
 end
 local mobile=Screen._platformOS=='Android' or Screen._platformOS=='iOS'
 
-
 local portrait=mobile and w/h<1.35 or h>w*1.25
 local margin=math.max(8,math.min(34,w*.035,h*.04))
 local pw=mobile and (w-2*margin) or math.min(portrait and 650 or 980,w-2*margin)
@@ -58,7 +55,6 @@ local pad=math.max(10,24*s)
 return {x=(w-pw)/2,y=(mobile or portrait) and margin or (h-ph)/2,w=pw,h=ph,
 s=s,pad=pad,portrait=portrait,mobile=mobile,controlY=avail}
 end
-
 
 local function wrapped(t,x,y,w,size,c,lines)
 local f=font(size);local line='';local rows={}
@@ -105,15 +101,12 @@ plate(l.x+4,l.y+5,l.w,l.h,{0,0,0,.32})
 plate(l.x,l.y,l.w,l.h,color.panel);plate(l.x,l.y,l.w,l.h,color.edge,true)
 plate(l.x,l.y,math.max(3,4*z),l.h,color.accent)
 text('COLOSSEUM / MODEL LIBRARY',x,y,bw,12*z,color.muted)
-local title=s.selector and 'Battle cache' or (s.error and 'Preparation paused' or
+local title=(s.error and 'Preparation paused' or
 (s.complete and (s.mode=='mtbattle' and 'Mt. Battle cache ready' or (s.full and 'Full catalog ready' or (#s.rows==0 and 'Catalog complete' or 'Batch saved'))) or
 (s.mode=='mtbattle' and 'Mt. Battle cache' or
 (s.mode=='quick' and 'Quick Start' or (s.full and 'Full catalog' or 'Preparing models')))))
 text(title,x,y+23*z,bw,30*z,color.ink)
-local sub=s.selector and ((not s.reuseChecked)
-and 'Checking saved cache. No model extraction starts until you select a mode.'
-or 'Choose a mode. No model extraction starts until you select it.') or
-(s.complete and 'Completed models are stored on this device.' or
+local sub=(s.complete and 'Completed models are stored on this device.' or
 (s.mode=='mtbattle' and 'Preparing required cross-generation models. Existing valid files are reused.' or
 (s.mode=='quick' and (l.portrait and ((tostring(s.batchLimit or 30)..' new models. Saved for future sessions.')) or ('Adding up to '..tostring(s.batchLimit or 30)..' uncached models for your save.')) or
 (s.full and 'Preparing all 386 normal models. Existing valid files are reused; battle actions stay on-demand.' or 'Loading the exact models this session needs.'))))
@@ -135,62 +128,7 @@ text(label,bx+12*z,by+(detail and 9*z or (bh-font(fs):getHeight())/2),bw2-24*z,f
 if detail then text(detail,bx+12*z,by+34*z,bw2-24*z,12*z,color.muted)end
 s.buttons[#s.buttons+1]={key=key,x=bx,y=by,w=bw2,h=bh}
 end
-if s.selector then
-local gap=10*z
-local labels
-if not s.reuseChecked then
-
-
-
-labels={{'wait','CHECKING SAVED CACHE','Looking for 30+ reusable models. This check does not extract or write models.'}}
-else
-labels={
-{'quick','SMART CACHE / +30','Team, caught, seen, nearby and level-relevant.'},
-{'batch60','SMART CACHE / +60','Same relevance ranking, with a larger persistent batch.'},
-{'batch120','SMART CACHE / +120','Broader coverage while still avoiding a forced full build.'},
-{'full','FULL CATALOG / 386','All 386 normal models. Existing valid cache is reused; action banks stay on-demand.'},
-{'b','MAIN MENU','Leave now. Your existing cache stays saved.'}}
-if s.startupRequest then
-if s.reuseEligible then
-table.insert(labels,1,{'reuse','REUSE CACHE',
-s.startupRequest.newGame and 'Use saved models; load only required starters, then begin New Game.'
-or 'Use saved models; load only required team models, then Continue.'})
-else
-table.insert(labels,1,{'startup',s.startupRequest.newGame and 'STARTER MODELS ONLY' or 'CURRENT TEAM ONLY',
-s.startupRequest.newGame and 'Prepare native starters, then begin New Game.' or 'Reuse / prepare your team, then Continue.'})
-end
-elseif s.reuseEligible then
-table.insert(labels,1,{'reuse','REUSE CACHE','Reuse saved models; load only the current team. No new smart-cache batch.'})
-end
-end
-local rowH=math.min(64*z,(contentEnd-contentY-(#labels-1)*gap)/#labels)
-
-
-
-local compactRows=rowH<46*z
-for i,row in ipairs(labels)do
-button(row[1],row[2],x,contentY+(i-1)*(rowH+gap),bw,rowH,s.reuseChecked and s.choice==i,compactRows and nil or row[3])
-end
-local status
-if s.reuseEligible then
-if s.reuseInfo and s.reuseInfo.certified then
-status='Previous cache save detected. Reuse loads only the models this session requires.'
-else
-local n=s.reuseInfo and tonumber(s.reuseInfo.cachedModels) or 30
-status=('Reusable cache detected: %d+ saved models. Pick +30 / +60 / +120 / 386, or reuse only.'):format(math.max(30,n or 30))
-end
-elseif not s.reuseChecked then
-status='Checking existing cache (read only). Completed model files are preserved.'
-elseif s.reuseChecked and s.reuseProbeError then
-status='Existing-cache check unavailable. Team/starter-only and manual cache modes remain available.'
-elseif inventory then
-status=('Saved: %d / 386 normal models'):format(inventory.cachedModels)
-else
-status='Completed files are checked before selecting each batch.'
-end
-text(status,x,footerY-17*z,bw,12*z,color.muted)
-text('A: SELECT    B: BACK',x,footerY+9*z,bw,12*z,color.ink)
-else
+do
 local done=math.min(#s.rows,math.max(0,s.index-1));local total=#s.rows
 local label=s.planning and 'CHECKING YOUR SAVED CACHE' or (s.complete and 'PERSISTED ON DEVICE' or 'THIS PASS')
 text(label,x,contentY,bw,12*z,color.muted)
@@ -240,8 +178,6 @@ end
 end
 G.pop()
 end
-Screen._test={shorten=shorten,layout=Screen.layout}
-
 
 function Screen.drawRuntimeError(w,h,detail)
 if not (love and love.graphics) then return end

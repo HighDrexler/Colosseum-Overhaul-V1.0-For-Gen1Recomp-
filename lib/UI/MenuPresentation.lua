@@ -1,5 +1,3 @@
-
-
 local sharedPresentation=...
 local M={}
 function M.bind(ctx)
@@ -13,6 +11,23 @@ local partyHPBarFinal,partyMoveName,partyMovePP,partyStat=ctx.hpBar,ctx.moveName
 local UI_TEXT_SCALE=ctx.textScale or 1.08
 local function clamp(n,a,b) return math.max(a,math.min(b,n)) end
 local R={}
+-- One line in the middle of its row, whatever font and size the player chose; it gets smaller before it leaves the row.
+local function rowText(value,x,y,w,h,size,color,align)
+local ox,oy,sc=finalCanvas();local g=love.graphics
+g.push("all");g.origin()
+ctx.style.text(ctx.decode and ctx.decode(value) or value,ox+x*sc,oy+y*sc,w*sc,h*sc,size*UI_TEXT_SCALE*sc,color,align)
+g.pop()
+end
+-- Broken where the lines as drawn are full; a font measured at another size would let words run into the next line.
+local function wrapText(value,size,width)
+local _,_,sc=finalCanvas();local rows,row={},nil
+for word in tostring(value or ""):gmatch("%S+") do
+local longer=row and row.." "..word or word
+if row and finalTextWidth(longer,size,sc)>width then rows[#rows+1]=row;row=word else row=longer end
+end
+rows[#rows+1]=row
+return rows
+end
 local presentation=assert(ctx.presentation or sharedPresentation)
 local runoffContext={g=love.graphics,setUIColor=GoldCompat.setUIColor}
 local function drawColosseumRunoffPanel(...)
@@ -36,8 +51,6 @@ local y=math.max(4,math.floor((144-h)/2))
 g.push("all")
 g.translate(ox,oy)
 g.scale(sc,sc)
-
-
 
 drawColosseumRunoffPanel(x,y,w,h,16)
 
@@ -63,7 +76,7 @@ if not item then break end
 local yy=y+18+(row-1)*rowH
 local selected=(state.scroll+row)==state.index
 local cfg=item.__gen3uiUIRow
-local value=cfg and DexUI.optionDisplay(cfg) or ""
+local value=item.value or cfg and DexUI.optionDisplay(cfg) or ""
 finalTextFitted(item.label,x+8,yy+1,3.2,1.65,
 selected and {1,1,1,1} or {0.73,0.86,0.81,1},
 ox,oy,sc,"left",state.fullWidthRows and w-14 or 49,rowH-2)
@@ -81,9 +94,6 @@ return
 end
 
 local visible = (state.maxVisible and math.min(state.maxVisible, #state.items)) or #state.items
-
-
-
 
 local metricPx=math.max(4,math.floor(4.2*sc+0.5))
 local metricH=font(metricPx*UI_TEXT_SCALE*GoldCompat.userTextScale()):getHeight()
@@ -157,6 +167,8 @@ GoldCompat.setUIColor("surface",0.055,0.105,0.115,alpha or 0.86)
 roundedRect("fill",x,y,w,h,3)
 GoldCompat.setUIColor(selected and "accent" or "trim",selected and {0.78,0.14,0.10,0.98}
 or {0.45,0.57,0.55,0.96})
+-- A bar of one line has no room for more than a line around it.
+if h>=14 and presentation.border(love.graphics,"round",x,y,w,h,3,.28) then return end
 roundedRect("line",x,y,w,h,3)
 GoldCompat.setUIColor(selected and "accent" or "trim",selected and {0.98,0.34,0.18,0.96}
 or {0.12,0.22,0.22,0.92})
@@ -168,8 +180,6 @@ GoldCompat.setUIColor("surface",0.015,0.025,0.030,0.92)
 roundedRect("fill",x,y,w,h,2)
 GoldCompat.setUIColor("trim",0.36,0.46,0.44,0.96)
 roundedRect("line",x,y,w,h,2)
-
-
 
 if GoldCompat.drawColosseumPortrait(game,mon,x+0.8,y+0.8,w-1.6,h-1.6) then return end
 
@@ -248,9 +258,6 @@ local cardYs={5,31,57}
 
 if doubles then
 
-
-
-
 for _,card in ipairs(state.doublesCards or {}) do
 local x,y,w,h=card.x,card.y,card.w,card.h
 local mon=card.index and party[card.index]
@@ -271,7 +278,6 @@ if not mon.isEgg then
 partyText("Lv"..tostring(mon.level or "?"),right-14,y+2.2,2.25,{0.94,0.86,0.42,1},"right",14)
 local gender=GoldCompat.genderSymbol(mon)
 if gender then
-
 
 pcall(GoldCompat.drawGenderIcon,ox+(textX-2)*sc,oy+(y+h-5.5)*sc,
 math.max(8,2.2*sc),gender)
@@ -332,7 +338,7 @@ partyText(level,x+cardW-17,y+3,2.35,{0.94,0.86,0.42,1},"left",14)
 local gender=GoldCompat.genderSymbol(mon)
 if gender then
 local gx=math.min(x+23+partyTextWidth(name,nameSize)+1,x+cardW-21)
-pcall(GoldCompat.drawGenderIcon,ox+gx*sc,oy+(y+3)*sc,7,gender)
+pcall(GoldCompat.drawGenderIcon,ox+gx*sc,oy+(y+4.1)*sc,math.max(9,2.7*sc),gender)
 end
 
 local hpMax=maxHPFor(mon)
@@ -356,12 +362,11 @@ end
 end
 else
 panel(x,y,cardW,cardH,false,0.50)
-partyText("—",x+35,y+8,3,{0.56,0.64,0.62,0.72})
+partyText("-",x+35,y+8,3,{0.56,0.64,0.62,0.72})
 end
 end
 
 end
-
 
 local dx,dy,dw,dh=5,83,150,44
 panel(dx,dy,dw,dh,true,0.88)
@@ -461,7 +466,6 @@ end
 
 local submenuOpen=state.submenu~=nil and state.submenu~=false
 
-
 if not state.hideFooter then
 panel(5,130,117,10,false,0.88)
 panel(125,130,30,10,(doubles and state.doublesExit) or state.exitSelected,0.88)
@@ -469,7 +473,7 @@ local prompt
 if replacing then
 local count=#moves
 prompt=(learn.index or 1)>count and "Cancel move learning?"
-or "Choose a move to replace."
+or learn.forgetOnly and "Choose a move to forget." or "Choose a move to replace."
 elseif state.switchFrom then
 prompt="Move to where?"
 elseif state.__gen3uiItemTarget and itemTargetIsStone(state) then
@@ -479,6 +483,13 @@ prompt="Use item on which POKéMON?"
 elseif type(state.bottomMessage)=="function" then
 local ok,value=pcall(state.bottomMessage,state)
 prompt=ok and value or nil
+end
+-- Gen 2 keeps its prompts as text keys.
+if not prompt and type(state.PROMPTS)=="table" then
+local key=state.switchFrom and state.PROMPTS.moveTo or state.softboiledFrom and state.PROMPTS.useItem
+or #(state.party or {})==0 and state.PROMPTS.none or state.promptIsBuiltin and state.prompt
+local ok,value=pcall(state.rom,state,key)
+prompt=key and ok and value or nil
 end
 prompt=tostring(prompt or state.prompt or "Choose a POKéMON.")
 :gsub("<PK><MN>","POKéMON"):gsub("\n"," ")
@@ -490,12 +501,6 @@ partyText(prompt,9,133,promptSize,{0.98,0.98,0.94,1},"left",107)
 partyText(state.exitLabel or (doubles and (state.doublesRequired and "REQUIRED" or "B: EXIT") or (submenuOpen and "B: BACK" or "B: EXIT")),128,133,2.25,
 {0.98,0.98,0.94,1},"center",24)
 end
-
-
-
-
-
-
 
 local submenuItems=state.subItems
 local submenuIndex=state.subIndex
@@ -509,9 +514,6 @@ local battleSubmenu=submenuOpen and (
 state.wantsBattleSubmenu==true
 or (submenuState and submenuState.battle==true)
 or (state.battle and state.onSwitch~=nil))
-
-
-
 
 if battleSubmenu and type(submenuItems)~="table" then
 submenuItems={
@@ -527,9 +529,6 @@ local count=#submenuItems
 local leftMargin=math.max(0,ox/sc)
 
 if battleSubmenu then
-
-
-
 
 local sw=46
 local sh=10+count*9
@@ -553,11 +552,7 @@ else
 local sw=42
 local sh=math.min(ctx.partyActionMaxHeight or 64,6+count*10)
 
-
-
 local sx=leftMargin>=sw+4 and -(sw+3) or 5
-
-
 
 local sy=leftMargin>=sw+4 and math.max(18,(144-sh)*0.5) or 5
 panel(sx,sy,sw,sh,true,0.96)
@@ -581,182 +576,18 @@ g.pop()
 return true
 end
 
-function R.bag(pack,winW,winH,embedded)
+function R.bag(pack,winW,winH)
 local G=love.graphics
 winW=winW or G.getWidth()
 winH=winH or G.getHeight()
 local ox,oy,sc=finalCanvas()
 
-
-
-if pack.give and not embedded then
+if pack.give then
 local party=GoldCompat.flowStateBelow(pack.game,pack,"party")
 if party then
 pcall(GoldCompat.drawGoldPartyMenu,party,winW,winH)
 end
 end
-
-if embedded then
-
-
-
-
-local x=5
-local y=24
-local w=150
-local h=112
-
-G.push("all")
-G.translate(ox,oy)
-G.scale(sc,sc)
-
-drawColosseumRunoffPanel(x,y,w,h,13)
-G.setColor(0.006,0.026,0.030,0.91)
-G.polygon("fill",x+4,y+17,x+w+3,y+17,x+w+3,y+h-7,
-x+8,y+h-7,x+4,y+h-11)
-G.setColor(0.25,0.55,0.53,0.74)
-G.line(x+7,y+18,x+w-2,y+18)
-
-local pocket=pack.pocket and pack:pocket() or {id="ITEM",label="ITEMS"}
-local tabs={"ITEMS","BALLS","KEY","TM/HM"}
-local ids=pack.pocketIds or {"ITEM","BALL","KEY_ITEM","TM_HM"}
-local tabW=(w-8)/4
-for i,label in ipairs(tabs) do
-local tx=x+4+(i-1)*tabW
-local selected=pocket.id==ids[i]
-G.setColor(selected and 0.06 or 0.025,
-selected and 0.31 or 0.085,
-selected and 0.28 or 0.09,selected and 0.96 or 0.72)
-G.polygon("fill",tx,y+5,tx+tabW-4,y+5,tx+tabW-1,y+8,
-tx+tabW-4,y+14,tx,y+14)
-end
-
-
-G.setColor(0.22,0.52,0.49,0.76)
-G.rectangle("fill",x+5,y+18,w-10,1)
-
-local rows=pack.rows or {}
-local first=(pack.scroll or 0)+1
-local visible=tonumber(pack.visibleRows) or 6
-for r=1,visible do
-local idx=first+r-1
-local yy=y+23+(r-1)*10
-if idx==(pack.index or 1) then
-drawColosseumRunoffSelection(x+6,yy-1,w-12,9)
-end
-end
-
-
-G.setColor(0.008,0.033,0.036,0.96)
-roundedRect("fill",x+5,y+h-29,w-10,22,2)
-G.setColor(0.26,0.58,0.56,0.86)
-roundedRect("line",x+5,y+h-29,w-10,22,2)
-
-G.pop()
-
-for i,label in ipairs(tabs) do
-local tx=x+4+(i-1)*tabW
-GoldCompat.panelText(label,tx,y+7,2.15,
-pocket.id==ids[i] and {0.94,1.00,0.97,1} or {0.48,0.67,0.63,1},
-"center",tabW-1)
-end
-
-
-if (pack.scroll or 0)>0 then
-GoldCompat.panelText("▲",x+w-11,y+20,2.1,{0.40,0.83,0.72,1})
-end
-if ((pack.scroll or 0)+visible)<#rows then
-GoldCompat.panelText("▼",x+w-11,y+h-34,2.1,{0.40,0.83,0.72,1})
-end
-
-for r=1,visible do
-local idx=first+r-1
-local yy=y+23+(r-1)*10
-local row=rows[idx]
-local selected=idx==(pack.index or 1)
-if row then
-local label=tostring(row.name or row.id or "")
-GoldCompat.panelText(label,x+9,yy+1,3.0,
-selected and {1,1,1,1} or {0.68,0.83,0.79,1},"left",w-27)
-if row.showCount then
-GoldCompat.panelText("×"..tostring(row.count or 1),x+w-20,yy+1,2.55,
-selected and {1,1,1,1} or {0.48,0.68,0.64,1},"right",12)
-elseif row.teaches then
-GoldCompat.panelText(row.teaches,x+w-31,yy+1,2.15,
-selected and {0.90,1.00,0.91,1} or {0.43,0.66,0.61,1},"right",24)
-end
-elseif idx==#rows+1 then
-GoldCompat.panelText("CANCEL",x+9,yy+1,3.0,
-selected and {1,1,1,1} or {0.68,0.83,0.79,1})
-end
-end
-
-local desc
-if pack.message then
-desc=table.concat(pack.message," ")
-elseif pack.description then
-local ok,v=pcall(pack.description,pack)
-if ok then desc=v end
-end
-desc=GoldCompat.cleanItemDescription(desc or "Choose an item.")
-local f=font(2.55*UI_TEXT_SCALE*GoldCompat.userTextScale())
-local _,wrapped=f:getWrap(desc,w-18)
-for i=1,math.min(2,#wrapped) do
-GoldCompat.panelText(wrapped[i],x+10,y+h-24+(i-1)*7,2.55,
-{0.84,0.94,0.90,1},"left",w-20)
-end
-
-
-if pack.submenu then
-local m=pack.submenu
-local count=#(m.rows or {})
-local mw=34
-local mh=count*9+8
-local mx=x+5
-local my=math.max(y+20,y+h-mh-32)
-G.push("all"); G.translate(ox,oy); G.scale(sc,sc)
-G.setColor(0.005,0.025,0.029,0.97); roundedRect("fill",mx,my,mw,mh,2)
-G.setColor(0.28,0.61,0.58,0.96); roundedRect("line",mx,my,mw,mh,2)
-for i=1,count do
-if i==m.index then
-drawColosseumRunoffSelection(mx+3,my+4+(i-1)*9,mw-6,8)
-end
-end
-G.pop()
-for i,id in ipairs(m.rows or {}) do
-local labels={use="USE",give="GIVE",toss="TOSS",sel="SEL",quit="QUIT"}
-GoldCompat.panelText(labels[id] or tostring(id),mx+8,my+5+(i-1)*9,2.7,
-i==m.index and {1,1,1,1} or {0.66,0.82,0.77,1})
-end
-end
-
-if pack.qtyState then
-local q=pack.qtyState
-GoldCompat.panelText(("HOW MANY?  ×%02d"):format(q.qty or 1),
-x+10,y+h-41,2.9,{0.84,0.96,0.90,1})
-end
-if pack.confirm then
-GoldCompat.panelText(pack.confirm.choice==1 and "YES  /  no" or "yes  /  NO",
-x+w-40,y+h-41,2.6,{0.84,0.96,0.90,1})
-end
-
-return
-end
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 local pocket=pack.pocket and pack:pocket() or {id="ITEM",label="ITEMS"}
 local ids=pack.pocketIds or {"ITEM","BALL","KEY_ITEM","TM_HM"}
@@ -774,10 +605,6 @@ local headerH,tabRowH,topChevH,footerChevH = 11,12,5,5
 local listBodyTop=listY+headerH+tabRowH+topChevH
 local listBodyBottom=listY+listH-footerChevH
 
-
-
-
-
 local visible=tonumber(pack.visibleRows) or 7
 local rowH=(listBodyBottom-listBodyTop)/visible
 
@@ -792,21 +619,19 @@ G.push("all")
 G.translate(ox,oy)
 G.scale(sc,sc)
 
-
 local hx1,hx2=listX+3,listX+listW-3
 G.setColor(0.03,0.07,0.08,0.55)
 G.polygon("fill",hx1+1,listY+1,hx2+1,listY+1,listX+listW+1,listY+headerH*0.5+1,
 hx2+1,listY+headerH+1,hx1+1,listY+headerH+1,listX+1,listY+headerH*0.5+1)
-G.setColor(0.18,0.36,0.36,0.96)
+GoldCompat.setUIColor("surface",0.18,0.36,0.36,0.96)
 G.polygon("fill",hx1,listY,hx2,listY,listX+listW,listY+headerH*0.5,
 hx2,listY+headerH,hx1,listY+headerH,listX,listY+headerH*0.5)
-G.setColor(0.40,0.66,0.63,0.55)
+GoldCompat.setUIColor("trim",0.40,0.66,0.63,0.55)
 G.line(hx1+2,listY+1.4,hx2-2,listY+1.4)
-G.setColor(0.05,0.15,0.16,0.95)
+GoldCompat.setUIColor("surface",0.05,0.15,0.16,0.95)
 G.setLineWidth(0.6)
 G.polygon("line",hx1,listY,hx2,listY,listX+listW,listY+headerH*0.5,
 hx2,listY+headerH,hx1,listY+headerH,listX,listY+headerH*0.5)
-
 
 local cx=listX+listW/2
 local usable=listW-20
@@ -836,10 +661,9 @@ G.circle("line",dx,dotY,2.9)
 end
 end
 
-
 local canScrollUp=(pack.scroll or 0)>0
 local canScrollDown=((pack.scroll or 0)+visible)<#rows
-G.setColor(0.03,0.09,0.10,0.85)
+GoldCompat.setUIColor("surface",0.03,0.09,0.10,0.85)
 roundedRect("fill",rx,listBodyTop-topChevH,rw,topChevH,1.4)
 roundedRect("fill",rx,listBodyBottom,rw,footerChevH,1.4)
 G.setColor(canScrollUp and 0.44 or 0.16,canScrollUp and 0.86 or 0.24,
@@ -849,10 +673,9 @@ G.setColor(canScrollDown and 0.44 or 0.16,canScrollDown and 0.86 or 0.24,
 canScrollDown and 0.78 or 0.25,canScrollDown and 1 or 0.6)
 G.polygon("fill",cx-3.5,listBodyBottom+1.6,cx+3.5,listBodyBottom+1.6,cx,listBodyBottom+4.4)
 
-
 GoldCompat.setUIColor("surface",0.006,0.028,0.031,0.90)
 G.rectangle("fill",rx,listBodyTop,rw,listBodyBottom-listBodyTop)
-G.setColor(0.20,0.44,0.42,0.55)
+GoldCompat.setUIColor("trim",0.20,0.44,0.42,0.55)
 G.rectangle("line",rx,listBodyTop,rw,listBodyBottom-listBodyTop)
 
 for r=1,visible do
@@ -860,9 +683,9 @@ local idx=first+r-1
 local ry=listBodyTop+(r-1)*rowH
 local selected=idx==(pack.index or 1)
 if selected then
-G.setColor(0.05,0.26,0.23,0.95)
+GoldCompat.setUIColor("selection",0.05,0.26,0.23,0.95)
 roundedRect("fill",rx+1.5,ry+0.7,rw-3,rowH-1.4,(rowH-1.4)*0.5)
-G.setColor(0.30,0.92,0.62,0.95)
+GoldCompat.setUIColor("accent",0.30,0.92,0.62,0.95)
 G.setLineWidth(0.7)
 roundedRect("line",rx+1.5,ry+0.7,rw-3,rowH-1.4,(rowH-1.4)*0.5)
 GoldCompat.setUIColor("accent",1.00,0.36,0.16,1)
@@ -872,9 +695,7 @@ end
 
 G.pop()
 
-
-GoldCompat.panelText(headerTitle,listX,listY+2.2,3.6,
-{0.95,1.00,0.97,1},"center",listW)
+rowText(headerTitle,listX+6,listY+1,listW-12,headerH-1.5,3.6,{0.95,1.00,0.97,1},"center")
 
 for r=1,visible do
 local idx=first+r-1
@@ -884,33 +705,31 @@ local selected=idx==(pack.index or 1)
 local textX=rx+(selected and 10 or 6)
 if row then
 local label=tostring(row.name or row.id or "")
-GoldCompat.panelText(label,textX,ry+rowH*0.16,2.9,
-selected and {1,1,1,1} or {0.66,0.82,0.78,1},"left",rw-30)
+if row.teaches and not label:find(row.teaches,1,true) then label=label.."  "..row.teaches end
+rowText(label,textX,ry+.7,rx+rw-(row.showCount and 20 or 6)-textX,rowH-1.4,2.9,
+selected and {1,1,1,1} or {0.66,0.82,0.78,1},"left")
 if row.showCount then
-GoldCompat.panelText("×"..tostring(row.count or 1),rx+rw-20,ry+rowH*0.16,2.5,
-selected and {1,1,1,1} or {0.48,0.68,0.64,1},"right",16)
-elseif row.teaches then
-GoldCompat.panelText(row.teaches,rx+rw-30,ry+rowH*0.16,2.1,
-selected and {0.90,1.00,0.91,1} or {0.43,0.66,0.61,1},"right",26)
+rowText("×"..tostring(row.count or 1),rx+rw-20,ry+.7,16,rowH-1.4,2.5,
+selected and {1,1,1,1} or {0.48,0.68,0.64,1},"right")
 end
 elseif idx==#rows+1 then
-GoldCompat.panelText("CANCEL",textX,ry+rowH*0.16,2.9,
+rowText("CANCEL",textX,ry+.7,rw-16,rowH-1.4,2.9,
 selected and {1,1,1,1} or {0.66,0.82,0.78,1})
 end
 end
-
-
 
 G.push("all")
 G.translate(ox,oy)
 G.scale(sc,sc)
 G.setColor(0.02,0.04,0.05,0.45)
 roundedRect("fill",descX+1,descY+1.4,descW,descH,4)
-G.setColor(0.008,0.032,0.035,0.93)
+GoldCompat.setUIColor("surface",0.008,0.032,0.035,0.93)
 roundedRect("fill",descX,descY,descW,descH,3.5)
-G.setColor(0.30,0.60,0.58,0.85)
+GoldCompat.setUIColor("trim",0.30,0.60,0.58,0.85)
+if not presentation.border(G,"round",descX,descY,descW,descH,3.5,.28) then
 G.setLineWidth(0.8)
 roundedRect("line",descX,descY,descW,descH,3.5)
+end
 G.setColor(0.45,0.78,0.72,0.30)
 G.line(descX+4,descY+1.6,descX+descW-4,descY+1.6)
 G.pop()
@@ -922,8 +741,6 @@ GoldCompat.panelText(("×%02d"):format(q.qty or 1),descX+6,descY+15,4.2,
 {1.00,0.78,0.55,1})
 elseif pack.confirm then
 GoldCompat.panelText(pack.confirm.prompt or "USE THIS ITEM?",descX+6,descY+5,2.8,{0.90,0.98,0.94,1})
-GoldCompat.panelText(pack.confirm.choice==1 and "YES  /  no" or "yes  /  NO",
-descX+6,descY+16,3.1,{1.00,0.78,0.55,1})
 else
 local desc
 if pack.message then
@@ -933,50 +750,20 @@ local ok,v=pcall(pack.description,pack)
 if ok then desc=v end
 end
 desc=GoldCompat.cleanItemDescription(desc or "Choose an item.")
-local f=font(2.5*UI_TEXT_SCALE*GoldCompat.userTextScale())
-local _,wrapped=f:getWrap(desc,descW-10)
+local wrapped=wrapText(desc,2.5,descW-11)
 for i=1,math.min(3,#wrapped) do
-GoldCompat.panelText(wrapped[i],descX+5,descY+5+(i-1)*8,2.5,
-{0.84,0.94,0.90,1},"left",descW-10)
+GoldCompat.panelText(wrapped[i],descX+5,descY+5+(i-1)*8,2.5,{0.84,0.94,0.90,1})
 end
 end
 
-
-
+-- One column: the cartridge moves this menu with up and down.
 if pack.submenu then
-local m=pack.submenu
-local count=#(m.rows or {})
-local mw=36
-local mh=count*9+7
-local mx=listX-mw-3
-local my=math.max(listBodyTop,math.min(listY+listH-mh,
-listBodyTop+((pack.index or 1)-first)*rowH-2))
-
-G.push("all")
-G.translate(ox,oy)
-G.scale(sc,sc)
-G.setColor(0.02,0.04,0.05,0.5)
-roundedRect("fill",mx+1,my+1.4,mw,mh,3)
-GoldCompat.setUIColor("surface",0.006,0.030,0.033,0.96)
-roundedRect("fill",mx,my,mw,mh,2.6)
-G.setColor(0.30,0.60,0.58,0.9)
-roundedRect("line",mx,my,mw,mh,2.6)
-for i=1,count do
-if i==m.index then
-local ry=my+4+(i-1)*9
-G.setColor(0.05,0.26,0.23,0.95)
-roundedRect("fill",mx+2,ry-0.5,mw-4,8,3.5)
-GoldCompat.setUIColor("accent",1.00,0.36,0.16,1)
-G.circle("fill",mx+6.5,ry+3.5,1.6)
-end
-end
-G.pop()
-
 local labels={use="USE",give="GIVE",toss="TOSS",sel="SEL",quit="CANCEL"}
-for i,id in ipairs(m.rows or {}) do
-GoldCompat.panelText(labels[id] or tostring(id):upper(),mx+11,my+5+(i-1)*9,2.6,
-i==m.index and {1,1,1,1} or {0.66,0.82,0.77,1})
-end
+local options={}
+for i,id in ipairs(pack.submenu.rows or {}) do options[i]=labels[id] or tostring(id):upper() end
+GoldCompat.drawSharedChoices(options,pack.submenu.index,{anchor=false})
+elseif pack.confirm then
+GoldCompat.drawSharedChoices({"YES","NO"},pack.confirm.choice,{anchor=false})
 end
 end
 return R

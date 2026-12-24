@@ -1,15 +1,9 @@
-
-
-
-
 local M={}
 local H
 local function clamp(v,a,b) return math.max(a,math.min(b,v)) end
 function M.configure(helpers) H=helpers end
 function M.active(viewport)
 if not H then return false end
-
-
 
 return true
 end
@@ -22,10 +16,12 @@ local desktop=H and not H.mobile and w>=900 and h>=500 and not portrait
 local s=desktop and clamp(math.min(w/1280,h/720),.85,1.8)
 or (portrait and clamp(math.min(w/420,h/580),.80,2.6)
 or clamp(math.min(w/844,h/350),.80,2.6))
+local box=H and H.boxScale and H.boxScale() or 1
+if box<1 or h>=600 then s=s*box end
 local margin=10*s;local gap=8*s;local pad=10*s
 local function height(px)
 local f=H and H.fontFor and H.fontFor(px)
-return math.ceil(f and f.getHeight and f:getHeight() or px*1.2)
+return math.ceil(f and (H.lineHeight and H.lineHeight(f) or f.getHeight and f:getHeight()) or px*1.2)
 end
 local titleSize=math.max(18,21*s);local smallSize=math.max(11,12*s)
 local titleH,smallH=height(titleSize),height(smallSize)
@@ -50,13 +46,8 @@ L.footer={x=x+margin,y=y+h-margin-footerH,w=innerW,h=footerH}
 local top=L.header.y+headerH+gap
 local bottom=L.footer.y-gap
 
-
-
 local sideCatalog=opts.teamCatalog and w>=560
 if sideCatalog then
-
-
-
 
 local minCard=pad*2+26*s+L.rowH+math.max(math.ceil(L.bodySize*1.22),height(L.bodySize)+math.ceil(s))
 local teamAtSide=teamH>0 and not portrait and bottom-top-teamH-gap<minCard
@@ -69,7 +60,6 @@ L.clear={x=rx,y=top,w=rw,h=teamAtSide and math.max(0,L.team.y-gap-top) or L.card
 elseif portrait then
 if teamH>0 then L.team={x=x+margin,y=bottom-teamH,w=innerW,h=teamH};bottom=L.team.y-gap end
 local heroH=h*((opts.focusedList or opts.teamCatalog) and .12 or .27)
-
 
 local minCard=pad*2+26*s+L.rowH+height(L.bodySize)
 heroH=math.max(0,math.min(heroH,bottom-top-minCard-gap))
@@ -87,7 +77,6 @@ local chrome=pad*2+18*s+8*s
 local maxDetail=math.floor((L.card.h-chrome-L.rowH)/L.lineH)
 L.detailLines=math.max(1,math.min(L.detailLines,maxDetail))
 L.detailH=L.detailLines*L.lineH
-
 
 if tonumber(opts.rowCount) and opts.rowCount>=0 then
 local needed=chrome+L.detailH+math.max(1,opts.rowCount)*L.rowH
@@ -110,8 +99,6 @@ visible=math.max(1,math.floor(visible or 1))
 local first=math.max(1,math.min(math.max(1,count-visible+1),cursor-math.floor(visible/2)))
 return first,math.min(count,first+visible-1),cursor
 end
-
-
 
 function M.ellipsize(value,size,width)
 value=tostring(value or ""):gsub("[\r\n]+"," ")
@@ -164,7 +151,6 @@ local opts={team=team~=false,focusedList=model.focusedList,teamCatalog=model.tea
 tabCount=#tabs,twoLineRows=model.twoLineRows,rowCount=#(model.rows or {})}
 local L=M.layout(w,h,x,y,opts)
 
-
 local hints={}
 for _,hint in ipairs(model.hints or {"UP/DOWN Browse   A Select","B Back"}) do
 for _,line in ipairs(M.wrap(hint,L.smallSize,L.footer.w-L.pad*2)) do hints[#hints+1]=line end
@@ -189,10 +175,10 @@ if L.tabs then
 local gap=4*s;local tw=(L.tabs.w-gap*math.max(0,#tabs-1))/#tabs
 for i,tab in ipairs(tabs) do
 local tx=L.tabs.x+(i-1)*(tw+gap);local c=tab.active and C.goldSoft or C.panelSoft
-g.setColor(c[1],c[2],c[3],tab.active and .95 or .55)
+H.set(g,c,tab.active and .95 or .55)
 g.rectangle("fill",tx,L.tabs.y,tw,L.tabs.h,3*s,3*s)
 if tab.active then
-g.setColor(C.orange[1],C.orange[2],C.orange[3],1)
+H.set(g,C.orange,1)
 g.rectangle("fill",tx,L.tabs.y+L.tabs.h-2*s,tw,2*s)
 end
 M.line(g,tab.label,{x=tx+5*s,y=L.tabs.y+4*s,w=tw-10*s},L.smallSize,tab.active and C.ink or C.muted)
@@ -206,10 +192,10 @@ for i=first,last do
 local row=rows[i];local focused=i==cursor
 local r={x=L.list.x,y=L.list.y+(i-first)*L.rowH,w=L.list.w,h=L.rowH-4*s}
 local c=focused and C.goldSoft or C.panelSoft
-g.setColor(c[1],c[2],c[3],focused and .94 or .38)
+H.set(g,c,focused and .94 or .38)
 g.rectangle("fill",r.x,r.y,r.w,r.h,3*s,3*s)
 if focused then
-g.setColor(C.orange[1],C.orange[2],C.orange[3],1)
+H.set(g,C.orange,1)
 g.rectangle("fill",r.x,r.y,3*s,r.h)
 end
 local badge=tostring(row.badge or "")

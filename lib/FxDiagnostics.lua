@@ -1,10 +1,3 @@
-
-
-
-
-
-
-
 local V=...
 local D={version=1,lines={},dirty=false,lastFlush=0,sessions=0,MAX=600}
 D.PATH='build/battle_fx_diagnostics.txt'
@@ -53,8 +46,6 @@ end
 function D.flush(force)
 if not D.dirty then return false end
 
-
-
 if not force and V.Gen3Runtime and V.Gen3Runtime.active then return false end
 local t=now()
 if not force and t-D.lastFlush<1.0 then return false end
@@ -75,7 +66,6 @@ D.note('battle.start',{session=D.sessions,generation=b and b.__cbeGeneration,dou
 arena=ctx and ctx.arena and ctx.arena.id})
 end
 
-
 function D.world(world)
 local out={models=0,effects=0,particles=0,surfaces=''}
 if type(world)~='table' then return out end
@@ -92,7 +82,6 @@ out.particles=out.particles+n
 end
 return out
 end
-
 
 function D.sample(track,kind,extra,every)
 if not D.enabled() or type(track)~='table' then return end

@@ -1,9 +1,3 @@
-
-
-
-
-
-
 local V=... or {}
 local Identity=assert(V.ColosseumDexIdentity,"ColosseumDexIdentity dependency required")
 local Names=assert(V.ColosseumDexNames,"ColosseumDexNames dependency required")
@@ -40,7 +34,6 @@ end
 local function sanitizedDisplayDef(def)
 if type(def)~="table" then return nil end
 local out={}
-
 
 for _,key in ipairs({"id","name","dex","types","spriteFront","spriteBack","icon","dexEntry"}) do
 if def[key]~=nil then out[key]=def[key] end
@@ -88,8 +81,6 @@ if hostId~=canonical and not nativeAlias then
 return fail("native-identity-mismatch","hostPokemon."..tostring(dex),hostId.." != "..canonical)
 end
 
-
-
 if nativeAlias then row.id=hostId end
 row.name=host.def.name or canonical
 row.types=host.def.types
@@ -104,7 +95,6 @@ row.types=ext.types
 row.sourceKind="source-backed-extended"
 row.sourceDef=sanitizedDisplayDef(ext)
 else
-
 
 row.sourceKind="national-identity"
 end
@@ -130,9 +120,6 @@ elseif type(identity)=="string" then
 row=registry.byId and registry.byId[identity]
 if not row then local dex=tonumber(identity);row=dex and registry.byDex and registry.byDex[dex] or nil end
 elseif type(identity)=="table" then
-
-
-
 
 local claimedDex=tonumber(identity.dex or identity.number)
 local claimedId=identity.id or identity.species

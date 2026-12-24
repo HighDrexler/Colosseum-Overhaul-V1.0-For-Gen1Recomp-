@@ -1,22 +1,5 @@
 local W={revision=12,type4RangeRevision=1}
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 local KIND={
 [1]="type1",
 [2]="model",
@@ -58,8 +41,8 @@ end
 
 local TYPE6_OPS={
 [0]="ambient_enable",[1]="ambient_clear",[2]="visibility_off",[3]="visibility_on",
-[4]="remove_root_null",[5]="lighting_override_enable",[6]="field_effect_clear",
-[7]="lighting_override_activate",[8]="lighting_override_clear",[9]="sequence_cleanup",
+[4]="remove_root_null",[5]="root_null",[6]="root_null_clear",
+[7]="motion_freeze",[8]="owner_release",[9]="motion_resume",
 }
 local TYPE4_FAMILIES={
 [0]={name="surface",runtime="world",artifact=nil},
@@ -80,7 +63,6 @@ local function color32(v)
 v=tonumber(v) or 0
 return {v%256,math.floor(v/256)%256,math.floor(v/65536)%256,math.floor(v/16777216)%256}
 end
-
 
 local function decodeType4(blob,e,limit)
 local base=tonumber(e and e.payloadOffset);local n=#blob
@@ -103,8 +85,6 @@ q.artifacts[#q.artifacts+1]=a
 end
 if typ==0 then
 q.mode=u(0);q.count=u(4) or 0;q.layoutMode=u(8) or 0;q.flags=u(0x0C) or 0;q.keys={}
-
-
 
 local off=((q.layoutMode==1 or q.layoutMode==2) and -4 or 0);local start=p+off+0x10
 for i=0,math.min(q.count,4096)-1 do local a=start+i*0x10;if a+0x10>stop then break end
@@ -136,12 +116,6 @@ e.effect=q;e.effectArtifacts=q.artifacts;e.effectFamilyName=q.familyName;e.effec
 e.effectRequiredArtifact=q.requiredArtifact;e.effectSupported=family~=nil
 end
 
-
-
-
-
-
-
 local function type4ArtifactEnd(blob,e)
 local base=tonumber(e and e.payloadOffset);local n=#blob
 if not base or base<0 or base+0x0C>n then return nil end
@@ -162,8 +136,6 @@ return off+size
 end
 
 local function commonSizeAt(blob,at)
-
-
 
 local mode=be32(blob,at+0x68) or 0
 if mode==1 then return 0x6C end
@@ -196,7 +168,6 @@ identifier=be32(blob,at) or 0,
 entryType=typ,
 kind=KIND[typ] or ("type"..tostring(typ)),
 
-
 attachment=be32(blob,at+0x08) or 0,
 positionType=be32(blob,at+0x0C) or 0,
 anchorEntry=be32(blob,at+0x10) or 0,
@@ -223,7 +194,6 @@ end
 local function findExpectedHeader(blob,fromAt,expectedIdentifier,limit)
 local first=math.max(0,math.floor(tonumber(fromAt) or 0))
 local stop=math.min(#blob-0x6C, first+(tonumber(limit) or #blob))
-
 
 local residue=first%4
 local at=first
@@ -284,7 +254,6 @@ e.particleDataSize=be32(blob,extra+sizeOffset) or 0
 e.particleFormat=be32(blob,extra+formatOffset) or 0
 e.effectMode=e.particleFormat
 
-
 e.rootRef=e.selector
 local prefix=directOffset+((e.particleFormat==3) and 4 or 0)
 if e.particleFormat==3 then
@@ -310,10 +279,6 @@ end
 
 elseif e.entryType==4 then
 
-
-
-
-
 if not saneRange(extra,0x0C,n) then return e,nil,"truncated type4 effect descriptor" end
 e.effectType=be32(blob,extra) or 0
 e.effectFrames=be32(blob,extra+0x04) or 0
@@ -329,7 +294,6 @@ local size=(mode==1 or mode==2) and 0x08 or 0x0C
 if not saneRange(extra,size,n) then return e,nil,"truncated type5 extended payload" end
 e.words=wordList(blob,extra,size/4)
 
-
 e.soundId=be32(blob,extra) or 0
 e.soundMode=mode
 e.soundParam=(size>=0x0C) and (be32(blob,extra+0x08) or 0) or nil
@@ -338,7 +302,6 @@ e.mode=e.soundMode
 finish=extra+size
 
 elseif e.entryType==6 then
-
 
 if not saneRange(extra,0x08,n) then return e,nil,"truncated type6 payload" end
 e.words=wordList(blob,extra,2)
@@ -373,17 +336,6 @@ local hsdSize=be32(blob,0x84) or 0
 if count<1 or count>4096 then return nil,"invalid WazaSequence entry count" end
 local at=0xA0+align32(hsdSize)
 if at>n then return nil,"WazaSequence starts outside WZX" end
-
-
-
-
-
-
-
-
-
-
-
 
 local rootOffset=0
 local firstEntry=at
@@ -426,8 +378,6 @@ kindCounts={},
 parser="GC6E01 retail loader evidence",
 }
 
-
-
 local wanted=math.max(0,count-1)
 for index=1,wanted do
 if not plausibleHeader(blob,at,index) then
@@ -448,7 +398,6 @@ out.complete=false;out.parseError=err or ("entry %d parse failed"):format(index)
 end
 entry.phase=opts.phase
 if entry.entryType==4 and decodedEnd==nil then
-
 
 local artifactEnd=type4ArtifactEnd(blob,entry)
 if artifactEnd then
@@ -472,8 +421,6 @@ if aligned~=decodedEnd and plausibleHeader(blob,aligned,index+1) then nextAt=ali
 end
 if not nextAt then
 
-
-
 local searchFrom=decodedEnd or (entry.payloadOffset or (at+entry.commonSize))
 nextAt=findExpectedHeader(blob,searchFrom,index+1,n-searchFrom)
 end
@@ -485,7 +432,6 @@ out.entries[#out.entries+1]=entry
 break
 end
 else
-
 
 nextAt=decodedEnd or n
 end
@@ -500,7 +446,6 @@ end
 
 out.parsedCount=#out.entries
 if out.parsedCount~=wanted then out.complete=false end
-
 
 out.durationFrames=nil
 out.duration=nil

@@ -1,6 +1,3 @@
-
-
-
 local F={version=1,root="build/audio_fidelity_v1/"}
 F.configPath=F.root.."quality.txt"
 F.requestPath=F.root.."request.txt"
@@ -76,25 +73,23 @@ function F.stampPath(path)
 assert(type(path)=="string" and path:match("^assets/audio/[%w_./%-]+$") and not path:find("..",1,true),"invalid audio path")
 return F.root.."assets/"..path:sub(14)..".stamp"
 end
-function F.stamp(path,bytes,quality)
-return "cbe-audio-fidelity=1\nrenderer="..F.identity(quality).."\npath="..path.."\nbytes="..#bytes.."\nadler32="..F.checksum(bytes).."\n"
+local function stampText(path,size,sum,quality)
+return "cbe-audio-fidelity=1\nrenderer="..F.identity(quality).."\npath="..path.."\nbytes="..size.."\nadler32="..sum.."\n"
 end
+function F.stamp(path,bytes,quality) return stampText(path,#bytes,F.checksum(bytes),quality) end
 function F.assetReady(mod,path,bytes,quality)
 local stamp=read(mod,F.stampPath(path))
 if not stamp or not stamp:find("renderer="..F.identity(quality).."\n",1,true) then return false end
 bytes=bytes or read(mod,path)
 return type(bytes)=="string" and #bytes>=44 and stamp==F.stamp(path,bytes,quality)
 end
-function F.record(mod,path,bytes,quality,generated)
-local stamp=F.stampPath(path);write(mod,stamp,F.stamp(path,bytes,quality))
+function F.record(mod,path,bytes,quality,generated) return F.recordSum(mod,path,#bytes,F.checksum(bytes),quality,generated) end
+function F.recordSum(mod,path,size,sum,quality,generated)
+local stamp=F.stampPath(path);write(mod,stamp,stampText(path,size,sum,quality))
 if generated then generated[#generated+1]=stamp end
 end
 function F.status(mod)
 local raw=read(mod,F.reportPath) or ""
-
-
-
-
 
 local preference=F.preference(mod)
 local effective=preference

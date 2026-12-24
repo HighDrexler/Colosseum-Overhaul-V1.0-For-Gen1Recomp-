@@ -1,10 +1,3 @@
-
-
-
-
-
-
-
 local R={}
 
 local function finite(v)
@@ -30,10 +23,6 @@ local function worldCenter(g,scale,yaw)
 local c=g.center or {0,0,0}
 return worldPoint(tonumber(c[1]) or 0,tonumber(c[2]) or 0,tonumber(c[3]) or 0,scale,yaw)
 end
-
-
-
-
 
 function R.shouldCull(g,pose,scale,yaw,aspect)
 if not (g and pose and pose.eye and pose.focus and pose.fov and g.center and g.extent) then return false end
@@ -95,9 +84,6 @@ end
 end
 if projected==0 or maxDepth<.18 then return false end
 
-
-
-
 if minDepth>focusDepth*1.04 and not overheadArtifact then return false end
 local vx0,vx1=math.max(-1,minx),math.min(1,maxx)
 local vy0,vy1=math.max(-1,miny),math.min(1,maxy)
@@ -110,14 +96,10 @@ local oy=math.max(0,math.min(vy1,py1)-math.max(vy0,py0))
 local cover=(ox*oy)/math.max(.001,(px1-px0)*(py1-py0))
 local inFront=minDepth<focusDepth*.96
 
-
-
 if sourceCutout and inFront and visibleArea>.008 and ox>.12 and oy>.10 then return true end
 if overheadArtifact and visibleArea>.015 and miny<.72 and maxy>-.98 then return true end
 if broadHorizontal and inFront and (cover>.018 or (visibleArea>.035 and ox>.24)) then return true end
 if opaqueCarrier and inFront and cover>.025 then return true end
-
-
 
 local centerDist=math.sqrt((cx-ex)^2+(cy-ey)^2+(cz-ez)^2)
 if centerDist<24 and inFront and visibleArea>.010 and (sourceCutout or elongated) then return true end

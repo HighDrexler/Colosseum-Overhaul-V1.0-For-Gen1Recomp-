@@ -1,14 +1,4 @@
-
-
-
-
-
-
 local TIG={}
-
-
-
-
 
 TIG.PREFIXES={
 "ACE","IRON","STONE","SWIFT","CRAG","EMBER","FROST","THUNDER","SHADOW",
@@ -31,18 +21,11 @@ TIG.AREA_LEADER_TITLE="AREA LEADER"
 TIG.FINALE_NAME="THE MT. BATTLE MASTER"
 TIG.FINALE_TITLE="MT. BATTLE MASTER"
 
-
-
 function TIG.rollName(stream)
 local prefix=stream:pick(TIG.PREFIXES)
 local suffix=stream:pick(TIG.SUFFIXES)
 return prefix..suffix
 end
-
-
-
-
-
 
 function TIG.generate(stream,fightIndex,isAreaLeader,personality)
 if fightIndex==100 then

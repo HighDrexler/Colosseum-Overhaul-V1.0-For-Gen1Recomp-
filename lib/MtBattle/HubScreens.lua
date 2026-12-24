@@ -1,35 +1,8 @@
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 local V=... or {}
 local req=V.engineRequire or require
 local HSc={}
 
-
-
 HSc.CLIMB_FORMATS={3,5,10,25,50,100}
-
-
-
-
-
-
-
 
 local Menu=V.engineMenu or req("src.ui.Menu")
 local MovePrep=V.MtBattleMovePrep
@@ -43,12 +16,6 @@ if not EngineFont then
 local ok,value=pcall(req,"src.render.Font")
 if ok then EngineFont=value end
 end
-
-
-
-
-
-
 
 local fontCache={}
 local retailFontActive=false
@@ -66,10 +33,6 @@ local function clamp(v,a,b)return math.max(a,math.min(b,v))end
 local function mobileSafeArea(x,y,w,h)
 if not MOBILE_RUNTIME then return x,y,w,h,0 end
 
-
-
-
-
 local portrait=(w/h)<1.08
 local reserve
 if portrait then
@@ -81,11 +44,17 @@ return x,y,w,math.max(1,h-reserve),reserve
 end
 local function fontFor(px)
 local g=gfx();if not (g and g.newFont) then return nil end
+local Style=V.UIStyle
+if Style then
+-- These pages are full to the brim, so larger letters stop where their rows do.
+px=(tonumber(px) or 16)*math.min(Style.textScale(),1.15)
+retailFontActive=Style.option("uiTextProfile")=="colosseum"
+return Style.face(math.max(10,px))
+end
 px=math.max(10,math.floor((tonumber(px) or 16)+.5))
 if not fontCache[px] then
 local ok,f
 if ColosseumFont and type(ColosseumFont.font)=="function" then
-
 
 ok,f=pcall(ColosseumFont.font,px,"linear")
 if ok and f then retailFontActive=true end
@@ -93,6 +62,7 @@ end
 if not ok or not f then
 if EngineFont and EngineFont.PLAINPIXEL then
 ok,f=pcall(g.newFont,EngineFont.PLAINPIXEL,px,"normal")
+if ok and f then pcall(f.setFallbacks,f,g.newFont(px,"normal")) end
 else
 ok,f=pcall(g.newFont,px)
 end
@@ -104,10 +74,6 @@ return fontCache[px] or nil
 end
 local function safeArea(viewport)
 local g=gfx()
-
-
-
-
 
 if type(viewport)=="table" then
 local vw,vh=tonumber(viewport.width),tonumber(viewport.height)
@@ -126,8 +92,6 @@ return mobileSafeArea(0,0,vw,vh)
 end
 end
 if not g then return mobileSafeArea(0,0,1280,720) end
-
-
 
 if type(g.getCanvas)=="function" then
 local ok,canvas=pcall(g.getCanvas)
@@ -162,12 +126,8 @@ local function layoutFor(width,height,x,y)
 width=math.max(320,tonumber(width) or 1280);height=math.max(240,tonumber(height) or 720)
 x=tonumber(x) or 0;y=tonumber(y) or 0
 
-
-
 local s=MOBILE_RUNTIME and clamp(math.min(height/900,width/720),.55,1.18)
 or clamp(height/900,.55,1.28)
-
-
 
 local margin=clamp(math.min(width,height)*.018,11*s,22*s)
 local headerH=clamp(height*.085,54*s,82*s)
@@ -178,8 +138,6 @@ local bodyH=height-margin*2-headerH-footerH-gap*2
 local portrait=width/height<1.30
 local leftW=portrait and (width-margin*2) or clamp(width*.255,280*s,450*s)
 local rightW=portrait and 0 or clamp(width*.18,210*s,315*s)
-
-
 
 local leftH=bodyH
 if MOBILE_RUNTIME and portrait then
@@ -205,12 +163,8 @@ local top=y+clamp(height*.115,34*s,58*s)
 local bottom=clamp(height*.045,12*s,24*s)
 if MOBILE_RUNTIME and portrait then
 
-
-
 local gap=clamp(9*s,7,13)
 local available=math.max(1,height-(top-y)-bottom)
-
-
 
 local actionGap=clamp(4*s,3,6)
 local actionPad=clamp(14*s,11,18)
@@ -219,8 +173,6 @@ local minButtonH=28*s
 local minActionH=53*s+statusH+actionPad+actionGap+6*minButtonH+5*actionGap
 local leftH=math.max(clamp(available*.32,220*s,320*s),minActionH)
 local rightH=clamp(available*.18,130*s,185*s)
-
-
 
 local minHero=height*.28
 local maxCards=math.max(1,available-minHero-gap*2)
@@ -243,10 +195,6 @@ local clear={x=left.x+left.w+margin,y=y,w=right.x-(left.x+left.w)-margin*2,h=hei
 return {x=x,y=y,w=width,h=height,s=s,margin=margin,left=left,right=right,clear=clear,
 portrait=portrait,mobile=MOBILE_RUNTIME,stacked=false}
 end
-HSc._test=HSc._test or {}
-HSc._test.layoutFor=layoutFor
-HSc._test.challengeLayout=challengeLayout
-HSc._test.safeArea=safeArea
 
 local ensureHudHook
 local stateCanvasDraw
@@ -268,11 +216,6 @@ local okSize,w,h=pcall(surface.getDimensions,surface)
 if not (okSize and tonumber(w) and tonumber(h) and w>0 and h>0) then return false end
 winW=math.max(1,tonumber(winW) or w);winH=math.max(1,tonumber(winH) or h)
 
-
-
-
-
-
 local scale=math.max(winW/w,winH/h)
 local drawW,drawH=w*scale,h*scale
 local x=(winW-drawW)*.5;local y=(winH-drawH)*.5
@@ -283,16 +226,8 @@ end
 local function hubSurface(state)
 state.isOpaque=false
 
-
-
-
-
-
 state.__cbeMtBattleHubSurface=true
 if currentGeneration(state.game)==2 then
-
-
-
 
 state.__cbeMtBattleGen2Wide=true
 state.drawsWidescreen=function() return true end
@@ -311,21 +246,18 @@ end
 if ensureHudHook then ensureHudHook() end
 return state
 end
-HSc._test.hubSurface=hubSurface
-HSc._test.currentGeneration=currentGeneration
-HSc._test.drawHubSurfaceFullWindow=drawHubSurfaceFullWindow
 
 local C={
 
-
 ink={.99,.94,.74,1},muted={.76,.80,.73,1},dim={.50,.56,.51,1},
-panel={.072,.084,.080,.955},panelStrong={.13,.15,.14,.98},
-panelSoft={.11,.125,.115,.36},line={.46,.48,.43,.94},
-gold={.96,.91,.72,1},goldSoft={.30,.32,.29,.82},
-orange={.96,.53,.23,1},red={.82,.31,.25,1},cyan={.38,.70,.68,1},green={.45,.82,.56,1},
+panel={.072,.084,.080,.955,role="surface"},panelStrong={.13,.15,.14,.98,role="surface"},
+panelSoft={.11,.125,.115,.36},line={.46,.48,.43,.94,role="trim"},
+gold={.96,.91,.72,1},goldSoft={.30,.32,.29,.82,role="selection"},focus={.96,.91,.72,1,role="accent"},
+orange={.96,.53,.23,1,role="accent"},red={.82,.31,.25,1},cyan={.38,.70,.68,1},green={.45,.82,.56,1},
 disabled={.31,.34,.39,1},shadow={0,0,0,.42},
 }
 local function set(g,c,a)
+if c.role and V.UIStyle then V.UIStyle.setColor(c.role,c[1],c[2],c[3],a or c[4] or 1);return end
 g.setColor(c[1],c[2],c[3],a or c[4] or 1)
 end
 local function rr(g,mode,x,y,w,h,r)
@@ -335,6 +267,8 @@ end
 local function text(g,value,x,y,size,color,align,width)
 local f=fontFor(size);if f and g.setFont then g.setFont(f) end
 local value=tostring(value or "")
+local bold,ink=0,1
+if f and V.UIStyle then y=y+V.UIStyle.lift(f,tonumber(size) or 16);bold,ink=V.UIStyle.textWeight(f:getHeight()) end
 if color and (color[1]+color[2]+color[3])>1.55 then
 g.setColor(0,0,0,retailFontActive and (0xC0/0xFF) or .46)
 if align and width and g.printf then g.printf(value,x+1,y+1,width,align)
@@ -343,6 +277,11 @@ end
 set(g,color or C.ink)
 if align and width and g.printf then g.printf(value,x,y,width,align)
 else g.print(value,x,y) end
+if bold>0 then
+local c=color or C.ink
+set(g,c,(c[4] or 1)*ink)
+if align and width and g.printf then g.printf(value,x+bold,y,width,align) else g.print(value,x+bold,y) end
+end
 end
 local function textWidth(value,size)
 local f=fontFor(size);return f and f:getWidth(tostring(value or "")) or #tostring(value or "")*(tonumber(size) or 16)*.55
@@ -361,7 +300,9 @@ r.x+r.w-c+4,r.y+r.h+5,r.x+c+4,r.y+r.h+5,r.x+4,r.y+r.h-c+5,r.x+4,r.y+c+5)
 set(g,strong and C.panelStrong or C.panel,alpha)
 g.polygon("fill",r.x+c,r.y,r.x+r.w-c,r.y,r.x+r.w,r.y+c,
 r.x+r.w-c,r.y+r.h,r.x+c,r.y+r.h,r.x,r.y+r.h-c,r.x,r.y+c)
-set(g,C.line);g.setLineWidth(1.25)
+set(g,C.line)
+if V.UIPresentation and V.UIPresentation.border(g,"cut",r.x,r.y,r.w,r.h,c,clamp(math.min(r.w,r.h)/300,.7,1.4)) then return end
+g.setLineWidth(1.25)
 g.line(r.x+c+4,r.y+3,r.x+r.w-c-4,r.y+3)
 g.line(r.x+4,r.y+c+2,r.x+4,r.y+r.h-c-2)
 end
@@ -484,8 +425,6 @@ local REVIEW_DRAW={
 ["START CHALLENGE"]={title="LOCK TEAM & START",sub="Lock six / enter Battle 1",accent=C.green},
 CANCEL={title="LEAVE MT. BATTLE",sub="Return to overworld",accent=C.red},
 
-
-
 ["USE PARTY"]={title="USE CURRENT PARTY",sub="Prepare the six you brought",accent=C.green},
 ["RENTAL TEAM"]={title="BUILD CHALLENGE TEAM",sub="Party + all PC boxes + Gen 1 / 2 / 3 rentals",accent=C.gold},
 ["CUSTOM TEAMS"]={title="CUSTOM TEAMS",sub="Save / load / delete reusable challenge teams",accent=C.cyan},
@@ -564,14 +503,13 @@ text(g,"1 CONTINUE   //   "..team.."   //   "..status,r.x+pad,y,clamp(7.8*s,6.8,
 ready and C.green or C.gold,"left",r.w-pad*2)
 end
 
-
-
 local Mobile=V.MtBattleMobileHubUI
 if Mobile then
 Mobile.configure({mobile=MOBILE_RUNTIME,safeArea=safeArea,gfx=gfx,fontFor=fontFor,
-text=text,panel=panel,speciesName=speciesName,colors=C})
+text=text,panel=panel,set=set,speciesName=speciesName,colors=C,
+boxScale=function() return V.UIStyle and V.UIStyle.boxScale() or 1 end,
+lineHeight=function(f) return V.UIStyle and V.UIStyle.lineHeight(f) or f:getHeight() end})
 end
-HSc._test.mobileUI=Mobile
 
 local function mobileBrowseStatus(state)
 if not (Mobile and Mobile.active()) then return false end
@@ -604,7 +542,6 @@ local g=gfx();if not g then return end
 local sx,sy,sw,sh=safeArea(viewport);local L=challengeLayout(sw,sh,sx,sy);local s=L.s
 g.push("all");g.origin();g.setShader();g.setLineWidth(1)
 
-
 set(g,{0,0,0,.09});g.rectangle("fill",sx,sy,sw,sh)
 local total=climbLengthFor(menu.game,menu.totalFights)
 local r=L.left;panel(g,r,true,L.heroStack and .78 or nil);challengeTab(g,r,"MT. BATTLE "..tostring(total),s)
@@ -616,8 +553,6 @@ local top=r.y+53*s;local gap=clamp(4*s,3,6)
 local statusH=clamp(34*s,30,42)
 local availableH=r.h-(top-r.y)-statusH-pad-gap
 local itemCount=math.max(1,#(menu.items or {}))
-
-
 
 local bh=clamp((availableH-gap*(itemCount-1))/itemCount,28*s,50*s)
 for i,item in ipairs(menu.items or {}) do
@@ -673,7 +608,6 @@ if L.right then
 card={x=L.left.x,y=L.left.y,w=clamp(L.w*.32,L.left.w,560*s),h=L.left.h}
 end
 
-
 if kind~="bagReview" then card.h=math.min(card.h,clamp(385*s,325,445)) end
 panel(g,card,true);local pad=clamp(18*s,14,25)
 if kind=="bagReview" then
@@ -723,9 +657,6 @@ for i,row in ipairs(GENERATION_PREFERENCES) do GENERATION_BY_ID[row.id]=i end
 
 local CLIMB_ACTIONS={"FORMAT","OPTIONS","RULESETS","HALL OF FAME","TEAM SETUP","BP REWARDS"}
 
-
-
-
 local function climbDetailKind(state)
 if type(state)=="table" and state.activeSubscreen=="format" then return "format" end
 return nil
@@ -751,11 +682,12 @@ local OPTION_ROWS={
 {id="cameraEnabled",label="BATTLE CAMERA",detail="Use the Colosseum-authored battle camera layer when the challenge enters combat."},
 {id="autoProgressEnabled",label="AUTO BATTLE FLOW",detail="Advance non-choice battle text and presentation beats automatically when safe."},
 {id="battleSoundsEnabled",label="BATTLE SOUNDS",detail="Choose Colosseum battle sound presentation or the host game's original sound path."},
+{id="crowdNoiseEnabled",label="CROWD NOISE",detail="Hear the stands during battles in arenas that have an audience."},
 {id="bossIntroEnabled",label="BOSS INTRO",detail="Enable the optional special-opponent intro presentation when an encounter owns it."},
 }
 local OPTION_DEFAULTS={
 freeLookEnabled=true,cameraEnabled=true,autoProgressEnabled=true,
-battleSoundsEnabled=true,bossIntroEnabled=false,
+battleSoundsEnabled=true,crowdNoiseEnabled=true,bossIntroEnabled=false,
 }
 local function optionPrefs(game)
 if BattleSettings and type(BattleSettings.prefs)=="function" then
@@ -791,9 +723,6 @@ width=math.max(320,tonumber(width) or HUB_UI_WIDTH);height=math.max(240,tonumber
 x=tonumber(x) or 0;y=tonumber(y) or 0
 local s=MOBILE_RUNTIME and clamp(math.min(height/HUB_UI_HEIGHT,width/720),.72,1.20)
 or clamp(height/HUB_UI_HEIGHT,.72,1.35)
-
-
-
 
 local portrait=width/height<(MOBILE_RUNTIME and 1.30 or 1.08)
 local margin=clamp(math.min(width,height)*.035,10*s,24*s)
@@ -835,18 +764,7 @@ local left={x=x+margin,y=bodyY,w=leftW,h=bodyH}
 local right={x=left.x+left.w+gap,y=bodyY,w=width-margin-(left.x+left.w+gap-x),h=bodyH}
 return {left=left,right=right,portrait=false,mobile=MOBILE_RUNTIME,stacked=false}
 end
-HSc._test.CLIMB_ACTIONS=CLIMB_ACTIONS
-HSc._test.RULESET_ROWS=RULESET_ROWS
-HSc._test.OPTION_ROWS=OPTION_ROWS
-HSc._test.optionValue=optionValue
-HSc._test.toggleOption=toggleOption
-HSc._test.focusLayout=focusLayout
-HSc._test.twoPaneLayout=twoPaneLayout
-HSc._test.GENERATION_PREFERENCES=GENERATION_PREFERENCES
-HSc._test.normalizedClimbLength=normalizedClimbLength
 HSc.normalizedClimbLength=normalizedClimbLength
-HSc._test.climbDetailKind=climbDetailKind
-HSc._test.ruleDescription=ruleDescription
 
 local function drawClimbSetup(state,viewport)
 if Mobile and Mobile.active(viewport) then
@@ -892,9 +810,6 @@ button(g,{x=r.x+pad,y=top+(i-1)*(bh+gap),w=r.w-pad*2,h=bh},(state.cursor or 1)==
 label=="TEAM SETUP" and C.green or C.gold)
 end
 
-
-
-
 if climbDetailKind(state)=="format" and L.right then
 local q=L.right;panel(g,q,true);local qp=clamp(14*s,10,18)
 text(g,"FORMAT",q.x+qp,q.y+16*s,clamp(15*s,12,19),C.ink)
@@ -903,7 +818,7 @@ sectionRule(g,q.x+qp,q.y+57*s,q.w-qp*2)
 local y=q.y+72*s;local rh=clamp(31*s,26,39)
 for i,n in ipairs(HSc.CLIMB_FORMATS) do
 local selected=i==(state.formatDraftIndex or state.formatIndex or #HSc.CLIMB_FORMATS)
-if selected then set(g,C.gold,.15);rr(g,"fill",q.x+qp,y,q.w-qp*2,rh-3*s,4*s) end
+if selected then set(g,C.focus,.15);rr(g,"fill",q.x+qp,y,q.w-qp*2,rh-3*s,4*s) end
 text(g,string.format("%3d BATTLE",n),q.x+qp+8*s,y+7*s,clamp(9*s,8,11),selected and C.gold or C.muted)
 if selected then
 local tag="SELECTED";local fs=clamp(7*s,6,9)
@@ -943,7 +858,7 @@ local rh=clamp((bottom-top)/#OPTION_ROWS,35*s,49*s);local cursor=clamp(state.cur
 for i,row in ipairs(OPTION_ROWS) do
 local yy=top+(i-1)*rh;local focused=i==cursor
 if focused then
-set(g,C.gold,.14);rr(g,"fill",r.x+pad,yy,r.w-pad*2,rh-3*s,4*s)
+set(g,C.focus,.14);rr(g,"fill",r.x+pad,yy,r.w-pad*2,rh-3*s,4*s)
 set(g,C.orange,.82);rr(g,"fill",r.x+pad,yy,3*s,rh-3*s,2*s)
 elseif i%2==0 then set(g,C.panelSoft,.20);rr(g,"fill",r.x+pad,yy,r.w-pad*2,rh-3*s,0) end
 text(g,row.label,r.x+pad+10*s,yy+8*s,clamp(8.5*s,7.2,11),focused and C.ink or C.muted,"left",r.w-pad*2-86*s)
@@ -1009,7 +924,7 @@ for n=0,visible-1 do
 local i=first+n;local row=RULESET_ROWS[i];if not row then break end
 local yy=y0+n*rowH;local focused=i==cursor
 if focused then
-set(g,C.gold,.14);rr(g,"fill",r.x+pad,yy,r.w-pad*2,rowH-3*s,4*s)
+set(g,C.focus,.14);rr(g,"fill",r.x+pad,yy,r.w-pad*2,rowH-3*s,4*s)
 set(g,C.orange,.85);rr(g,"fill",r.x+pad,yy,3*s,rowH-3*s,2*s)
 elseif row[3]~=lastGroup then set(g,C.panelSoft,.17);rr(g,"fill",r.x+pad,yy,r.w-pad*2,rowH-3*s,0) end
 text(g,string.format("%02d",i),r.x+pad+9*s,yy+7*s,clamp(7*s,6,9),focused and C.gold or C.dim)
@@ -1055,7 +970,6 @@ state.__cbeTeamRowText=state.__cbeTeamRowText or {}
 for pos=1,count do
 local i=indices and indices[pos] or pos;local c=model.candidates[i]
 local picked=model:isSelected(i);local unavailable=c.selectable==false
-
 
 local row=state.__cbeTeamRowText[c]
 if not row then
@@ -1116,7 +1030,7 @@ for n=0,rows-1 do
 local position=first+n;local i=rentalMode and indices[position] or position;local c=i and state.model.candidates[i];if not c then break end
 local y=listY+n*54*s;local selected=state.model:isSelected(i);local focused=i==cursor;local unavailable=c.selectable==false
 set(g,focused and C.goldSoft or C.panelSoft);rr(g,"fill",r.x+pad,y,r.w-pad*2,46*s,6*s)
-if focused then set(g,C.gold);rr(g,"line",r.x+pad+.5,y+.5,r.w-pad*2-1,46*s-1,6*s) end
+if focused then set(g,C.focus);rr(g,"line",r.x+pad+.5,y+.5,r.w-pad*2-1,46*s-1,6*s) end
 local order=state.model.pickOrder and state.model.pickOrder[i]
 text(g,unavailable and "×" or (selected and tostring(order or ">") or tostring(position)),r.x+pad+10*s,y+11*s,clamp(11*s,9,14),selected and C.green or C.dim)
 local def=state.game.data and state.game.data.pokemon and state.game.data.pokemon[c.species]
@@ -1196,7 +1110,7 @@ local rowH=clamp(34*s,27,43);local y0=r.y+52*s
 for i=1,6 do
 local mon=party[i];local yy=y0+(i-1)*(rowH+3*s);local focused=i==(state.teamCursor or 1)
 set(g,focused and C.goldSoft or C.panelSoft,focused and .80 or .34);rr(g,"fill",r.x+pad,yy,r.w-pad*2,rowH,4*s)
-if focused then set(g,C.gold,.82);rr(g,"line",r.x+pad+.5,yy+.5,r.w-pad*2-1,rowH-1,4*s) end
+if focused then set(g,C.focus,.82);rr(g,"line",r.x+pad+.5,yy+.5,r.w-pad*2-1,rowH-1,4*s) end
 text(g,tostring(i),r.x+pad+7*s,yy+5*s,clamp(8*s,7,10),focused and C.gold or C.dim)
 text(g,speciesName(state.game,mon),r.x+pad+23*s,yy+4*s,clamp(9*s,7.5,11),mon and C.ink or C.dim,"left",r.w-pad*2-29*s)
 local prepared=state.prepared and state.prepared[i]
@@ -1217,7 +1131,7 @@ local first=math.max(1,math.min(math.max(1,#pool-visible+1),cursor-math.floor(vi
 for n=0,visible-1 do
 local i=first+n;local row=pool[i];if not row then break end
 local yy=y+n*rh;local focused=i==cursor
-if focused then set(g,C.gold,.14);rr(g,"fill",q.x+qp,yy,q.w-qp*2,rh-1*s,2*s) end
+if focused then set(g,C.focus,.14);rr(g,"fill",q.x+qp,yy,q.w-qp*2,rh-1*s,2*s) end
 text(g,selected[row.id] and ">" or "-",q.x+qp+2*s,yy+3*s,clamp(7.5*s,6.5,9),selected[row.id] and C.green or C.dim)
 text(g,row.name:upper(),q.x+qp+14*s,yy+2*s,clamp(7.5*s,6.3,9),focused and C.ink or C.muted,"left",math.max(1,q.w-qp*2-47*s))
 local src=moveSourceLabel(row);local fs=clamp(6.5*s,5.8,8)
@@ -1242,37 +1156,6 @@ text(g,"B BACK   RMB DRAG FREE LOOK",q.x+qp,q.y+q.h-20*s,clamp(6.5*s,5.6,8),C.di
 end
 g.pop()
 end
-HSc._test.drawMovePrep=drawMovePrep
-
-local function drawBeginConfirm(state,viewport)
-if Mobile and Mobile.active(viewport) then
-local team=(MovePrep and type(MovePrep.team)=="function" and MovePrep.team(state.game,state.prepared)) or nil
-return Mobile.draw(state,viewport,{title="READY TO CLIMB?",subtitle=tostring(climbLengthFor(state.game,state.totalFights)).." BATTLES / LV. 50 / DOUBLES",
-rows={{label="BEGIN CHALLENGE",badge="A",detail="Starting locks your six and prepared moves into a separate Level 50 challenge team. Your normal party and bag stay separate."}},
-cursor=1,team=team,hints={"A Begin challenge","B Return to setup"}})
-end
-local g=gfx();if not g then return end
-local sx,sy,sw,sh=safeArea(viewport);local L=layoutFor(sw,sh,sx,sy);local s=L.s
-g.push("all");g.origin();g.setShader();set(g,{0,0,0,.11});g.rectangle("fill",sx,sy,sw,sh)
-local total=climbLengthFor(state.game,state.totalFights)
-titleHeader(g,L,"MT. BATTLE","BATTLE "..tostring(total).."  //  FINAL CHECK","READY TO CLIMB",
-tostring(total).." BATTLES  /  LV. 50  /  DOUBLES")
-local w=clamp(sw*.42,420*s,680*s);local h=clamp(230*s,190,300);local r={x=sx+(sw-w)*.5,y=sy+(sh-h)*.48,w=w,h=h}
-panel(g,r,true);text(g,"LOCK THIS TEAM?",r.x+28*s,r.y+28*s,clamp(25*s,18,33),C.ink)
-text(g,"Your Level 50 challenge snapshot is created when you continue.",r.x+28*s,r.y+70*s,clamp(12*s,10,16),C.muted,"left",r.w-56*s)
-set(g,C.green,.16);rr(g,"fill",r.x+28*s,r.y+r.h-82*s,r.w-56*s,50*s,7*s)
-set(g,C.green,.9);rr(g,"line",r.x+28*s+.5,r.y+r.h-82*s+.5,r.w-57*s,49*s,7*s)
-text(g,"A  BEGIN "..tostring(total).." BATTLE RUN",r.x+45*s,r.y+r.h-68*s,clamp(12*s,10,16),C.green)
-text(g,"B  RETURN TO SETUP",r.x+45*s,r.y+r.h-35*s,clamp(10*s,9,13),C.dim)
-drawTeamStrip(g,L,state.game)
-text(g,"RMB DRAG FREE LOOK",L.footer.x+16*s,L.footer.y+L.footer.h-18*s,clamp(8*s,7,10),C.dim)
-g.pop()
-end
-
-
-
-
-
 
 local function fightBriefingMeta(encounter)
 encounter=encounter or {}
@@ -1369,7 +1252,6 @@ cy=cy+clamp(15*s,13,18)
 end
 g.pop()
 end
-HSc._test.fightBriefingMeta=fightBriefingMeta
 
 local INTERMISSION_BAG={
 {"FULL_RESTORE","FULL REST."},{"HYPER_POTION","HYPER"},
@@ -1441,8 +1323,6 @@ local m=state.model or {};local headline,sub=intermissionHeadline(m)
 g.push("all");g.origin();g.setShader();g.setLineWidth(1)
 set(g,{0,0,0,(m.areaBreak or m.complete) and .14 or .09});g.rectangle("fill",sx,sy,sw,sh)
 
-
-
 local total=math.max(1,tonumber(m.totalFights) or climbLengthFor(state.game))
 local r=L.left;panel(g,r,true);challengeTab(g,r,"MT. BATTLE "..tostring(total),s)
 local pad=clamp(14*s,11,18)
@@ -1491,9 +1371,6 @@ if state.message then
 text(g,tostring(state.message),r.x+pad,ay-15*s,clamp(7.5*s,6.5,9.5),C.green)
 end
 
-
-
-
 local q=L.right;panel(g,q,true);local qp=clamp(12*s,9,15)
 text(g,"RUN STATUS",q.x+qp,q.y+11*s,clamp(12*s,10,15),C.ink)
 sectionRule(g,q.x+qp,q.y+31*s,q.w-qp*2)
@@ -1531,9 +1408,6 @@ text(g,st,x+cw-4*s-textWidth(st,7*s),yy+2*s,clamp(7*s,6,8),sc)
 end
 g.pop()
 end
-HSc._test.intermissionHeadline=intermissionHeadline
-HSc._test.bpAwardDescription=bpAwardDescription
-HSc._test.intermissionTeamLabel=intermissionTeamLabel
 
 local function challengeBagMoveLabel(game,mv)
 local id=type(mv)=="table" and mv.id or mv
@@ -1765,7 +1639,6 @@ text(g,"The same fight, opponent seed, locked team, XP Bank, and Continue count 
 q.x+qp,y,clamp(7.5*s,6.5,9.5),C.muted,"left",q.w-qp*2)
 g.pop()
 end
-HSc._test.ACTIVE_RUN_ACTIONS=ACTIVE_RUN_ACTIONS
 
 local function recordHistoryRows(value)
 if type(value)~="table" then return {} end
@@ -1791,10 +1664,6 @@ if type(move)=="table" then return tostring(move.name or move.id or "MOVE") end
 return tostring(move or "")
 end
 local function recordDefeatedRows(entry)
-
-
-
-
 
 return type(entry)=="table" and type(entry.enemyKnockouts)=="table" and entry.enemyKnockouts or {}
 end
@@ -1921,7 +1790,7 @@ else
 for n=0,visible-1 do
 local i=first+n;local run=runs[i];if not run then break end
 local yy=listY+n*rh;local focused=i==cursor
-if focused then set(g,C.gold,.15);rr(g,"fill",left.x+lp,yy,left.w-lp*2,rh-2*s,3*s) end
+if focused then set(g,C.focus,.15);rr(g,"fill",left.x+lp,yy,left.w-lp*2,rh-2*s,3*s) end
 local total=normalizedClimbLength(run.totalFights or run.format or 100)
 local clearNo=tonumber(run.clearNumber) or (#runs-i+1)
 text(g,string.format("#%03d  %3d BATTLE",clearNo,total),left.x+lp+4*s,yy+3*s,clamp(8*s,7,10),focused and C.ink or C.muted)
@@ -1979,7 +1848,6 @@ set(g,C.panelStrong,.96);rr(g,"fill",footer.x,footer.y,footer.w,footer.h,5*s)
 text(g,"UP/DOWN  RECORDED RUN     B / SELECT  RETURN",footer.x+12*s,footer.y+9*s,clamp(8*s,7,10),C.muted)
 g.pop()
 end
-HSc._test.hallTeamNames=hallTeamNames
 local function drawBattleRecords(state,viewport)
 if Mobile and Mobile.active(viewport) then
 local rows={};local summary=state.summary or {}
@@ -2036,7 +1904,7 @@ if cursor>available then first=math.min(math.max(1,#history-available+1),cursor-
 for n=0,available-1 do
 local i=first+n;local row=history[i];if not row then break end
 local yy=y+n*lh;local focused=i==cursor
-if focused then set(g,C.gold,.15);rr(g,"fill",left.x+lp,yy,left.w-lp*2,lh,0) end
+if focused then set(g,C.focus,.15);rr(g,"fill",left.x+lp,yy,left.w-lp*2,lh,0) end
 local result=tostring(row.result or "--"):upper();local fight=tonumber(row.fightIndex) or i
 local label=string.format("%03d  %-4s  ATT %d",fight,result:sub(1,4),tonumber(row.attempt) or 1)
 text(g,label,left.x+lp+4*s,yy+2*s,clamp(7.5*s,6.5,9),focused and C.ink or C.muted)
@@ -2071,8 +1939,6 @@ local compact=right.h<360*s
 local oy=right.y+(compact and 112*s or 121*s)
 text(g,"OPPONENT TEAM",right.x+rp,oy,clamp(8.5*s,7,10),C.gold);oy=oy+13*s
 if compact then
-
-
 
 local gap2=4*s;local cw=(right.w-rp*2-gap2)/2;local rh=clamp(15*s,13,18)
 for i=1,math.min(6,#team) do
@@ -2126,11 +1992,6 @@ set(g,C.panelStrong,.94);rr(g,"fill",footer.x,footer.y,footer.w,footer.h,5*s)
 text(g,"UP/DOWN  BATTLE     LEFT/RIGHT  +/-10     B / SELECT  CLOSE",footer.x+12*s,footer.y+9*s,clamp(8*s,7,10),C.muted)
 g.pop()
 end
-HSc._test.recordHistoryRows=recordHistoryRows
-HSc._test.recordTrainerLabel=recordTrainerLabel
-HSc._test.recordDefeatedRows=recordDefeatedRows
-HSc._test.recordTeamFaintRows=recordTeamFaintRows
-
 
 local function drawFinaleSummary(state,viewport)
 if Mobile and Mobile.active(viewport) then
@@ -2257,7 +2118,7 @@ else
 for n=0,available-1 do
 local i=first+n;local entry=entries[i];if not entry then break end
 local yy=listY+n*rowH;local focused=i==cursor
-if focused then set(g,C.gold,.16);rr(g,"fill",left.x+lp,yy,left.w-lp*2,rowH-2*s,4*s) end
+if focused then set(g,C.focus,.16);rr(g,"fill",left.x+lp,yy,left.w-lp*2,rowH-2*s,4*s) end
 local mon=entry.mon or {};local label=tostring(entry.label or speciesName(state.game,mon))
 text(g,label,left.x+lp+4*s,yy+3*s,clamp(8*s,7,10),focused and C.ink or C.muted,"left",left.w-lp*2-80*s)
 text(g,"Lv."..tostring(mon.level or "--"),left.x+lp+4*s,yy+14*s,clamp(7*s,6,8),C.dim)
@@ -2345,8 +2206,6 @@ end
 g.pop()
 end
 
-HSc._test.xpAllocationStep=xpAllocationStep
-
 local function topState(game)
 local stack=game and game.stack
 if stack and type(stack.top)=="function" then
@@ -2371,7 +2230,6 @@ depth=g.getStackDepth();g.push("all")
 end
 local ok,result=pcall(drawFn,state,viewport)
 
-
 if depth then
 while g.getStackDepth()>depth do g.pop() end
 end
@@ -2388,11 +2246,8 @@ end
 state.__cbeHubDrawError=nil
 return result
 end
-HSc._test.safeHubDraw=safeHubDraw
 
 stateCanvasDraw=function(state,drawFn)
-
-
 
 if not (state and state.__cbeMtBattleGen2Wide==true) then renderHubBackdrop() end
 if not HSc._hudHookInstalled then return safeHubDraw(state,drawFn,nil) end
@@ -2411,7 +2266,6 @@ local state=topState(game)
 local draw=state and state.__cbeMtBattleHubDraw
 if state and state.__cbeMtBattleHubSurface==true and type(draw)=="function" then
 
-
 safeHubDraw(state,draw,viewport)
 end
 return out
@@ -2420,10 +2274,6 @@ HSc._hudHookInstalled=true
 return true
 end
 HSc.install=ensureHudHook
-HSc._test.topState=topState
-HSc._test.renderHubBackdrop=renderHubBackdrop
-
-
 
 local TeamSelectState={}
 TeamSelectState.__index=TeamSelectState
@@ -2449,9 +2299,6 @@ if candidate and (candidate.source=="party" or candidate.source=="pc") then retu
 return nil
 end
 
-
-
-
 function TeamSelectState.new(candidates)
 candidates=candidates or {}
 local self=setmetatable({candidates=candidates,selected={},cursor=1},TeamSelectState)
@@ -2462,8 +2309,6 @@ local category=candidateCategory(candidate)
 if candidate.source=="rental" and type(category)=="number" then hasRental=true end
 if category and buckets[category] then buckets[category][#buckets[category]+1]=i end
 end
-
-
 
 if hasRental then
 local categories={}
@@ -2527,11 +2372,6 @@ if #indices==0 then return self.cursor end
 local position=math.max(1,math.min(#indices,self:categoryCursorPosition()+delta))
 self.cursor=indices[position]
 
-
-
-
-
-
 local category=self:currentCategory()
 if category~=nil then self.categoryCursors[category]=self.cursor end
 return self.cursor
@@ -2548,9 +2388,6 @@ function TeamSelectState:cycleGeneration(direction)
 if not self:isRentalCatalog() then return false end
 local categories=self.rentalCategories
 local current=self:currentCategory()
-
-
-
 
 self.categoryCursors=self.categoryCursors or {}
 if current~=nil then self.categoryCursors[current]=self.cursor end
@@ -2576,9 +2413,6 @@ end
 
 function TeamSelectState:isSelected(i) return self.selected[i]==true end
 
-
-
-
 function TeamSelectState:toggle(i)
 if not self.candidates[i] then return false end
 if self.candidates[i].selectable==false then return false end
@@ -2591,10 +2425,6 @@ end
 function TeamSelectState:isValid()
 return self:selectedCount()==HSc.MAX_TEAM
 end
-
-
-
-
 
 function TeamSelectState:rosterSource()
 if not self:isValid() then return nil,"team is not exactly 6" end
@@ -2611,11 +2441,6 @@ local moves={}
 for n,mv in ipairs(c.moves or {}) do
 moves[n]={id=mv.id,pp=mv.pp,ppUps=mv.ppUps,maxPp=mv.maxPp,maxPP=mv.maxPP}
 end
-
-
-
-
-
 
 local stats=c.sourceBaseStats and {
 hp=c.sourceBaseStats.hp,attack=c.sourceBaseStats.attack,defense=c.sourceBaseStats.defense,
@@ -2636,8 +2461,6 @@ end
 return rows
 end
 
-
-
 function TeamSelectState:toggleTracked(i)
 local wasSelected=self:isSelected(i)
 local ok=self:toggle(i)
@@ -2649,8 +2472,6 @@ end
 return ok
 end
 
-
-
 function HSc.pushTeamSelect(game,candidates,onConfirm,onCancel,totalFights)
 local model=TeamSelectState.new(candidates)
 local state=hubSurface({game=game,model=model,totalFights=normalizedClimbLength(totalFights or 100)})
@@ -2658,11 +2479,6 @@ state.__cbeMtBattleHubDraw=drawTeamSelect
 function state:update()
 local input=self.game.input
 if not input then return end
-
-
-
-
-
 
 if input.wasPressed and input:wasPressed("down") then
 self.model:moveCursor(1)
@@ -2692,8 +2508,6 @@ game.stack:push(state)
 return state
 end
 
-
-
 function HSc.pushClimbSetup(game,opts)
 opts=opts or {}
 local initial=normalizedClimbLength(opts.totalFights or 100)
@@ -2705,7 +2519,6 @@ local function closeSelf()
 if state.game.stack and state.game.stack.top and state.game.stack:top()==state then state.game.stack:pop() end
 end
 function state:selectedFormat() return HSc.CLIMB_FORMATS[self.formatIndex] or 100 end
-function state:selectedGenerationPreference() return "all" end
 function state:update()
 local input=self.game and self.game.input;if not (input and input.wasPressed) then return end
 if self.activeSubscreen=="format" then
@@ -2789,23 +2602,6 @@ game.stack:push(state)
 return state
 end
 
-
-
-
-function HSc.pushGenerationOptions(game,initial,onConfirm)
-local state=HSc.pushOptions(game,{})
-state.generationPreference="all"
-state.compatOnReturn=onConfirm
-local original=state.update
-function state:update()
-local wasTop=self.game.stack and self.game.stack.top and self.game.stack:top()==self
-original(self)
-if wasTop and self.game.stack and self.game.stack.top and self.game.stack:top()~=self and self.compatOnReturn then
-local cb=self.compatOnReturn;self.compatOnReturn=nil;cb("all")
-end
-end
-return state
-end
 HSc.pushOptionsTBA=HSc.pushOptions
 
 function HSc.pushRulesets(game,totalFights)
@@ -2825,12 +2621,6 @@ function state:draw() return stateCanvasDraw(self,drawRulesets) end
 game.stack:push(state)
 return state
 end
-
-
-
-
-
-
 
 function HSc.pushInfoScreen(game,onDone,opts)
 opts=opts or {}
@@ -2857,10 +2647,6 @@ function state:draw() return stateCanvasDraw(self,drawInfoState) end
 game.stack:push(state)
 return state
 end
-
-
-
-
 
 function HSc.pushMovePrep(game,prepared,onDone)
 if not (MovePrep and type(MovePrep.pool)=="function" and type(MovePrep.currentSelection)=="function") then
@@ -2930,12 +2716,8 @@ game.stack:push(state)
 return state
 end
 
-
-
-
-
-
 local function customTeamMessage(game,message)
+if game and game.cbeShowInfo then return game.cbeShowInfo(tostring(message or "CUSTOM TEAM ACTION FAILED")) end
 local ok,TextBox=pcall(req,"src.render.TextBox")
 if ok and TextBox and type(TextBox.new)=="function" and game and game.stack then
 game.stack:push(TextBox.new(game,"MT. BATTLE\n\n"..tostring(message or "CUSTOM TEAM ACTION FAILED")))
@@ -2947,7 +2729,7 @@ if not (Mobile and Mobile.active(viewport)) then return end
 local rows={}
 for i,item in ipairs(state.items or {}) do
 rows[i]={label=item.label or "TEAM",detail=state.kind=="customTeamActions" and
-"Load or delete this saved challenge team. Your party and PC are unchanged." or "Save the prepared six, or open a saved challenge team."}
+"Load, replace or delete this saved challenge team. Your party and PC are unchanged." or "Save the prepared six, or open a saved challenge team."}
 end
 return Mobile.draw(state,viewport,{title=state.kind=="customTeamActions" and "SAVED TEAM" or "CUSTOM TEAMS",
 subtitle="CHALLENGE COPIES ONLY",rows=rows,cursor=state.index or 1,team=false,focusedList=true,
@@ -2988,7 +2770,7 @@ end},
 }
 for position,entry in ipairs(rows()) do
 local selected=entry
-local label=("%02d  %s"):format(tonumber(selected.id) or position,tostring(selected.name or ("TEAM "..tostring(selected.id or position))))
+local label=tostring(selected.name or ("TEAM %02d"):format(tonumber(selected.id) or position))
 items[#items+1]={label=label,keepOpen=true,onSelect=function()
 local action
 local actionItems={
@@ -2997,6 +2779,12 @@ local ok,detail=true,nil
 if opts.onLoad then ok,detail=opts.onLoad(selected.id) end
 if ok==false or ok==nil then customTeamMessage(game,detail or "TEAM COULD NOT BE LOADED");return end
 closeMenu(action);closeMenu(menu)
+end},
+{label="REPLACE TEAM",keepOpen=true,onSelect=function()
+local ok,detail=false,nil
+if opts.onReplace then ok,detail=opts.onReplace(selected.id) end
+if ok==false or ok==nil then customTeamMessage(game,detail or "TEAM COULD NOT BE REPLACED");return end
+closeMenu(action);refresh()
 end},
 {label="DELETE TEAM",keepOpen=true,onSelect=function()
 local ok,detail=true,nil
@@ -3018,27 +2806,6 @@ hubSurface(menu);customTeamMobileChrome(menu);game.stack:push(menu)
 return menu
 end
 
-
-
-function HSc.pushBeginConfirm(game,onBegin,onCancel,totalFights)
-local state=hubSurface({game=game,confirmed=false,totalFights=normalizedClimbLength(totalFights or 100)})
-state.__cbeMtBattleHubDraw=drawBeginConfirm
-function state:update()
-local input=self.game.input
-if not input then return end
-if input.wasPressed and input:wasPressed("a") then
-self.game.stack:pop()
-if onBegin then onBegin() end
-elseif input.wasPressed and input:wasPressed("b") then
-self.game.stack:pop()
-if onCancel then onCancel() end
-end
-end
-function state:draw() return stateCanvasDraw(self,drawBeginConfirm) end
-game.stack:push(state)
-return state
-end
-
 function HSc.pushFightBriefing(game,encounter,onStart,onSuspend)
 local state=hubSurface({game=game,encounter=encounter or {},kind="fightBriefing",resolved=false})
 state.__cbeMtBattleHubDraw=drawFightBriefing
@@ -3058,7 +2825,7 @@ self.resolved=true
 if self.game.stack and type(self.game.stack.top)=="function" and self.game.stack:top()==self then
 self.game.stack:pop()
 end
-local ok=onSuspend()
+local ok,why=onSuspend()
 if ok==false then
 self.resolved=false;self.message=tostring(why or "BATTLE COULD NOT START - RETRY")
 if self.game.stack and type(self.game.stack.push)=="function" then self.game.stack:push(self) end
@@ -3157,8 +2924,6 @@ game.stack:push(state)
 return state
 end
 
-
-
 function HSc.pushEndRunConfirm(game,onConfirm,onCancel,totalFights)
 local state=hubSurface({game=game,kind="endRunConfirm",resolved=false,totalFights=normalizedClimbLength(totalFights or 100)})
 state.__cbeMtBattleHubDraw=drawEndRunConfirm
@@ -3185,8 +2950,6 @@ function state:draw() return stateCanvasDraw(self,drawEndRunConfirm) end
 game.stack:push(state)
 return state
 end
-
-
 
 local function drawBPScreen(state,viewport)
 local BP=V.MtBattleBattlePoints
@@ -3300,10 +3063,8 @@ self.game.stack:pop()
 end
 local ok,why=true,nil
 if onAction then ok,why=onAction(self.model) end
-
-
 if ok==false then
-self.resolved=false
+self.resolved=false;self.message=tostring(why or "COULD NOT CONTINUE")
 if self.game.stack and type(self.game.stack.push)=="function" then self.game.stack:push(self) end
 end
 elseif input:wasPressed("start") then
@@ -3339,9 +3100,6 @@ function state:draw() return stateCanvasDraw(self,drawChallengeIntermission) end
 game.stack:push(state)
 return state
 end
-
-
-
 
 function HSc.pushBattleRecords(game)
 local RM=V.MtBattleRecordsManager
@@ -3383,8 +3141,6 @@ function state:update()
 if mobileRecordInput(self,true) then return end
 local input=self.game and self.game.input;if not (input and input.wasPressed) then return end
 
-
-
 local list=type(self.runs)=="table" and self.runs or {}
 if input:wasPressed("b") or input:wasPressed("select") then
 if self.game.stack and self.game.stack.top and self.game.stack:top()==self then self.game.stack:pop() end
@@ -3419,7 +3175,6 @@ if input:wasPressed("select") then HSc.pushBattleRecords(self.game);return end
 if (input:wasPressed("a") or input:wasPressed("start")) and not self.resolved then
 self.resolved=true
 local ok=true;if onDistribute then ok=onDistribute(self) end
-
 
 if ok==false then self.resolved=false end
 end
@@ -3504,42 +3259,6 @@ game.stack:push(state)
 return state
 end
 
-
-
-
-
-
-
-
-function HSc.pushTeamSourceChoice(game,opts)
-opts=opts or {}
-local menu
-local items={
-{label="USE PARTY",onSelect=function() if opts.onParty then opts.onParty() end end},
-{label="RENTAL TEAM",onSelect=function() if opts.onRental then opts.onRental() end end},
-{label="BACK",onSelect=function() if opts.onCancel then opts.onCancel() end end},
-}
-menu=Menu.new(game,items,{tx=2,ty=2,onCancel=opts.onCancel,noSound=true})
-menu.kind="teamSourceChoice"
-hubSurface(menu)
-menu.__cbeMtBattleHubDraw=drawTeamReview
-menu.draw=function(self) return stateCanvasDraw(self,drawTeamReview) end
-game.stack:push(menu)
-return menu
-end
-
-
-
-
-
-
-
-
-
-
-
-
-
 function HSc.pushTeamReview(game,opts)
 opts=opts or {}
 game.__cbeMtBattlePrep=true
@@ -3569,15 +3288,11 @@ end},
 {label="CANCEL",onSelect=cancel},
 }
 
-
 menu=Menu.new(game,items,{tx=2,ty=2,onCancel=cancel,noSound=true})
 menu.kind="teamReview"
-menu.generation=tonumber(opts.generation)==2 and 2 or 1
+menu.generation=tonumber(opts.generation) or 1
 menu.totalFights=normalizedClimbLength(opts.totalFights or 100)
 menu.teamProvider=opts.teamProvider
-
-
-
 
 local nativeUpdate=menu.update
 menu.update=function(self,dt)
@@ -3595,10 +3310,6 @@ end
 return nativeUpdate(self,dt)
 end
 
-
-
-
-
 hubSurface(menu)
 menu.__cbeMtBattleHubDraw=drawTeamReview
 menu.draw=function(self) return stateCanvasDraw(self,drawTeamReview) end
@@ -3606,16 +3317,8 @@ game.stack:push(menu)
 return menu
 end
 
-
-
 function HSc.draw(state,viewport)
 return safeHubDraw(state,state.__cbeMtBattleHubDraw,viewport)
 end
-
-HSc._test.mobileDraws={bp=drawBPScreen,review=drawTeamReview,climb=drawClimbSetup,options=drawGenerationOptions,
-rules=drawRulesets,team=drawTeamSelect,moves=drawMovePrep,confirm=drawBeginConfirm,info=drawInfoState,briefing=drawFightBriefing,intermission=drawChallengeIntermission,
-bag=drawChallengeBagUse,endRun=drawEndRunConfirm,suspend=drawSuspendRunConfirm,activeRun=drawActiveRunControl,
-hall=drawHallOfFame,records=drawBattleRecords,finale=drawFinaleSummary,xp=drawXPDistribution,receipt=drawFinaleComplete,custom=drawCustomTeamsMobile}
-HSc._test.mobileRecordDetails=mobileRecordDetails
 
 return HSc

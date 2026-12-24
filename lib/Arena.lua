@@ -10,7 +10,7 @@ local RelicPresentation=V.RelicPresentation
 local ColosseumFont=V.ColosseumFont
 local A = {}
 A.wind=V.ArenaWind
-A.windVertex=A.wind and A.wind.vertex or 'uniform float windTime;vec4 applyArenaWind(vec4 p,vec2 uv){return p;}'
+A.windVertex=(A.wind and A.wind.vertex or 'uniform float windTime;vec4 applyArenaWind(vec4 p,vec2 uv){return p;}')..'\n'..V.Crowd.vertex
 
 local function platformOS()
 if love and love.system and type(love.system.getOS)=="function" then
@@ -34,10 +34,6 @@ local function standaloneContext(ctx)
 return type(ctx)=="table" and type(ctx.services)=="table"
 and ctx.services.cbeStandalone==true
 end
-
-
-
-
 
 local projVP,projW,projH=nil,0,0
 local projectService=function(x,y,z)
@@ -76,6 +72,7 @@ uniform mat4 model;
 uniform mediump float materialMode;
 uniform mediump float materialFlow;
 uniform mediump float sceneTime;
+uniform mediump float sunlitFloor;
 attribute vec4 VertexTint;
 attribute vec3 VertexNormal;
 varying vec4 tint;
@@ -85,6 +82,8 @@ varying vec3 worldNormal;
 ]]..A.windVertex..[[
 vec4 position(mat4 transform_projection, vec4 vertex_position) {
   tint = VertexTint;
+  /* The spires' long shadows are painted into Orre's floor as a fixed step down from each tile's sunlit colour. */
+  if (sunlitFloor > 0.5 && tint.r < 0.70) tint.rgb=min(tint.rgb+vec3(0.39),vec3(1.0));
   crowdPhase=clamp(length(VertexNormal)-1.0,0.0,1.0);
   vec4 localPos = applyArenaWind(vertex_position,VertexTexCoord.xy);
   vec3 localNormal = normalize(VertexNormal);
@@ -96,10 +95,7 @@ vec4 position(mat4 transform_projection, vec4 vertex_position) {
        closed until that ownership is recoverable instead of moving retail HSD
        vertices with an invented wave. */
   } else if (materialMode > 3.5 && materialMode < 4.5) {
-    /* Retail audience cards occupy half-height atlas cells: their bottom V is
-       .5 or .496094, not 1. UV-driven sway therefore lifted every spectator's
-       feet. Preserve the authored vertices exactly; source crowd animation
-       requires a verified texture-animation track, never invented geometry. */
+    localPos = moveCrowd(localPos,crowdPhase);
   } else if (materialMode > 3.10 && materialMode < 3.40) {
     /* Wildland foliage cards: rooted, directional gusts. UV.y is
        authored bottom=1/top=0, so trunks/grass roots stay planted while leaf
@@ -123,10 +119,7 @@ vec4 position(mat4 transform_projection, vec4 vertex_position) {
 }
 ]]
 
-
 local MOBILE_VERTEX = VERTEX
-
-
 
 local OPEN_SEA_PIXEL = [[
 vec4 openSeaSurface(Image texture, vec2 uv, vec4 color) {
@@ -209,6 +202,7 @@ vec4 applyWazaWorldModulate(vec4 c) {
     clamp(c.a*wazaWorldModulate.a,0.0,1.0));
 }
 /*OPEN_SEA_SHARED*/
+/*STAGE_LAYERS*/
 vec4 effect(vec4 color, Image texture, vec2 uv, vec2 screen) {
   if (sceneProfile > 9.5 && sceneProfile < 10.5)
     return applyWazaWorldModulate(openSeaSurface(texture,uv,color));
@@ -230,6 +224,8 @@ vec4 effect(vec4 color, Image texture, vec2 uv, vec2 screen) {
     texel.rgb=mix(texel.rgb,crossSample.rgb,.08);
     texel.a=max(texel.a,crossSample.a*.42);
   }
+  if (layerReflect > 0.5) texel=Texel(texture,reflected(worldNormal,worldPos-cameraEye));
+  texel=withLayer(texel,uv,sourceVertexColor > 0.5 ? tint.rgb : materialDiffuse);
   vec4 tex = texel * color * sourceTint;
   float alpha = tex.a * materialAlpha;
   if (materialMode > 2.5 && materialMode < 4.5) {
@@ -271,6 +267,7 @@ vec4 effect(vec4 color, Image texture, vec2 uv, vec2 screen) {
     vec3 sourceRGB = sourceTextureColorMap > 2.5 && sourceTextureColorMap < 3.5
       ? mix(sourceBase,texel.rgb,clamp(sourceTextureBlending,0.0,1.0))
       : texel.rgb * sourceBase;
+    if (layerLight > 0.5) return asLight(sourceRGB * color.rgb,alpha,wazaWorldModulate.rgb);
     return applyWazaWorldModulate(vec4(sourceRGB * color.rgb,alpha));
   }
   float ndl = max(dot(normalize(worldNormal),normalize(vec3(0.34,0.83,0.44))),0.0);
@@ -327,9 +324,6 @@ vec4 effect(vec4 color, Image texture, vec2 uv, vec2 screen) {
 }
 ]]
 
-
-
-
 local ANDROID_SAFE_VERTEX = [[
 uniform mat4 vp;
 uniform mat4 model;
@@ -343,7 +337,7 @@ varying vec3 worldPos;
 varying vec3 worldNormal;
 ]]..A.windVertex..[[
 vec4 position(mat4 transform_projection, vec4 vertex_position) {
-  tint=VertexTint; crowdPhase=0.0;
+  tint=VertexTint; crowdPhase=clamp(length(VertexNormal)-1.0,0.0,1.0);
   vec4 localPos=applyArenaWind(vertex_position,VertexTexCoord.xy);
   if(materialMode>3.10 && materialMode<3.40){
     float tip=1.0-clamp(VertexTexCoord.y,0.0,1.0);
@@ -351,7 +345,7 @@ vec4 position(mat4 transform_projection, vec4 vertex_position) {
     float gust=.62+.64*sin(windTime*.78539816-phase)+.28*sin(windTime*.34361170+phase*.61);
     float bend=gust*(materialFlow>.75?2.0:3.4)*tip;
     localPos.x+=bend;localPos.z+=bend*.36;
-  }
+  } else if(materialMode>3.5 && materialMode<4.5) localPos=moveCrowd(localPos,crowdPhase);
   vec4 world=model*localPos;
   worldPos=world.xyz; worldNormal=normalize((model*vec4(VertexNormal,0.0)).xyz);
   return vp*world;
@@ -381,6 +375,7 @@ vec4 applyWazaWorldModulate(vec4 c) {
     clamp(c.a*wazaWorldModulate.a,0.0,1.0));
 }
 /*OPEN_SEA_SHARED*/
+/*STAGE_LAYERS*/
 vec4 effect(vec4 color, Image texture, vec2 uv, vec2 screen) {
   if (sceneProfile > 9.5 && sceneProfile < 10.5)
     return applyWazaWorldModulate(openSeaSurface(texture,uv,color));
@@ -388,13 +383,16 @@ vec4 effect(vec4 color, Image texture, vec2 uv, vec2 screen) {
     ? vec2(sourceTexAnim0.x*uv.x+sourceTexAnim0.y*uv.y+sourceTexAnim0.z,
            sourceTexAnim0.w*uv.x+sourceTexAnim1.x*uv.y+sourceTexAnim1.y)
     : uv;
+  if (layerReflect>0.5) sourceUV=reflected(worldNormal,worldPos-cameraEye);
   vec4 texel=Texel(texture,sourceUV)*color;
   vec3 base=materialDiffuse;
   if (sourceVertexColor>0.5) base*=tint.rgb;
+  texel=withLayer(texel,uv,base);
   float a=texel.a*materialAlpha;
   if (sourceVertexAlpha>0.5) a*=tint.a;
   if (materialMode>2.5 && materialMode<4.5) { if (a<0.34) discard; a=1.0; }
   else if (a<=0.012) discard;
+  if (layerLight>0.5) return asLight(texel.rgb*base,clamp(a,0.0,1.0),wazaWorldModulate.rgb);
   return applyWazaWorldModulate(vec4(clamp(texel.rgb*base,vec3(0.0),vec3(1.0)),clamp(a,0.0,1.0)));
 }
 ]]
@@ -425,6 +423,8 @@ uniform float sourceVertexAlpha;
 uniform float sourceConstantColor;
 uniform vec2 texelStep;
 uniform vec4 wazaWorldModulate;
+uniform vec4 sight[4];
+uniform float sightCount;
 varying vec4 tint;
 varying float crowdPhase;
 varying vec3 worldPos;
@@ -434,11 +434,29 @@ vec4 applyWazaWorldModulate(vec4 c) {
     clamp(c.a*wazaWorldModulate.a,0.0,1.0));
 }
 /*OPEN_SEA_SHARED*/
+/*STAGE_LAYERS*/
 vec4 effect(vec4 color, Image texture, vec2 uv, vec2 screen) {
   if (sceneProfile > 9.5 && sceneProfile < 10.5)
     return applyWazaWorldModulate(openSeaSurface(texture,uv,color));
   float arenaRadius = length(worldPos.xz);
   if (arenaRadius > sceneRadiusWorld) discard;
+
+  /* Scenery standing between the lens and a fighter dissolves around that line of sight. */
+  if (worldPos.y > 1.2 && sightCount > 0.5) {
+    vec3 ray=worldPos-cameraEye;
+    /* Nor may anything hang right in front of the lens. */
+    float clear=1.0-smoothstep(9.0,15.0,length(ray));
+    for (int i=0; i<4; i++) {
+      if (float(i)+0.5 > sightCount) break;
+      vec3 to=sight[i].xyz-cameraEye;
+      float along=dot(ray,to)/dot(to,to);
+      if (along > 0.0 && along < 0.88) {
+        float reach=sight[i].w*along+2.0;
+        clear=max(clear,(1.0-smoothstep(reach,reach*1.45,length(ray-to*along)))*smoothstep(0.88,0.80,along));
+      }
+    }
+    if (clear > fract(52.9829189*fract(dot(floor(screen),vec2(0.06711056,0.00583715))))) discard;
+  }
 
   vec2 sampleUV = sourceTexAnimAuthored > 0.5
     ? vec2(sourceTexAnim0.x*uv.x+sourceTexAnim0.y*uv.y+sourceTexAnim0.z,
@@ -498,11 +516,18 @@ vec4 effect(vec4 color, Image texture, vec2 uv, vec2 screen) {
     texel.a = max(texel.a, water2.a * 0.72);
   }
 
+  if (layerReflect > 0.5) texel=Texel(texture,reflected(worldNormal,worldPos-cameraEye));
+  texel=withLayer(texel,uv,sourceVertexColor > 0.5 ? tint.rgb : materialDiffuse);
   /* Modes 3/4 are binary-alpha GameCube scenery (rails/banners and the
      surviving seated crowd cards). Treat them like alpha-test hardware:
      either the pixel exists and writes depth, or it does not. */
   if (materialMode > 2.5 && materialMode < 4.5) {
     float a = texel.a * mix(1.0,tint.a,step(0.5,sourceVertexAlpha)) * materialAlpha * color.a;
+#ifndef GL_ES
+    /* Smaller copies average a cut-out's holes in, so far leaves and rails would thin away. */
+    vec2 px=dFdx(sampleUV)/texelStep,py=dFdy(sampleUV)/texelStep;
+    a *= 1.0+0.25*clamp(0.5*log2(max(max(dot(px,px),dot(py,py)),1.0)),0.0,6.0);
+#endif
     if (a < 0.34) discard;
     texel.a = 1.0;
   }
@@ -533,6 +558,7 @@ vec4 effect(vec4 color, Image texture, vec2 uv, vec2 screen) {
     vec3 sourceRGB = sourceTextureColorMap > 2.5 && sourceTextureColorMap < 3.5
       ? mix(sourceBase,texel.rgb,clamp(sourceTextureBlending,0.0,1.0))
       : texel.rgb * sourceBase;
+    if (layerLight > 0.5) return asLight(sourceRGB * color.rgb,a,wazaWorldModulate.rgb);
     return applyWazaWorldModulate(vec4(sourceRGB * color.rgb,materialMode > 2.5 ? 1.0 : a));
   }
 
@@ -1027,14 +1053,17 @@ vec4 effect(vec4 color, Image texture, vec2 uv, vec2 screen) {
 
 MOBILE_PIXEL=MOBILE_PIXEL:gsub("/[*]OPEN_SEA_SHARED[*]/",function() return OPEN_SEA_PIXEL end)
 ANDROID_SAFE_PIXEL=ANDROID_SAFE_PIXEL:gsub("/[*]OPEN_SEA_SHARED[*]/",function() return OPEN_SEA_PIXEL end)
+if V.ArenaLayers then
+local function layers() return V.ArenaLayers.uniforms end
+PIXEL=PIXEL:gsub("/[*]STAGE_LAYERS[*]/",layers);MOBILE_PIXEL=MOBILE_PIXEL:gsub("/[*]STAGE_LAYERS[*]/",layers);ANDROID_SAFE_PIXEL=ANDROID_SAFE_PIXEL:gsub("/[*]STAGE_LAYERS[*]/",layers)
+end
 PIXEL=PIXEL:gsub("/[*]OPEN_SEA_SHARED[*]/",function() return OPEN_SEA_PIXEL end)
 
 local scene, shader, white
 local shaderMode=nil
 local outskirtsFarFieldMesh,relicFarFieldMesh=nil,nil
 
-
-local uniformCache,uniformCacheShader=nil,nil
+local uniformCache,uniformCacheShader,uniformValue=nil,nil,{}
 
 local backdropCanvas,backdropKey=nil,nil
 local backdropBakes=0
@@ -1042,11 +1071,6 @@ local canvas, cw, ch
 local depthCanvas, depthMode, depthActive
 local errorText
 local renderErrors={}
-
-
-
-
-
 
 local residentScenes={}
 local residentUse={}
@@ -1056,8 +1080,6 @@ local activeDef=nil
 local STAGE_SCALE = 0.25
 local STAGE_YAW = 0
 local STAGE_COS,STAGE_SIN=1,0
-
-
 
 local function mat4Ready()
 return Mat4 and type(Mat4.mul)=="function" and type(Mat4.rotateY)=="function" and type(Mat4.scale)=="function"
@@ -1075,33 +1097,13 @@ local summitOffsets={}
 local summitNumberGroup,summitNumberCanvas,summitNumberKey=nil,nil,nil
 local summitNumberModel=(Mat4 and type(Mat4.identity)=="function") and Mat4.identity() or nil
 
-
-
-
-
-
-
-
 local SUMMIT_RETAIL_NUMBER_PATH="cache/stages/d2_crater/textures/tex_07dec0_128x128_f14.rgba"
 local activeArenaId="water"
 
-
-
-
-
 local BATTLE_SCENE_RADIUS_RAW = 430
-
-
-
-
 
 local BATTLE_MAX_GROUP_SPAN_RAW = 920
 local BATTLE_VERTEX_RADIUS_RAW = 415
-
-
-
-
-
 
 local DEFAULT_FIGURE_SCALE = 0.38
 local figureScale = DEFAULT_FIGURE_SCALE
@@ -1154,14 +1156,16 @@ for gi,g in ipairs(cache.groups) do
 if type(g.vertices)~="table" then
 local packed=g.verticesPacked
 if type(packed)~="string" then return nil,("arena group %d vertex payload missing"):format(gi) end
-if g.verticesPackedEncoding=="zlib" then
+local floats=g.verticesPackedEncoding=="f32" and ArenaCacheIdentity.unpackRows(packed,g.verticesPackedStride)
+if floats then g.vertices,packed=floats,""
+elseif g.verticesPackedEncoding=="zlib" then
 local size=tonumber(g.verticesPackedBytes)
 if not size or size<1 or size>64*1024*1024 or not (love and love.data and love.data.decompress) then return nil,("arena group %d vertex decoder unavailable or invalid size"):format(gi)end
 local ok,bytes=pcall(love.data.decompress,"string","zlib",packed)
 if not ok or type(bytes)~="string" or #bytes~=size then return nil,("arena group %d compressed vertex data corrupt"):format(gi)end
 packed=bytes
 elseif g.verticesPackedEncoding~=nil then return nil,("arena group %d vertex encoding unknown"):format(gi)end
-local rows={}
+local rows=floats or {}
 for line in packed:gmatch("[^\r\n]+") do
 local row={}
 for token in line:gmatch("[^,]+") do
@@ -1205,8 +1209,6 @@ local data=love.image.newImageData(1,1); data:setPixel(0,0,1,1,1,1)
 white=love.graphics.newImage(data); return {image=white,binaryAlpha=false}
 end
 
-
-
 local textureKey=tostring(spec.path).."|wrap:"..tostring(spec.wrapS)..","..tostring(spec.wrapT).."|mips:"..tostring(spec.mipmaps==true)
 local prior=textures[textureKey]; if prior then return prior end
 local bytes,readErr=GeneratedAssets.read(spec.path); if not bytes then return nil,readErr or ("missing "..spec.path) end
@@ -1214,21 +1216,22 @@ local binaryAlpha, fractionalAlpha = alphaInfo(bytes)
 local ok,data=pcall(love.image.newImageData,spec.w,spec.h,"rgba8",bytes)
 if not ok then return nil,data end
 local ok2,img
-if spec.mipmaps==true then ok2,img=pcall(love.graphics.newImage,data,{mipmaps=true}) end
-if not ok2 then ok2,img=pcall(love.graphics.newImage,data) end
-if not ok2 then return nil,img end
-if spec.mipmaps==true and img.setMipmapFilter then pcall(img.setMipmapFilter,img,"linear",0) end
 local path=tostring(spec.path or "")
 local crowd=V.ArenaAudienceProfile and V.ArenaAudienceProfile.classifyPath(path)
+if crowd then data=V.Crowd.picture(data)
+-- A one-channel picture is its own transparency on the GameCube; an additive layer already treats black that way.
+elseif path:find("_f[01]%.rgba$") and (tonumber(spec.alphaMap) or 0)>0 and not path:find("tex_0cbb60_",1,true) then
+data:mapPixel(function(_,_,r,g,b,a) return r,g,b,a*r end)
+end
+ok2,img=V.RenderQuality.image(data,crowd and .8 or spec.mipmaps==true and 0 or .25)
+if not ok2 then return nil,img end
 local d2stage=path:find("cache/stages/d2_crater/textures/",1,true)
 local wildRepeat=path:find("cache/stages/wildlands/ground_",1,true) or path:find("cache/stages/wildlands/bark_",1,true)
 local orreRepeat=path:find("cache/stages/orre/",1,true)
 local realgamRepeat=path:find("cache/stages/realgam/",1,true)
 if img.setFilter then
 
-
-
-local minf,magf="linear",crowd and "nearest" or "linear"
+local minf,magf="linear","linear"
 local okFilter=pcall(img.setFilter,img,minf,magf,16)
 if not okFilter then pcall(img.setFilter,img,minf,magf) end
 end
@@ -1240,14 +1243,10 @@ if v==2 then return "mirroredrepeat" end
 return "clamp"
 end
 
-
 if spec.wrapS~=nil or spec.wrapT~=nil then
 pcall(img.setWrap,img,gxWrap(spec.wrapS),gxWrap(spec.wrapT))
 elseif path:find("cache/stages/d2_crater/textures/tex_0ce920_",1,true)
 or path:find("cache/stages/d2_crater/textures/tex_061ec0_",1,true) then
-
-
-
 
 pcall(img.setWrap,img,"mirroredrepeat","mirroredrepeat")
 elseif crowd or d2stage or wildRepeat or orreRepeat or realgamRepeat or path:find("tex_0cdb60_",1,true) or path:find("tex_081b60_",1,true) then
@@ -1268,15 +1267,10 @@ if summitNumberCanvas then pcall(function() if summitNumberCanvas.release then s
 summitNumberGroup,summitNumberCanvas,summitNumberKey=nil,nil,nil
 end
 
-
-
-
 local function summitRetailNumberCarrier(path,center,extent)
 if tostring(path or "")~=SUMMIT_RETAIL_NUMBER_PATH or type(center)~="table" or type(extent)~="table" then return false end
 local cx,cy,cz=tonumber(center[1]) or math.huge,tonumber(center[2]) or math.huge,tonumber(center[3]) or math.huge
 local ex,ey,ez=math.abs(tonumber(extent[1]) or 0),math.abs(tonumber(extent[2]) or 0),math.abs(tonumber(extent[3]) or 0)
-
-
 
 return math.abs(cx)<60 and math.abs(cz)<32 and cy>-2 and cy<3
 and ex>200 and ex<300 and ey<3 and ez>110 and ez<180
@@ -1313,18 +1307,6 @@ local function summitModelFor(g)
 return (g and g.summitClass and summitModels[g.summitClass]) or STAGE_MODEL
 end
 
-
-
-
-
-
-
-
-
-
-
-
-
 local REALGAM_JOINT_TEXTURE="cache/stages/realgam/source/tex_0ec960_256x256_f14.rgba"
 local REALGAM_SOURCE_JOINTS={
 {
@@ -1355,7 +1337,6 @@ if type(row)~="table" then return nil end
 local endFrame=tonumber(row.endFrame) or 0;if endFrame<=0 then return nil end
 local frame=(math.max(0,tonumber(time) or 0)*30)%endFrame
 
-
 local animatedY=(tonumber(row.endY) or 0)*(frame/endFrame)
 return animatedY-(tonumber(row.staticY) or 0),frame
 end
@@ -1365,13 +1346,11 @@ local delta=sourceJointRotationDelta(row,time);if delta==nil then return nil end
 local c,s=math.cos(delta),math.sin(delta)
 local px,pz=tonumber(row.pivotX) or 0,tonumber(row.pivotZ) or 0
 
-
 local tx=px-c*px-s*pz
 local tz=s*px+pz-c*pz
 local localDelta={c,0,s,tx, 0,1,0,0, -s,0,c,tz, 0,0,0,1}
 return Mat4.mul(STAGE_MODEL,localDelta)
 end
-
 
 local function ensureSummitBattleNumber(s,number)
 number=tonumber(number)
@@ -1447,7 +1426,6 @@ local phase={}
 for _,c in pairs(comps) do
 local cx,cy,cz=c.sx/math.max(1,c.n),c.sy/math.max(1,c.n),c.sz/math.max(1,c.n)
 
-
 local h=math.sin(cx*.173+cy*.311+cz*.137)*43758.5453
 local q=h-math.floor(h)
 for _,i in ipairs(c.idx) do phase[i]=q end
@@ -1459,8 +1437,6 @@ local function withNormals(vertices,mode,vertexRadius)
 local out={}
 local v=vertices or {}
 local crowdPhase=(mode==4) and crowdCardPhases(v) or nil
-
-
 
 local radius=(mode==4) and math.huge or (tonumber(vertexRadius) or BATTLE_VERTEX_RADIUS_RAW)
 for i=1,#v,3 do
@@ -1478,7 +1454,6 @@ local nz=abx*acy-aby*acx
 local len=math.sqrt(nx*nx+ny*ny+nz*nz)
 if len<0.000001 then nx,ny,nz=0,1,0 else nx,ny,nz=nx/len,ny/len,nz/len end
 for j,src in ipairs({a,b,c}) do
-
 
 local r,g,bv,av=1,1,1,1
 local vnx,vny,vnz=nx,ny,nz
@@ -1498,7 +1473,6 @@ if crowdPhase then
 local srcIndex=i+j-1
 local ph=crowdPhase[srcIndex] or 0.5
 
-
 local scale=1+ph;vnx,vny,vnz=vnx*scale,vny*scale,vnz*scale
 end
 out[#out+1]={src[1] or 0,src[2] or 0,src[3] or 0,src[4] or 0,src[5] or 0,r,g,bv,av,vnx,vny,vnz}
@@ -1512,14 +1486,11 @@ end
 local function materialDetail(g)
 local path=g and g.texture and tostring(g.texture.path or "") or ""
 
-
 if path:find("cache/stages/wildlands/ground_",1,true) or path:find("cache/stages/wildlands/bark_",1,true) then return 1 end
 return 0
 end
 local function materialMode(g,tex)
 local path=g and g.texture and tostring(g.texture.path or "") or ""
-
-
 
 if tex and tex.binaryAlpha and path:find("cache/stages/d2_crater/textures/tex_0fd8e0_",1,true) then
 return 3
@@ -1533,10 +1504,6 @@ or path:find("cache/stages/d2_crater/textures/tex_0ea920_",1,true) then
 return 5
 end
 
-
-
-
-
 if path:find("cache/stages/d2_crater/textures/tex_0ce920_",1,true)
 or path:find("cache/stages/d2_crater/textures/tex_061ec0_",1,true)
 or path:find("cache/stages/d2_crater/textures/tex_0f4120_",1,true)
@@ -1545,10 +1512,6 @@ return 0
 end
 if path:find("tex_0cbb60_",1,true) then return 2 end
 if path:find("tex_0cdb60_",1,true) or path:find("tex_081b60_",1,true) then return 1 end
-
-
-
-
 
 if V.ArenaAudienceProfile and V.ArenaAudienceProfile.classifyPath(path) then
 return 4
@@ -1563,8 +1526,6 @@ return g and g.texture and tostring(g.texture.path or "") or ""
 end
 local function sourceGroundShadow(g,arenaId)
 
-
-
 if (arenaId~="outskirts" and arenaId~="orre_colosseum") or g.texture or not g.xlu or not g.noz then return false end
 local rows=g.vertices or {};if #rows<3 then return false end
 for _,v in ipairs(rows) do
@@ -1575,19 +1536,9 @@ end
 local function dropGhostLayer(g,arenaId)
 local path=sourcePath(g)
 
-
-
 if not g.texture and g.xlu and g.noz then return not sourceGroundShadow(g,arenaId or activeArenaId) end
 
-
 if path:find("tex_05db60_",1,true) and g.xlu and g.noz then return true end
-
-
-
-
-if path:find("cache/stages/orre/source/tex_055ec0_",1,true) then return true end
-
-
 
 if path:find("cache/stages/realgam/source/tex_0d4560_",1,true) and g.xlu and g.noz then return true end
 return false
@@ -1601,7 +1552,7 @@ if not obj or seen[obj] then return end
 seen[obj]=true
 pcall(function() if type(obj.release)=="function" then obj:release() end end)
 end
-for _,bucket in ipairs({s.opaque,s.cutout,s.crowd,s.translucent,s.additive}) do
+for _,bucket in ipairs({s.sky or {},s.opaque,s.cutout,s.crowd,s.translucent,s.additive}) do
 for _,g in ipairs(bucket or {}) do if type(g)=="table" then release(g.mesh) end end
 end
 for _,tex in pairs(s.textures or {}) do if type(tex)=="table" then release(tex.image) end end
@@ -1627,7 +1578,7 @@ return s
 end
 local function selectResident(id)
 local s=id and residentScenes[id] or nil
-if s and activeDef and s.cachePath and s.cachePath~=activeDef.cache then
+if s and activeDef and s.cachePath and (s.cachePath~=activeDef.cache or s.outdated) then
 releaseArenaScene(s);residentScenes[id]=nil;residentUse[id]=nil;s=nil
 end
 if s then
@@ -1636,13 +1587,6 @@ end
 scene=s
 return s
 end
-
-
-
-
-
-
-
 
 local ARENA_RUNTIME_MESH_VERSION=8
 local arenaRuntimeHits,arenaRuntimeWrites=0,0
@@ -1714,8 +1658,6 @@ end
 return total>0
 end
 
-
-
 local function sourceVertexAlphaEnabled(g)
 if not (g and g.useVertexColor==true) then return false end
 if g.xlu~=nil then return g.xlu==true end
@@ -1724,7 +1666,7 @@ end
 local function compactArenaEntry(g,textureSpec,runtimeBin)
 return {runtimeBin=runtimeBin,texture=textureSpec,alpha=g.alpha,noz=g.noz,center=g.center,boundsCenter=g.boundsCenter,span=g.span,extent=g.extent,mode=g.mode,flow=g.flow,detail=g.detail,texelStep=g.texelStep,
 diffuse=g.diffuse,ambient=g.ambient,specular=g.specular,shininess=g.shininess,renderFlags=g.renderFlags,effect=g.effect,
-useConstant=g.useConstant,useVertexColor=g.useVertexColor,useDiffuseLighting=g.useDiffuseLighting,textureSlot=g.textureSlot,
+useConstant=g.useConstant,useVertexColor=g.useVertexColor,useDiffuseLighting=g.useDiffuseLighting,textureSlot=g.textureSlot,sky=g.sky,
 sourceMaterialAnimation=g.sourceMaterialAnimation,sourceTextureAnimation=g.sourceTextureAnimation}
 end
 local function ensureArenaShader(ctx)
@@ -1758,16 +1700,18 @@ return shader
 end
 local function loadRuntimeArena(ctx,meta,def,animationOverlay)
 local textures={}
+local checkpoint=V.WorkBudget and V.WorkBudget.checkpoint or function() end
 local bundle
 if meta.runtimeBundle then
 bundle=GeneratedAssets.read(meta.runtimeBundle)
 if type(bundle)~="string" or #bundle~=meta.runtimeBundleBytes then return nil,"arena mesh bundle missing or truncated" end
 end
-local out={opaque={},cutout={},crowd={},translucent={},additive={},bounds=meta.bounds,source=meta.source,textures=textures,
+local out={sky={},opaque={},cutout={},crowd={},translucent={},additive={},bounds=meta.bounds,source=meta.source,textures=textures,
 culled=tonumber(meta.culled) or 0,oversizeCulled=tonumber(meta.oversizeCulled) or 0,crowdOutliers=tonumber(meta.crowdOutliers) or 0,
 crowdOriginal=tonumber(meta.crowdOriginal) or 0,crowdKept=tonumber(meta.crowdKept) or 0,crowdPolicy=meta.crowdPolicy,cachePath=def.cache,runtimeSidecar=true}
 for _,bucket in ipairs({"opaque","cutout","crowd","translucent","additive"}) do
 for i,g in ipairs(meta[bucket] or {}) do
+checkpoint()
 local anim=animationOverlay and animationOverlay[bucket] and animationOverlay[bucket][i] or nil
 local tex,terr=texture(g.texture,textures);if not tex then releaseArenaScene(out);return nil,terr end
 local path=g.runtimeBin or arenaRuntimeBinPath(def.id,bucket,i)
@@ -1776,7 +1720,8 @@ if bundle then mesh,merr=RuntimeMeshCache.meshFromBytes(FORMAT,bundle:sub(g.runt
 else mesh,merr=RuntimeMeshCache.meshFromPath(FORMAT,path,12,"static")end
 if not mesh then releaseArenaScene(out);return nil,merr end
 mesh:setTexture(tex.image)
-out[bucket][#out[bucket]+1]={mesh=mesh,alpha=tonumber(g.alpha) or 1,noz=g.noz and true or false,center=g.center or {0,0,0},boundsCenter=g.boundsCenter,span=tonumber(g.span) or 0,extent=g.extent or {0,0,0},
+local into=g.sky and out.sky or out[bucket]
+into[#into+1]={mesh=mesh,alpha=tonumber(g.alpha) or 1,noz=g.noz and true or false,center=g.center or {0,0,0},boundsCenter=g.boundsCenter,span=tonumber(g.span) or 0,extent=g.extent or {0,0,0},
 mode=tonumber(g.mode) or 0,flow=tonumber(g.flow) or 0,detail=g.detail,texelStep=g.texelStep or {1,1},diffuse=g.diffuse or {1,1,1},
 ambient=g.ambient or {1,1,1},specular=g.specular or {0,0,0},shininess=tonumber(g.shininess) or 0,renderFlags=tonumber(g.renderFlags) or 0,effect=g.effect and true or false,
 useConstant=g.useConstant and true or false,useVertexColor=g.useVertexColor and true or false,useVertexAlpha=sourceVertexAlphaEnabled(g),useDiffuseLighting=g.useDiffuseLighting~=false,textureSlot=tonumber(g.textureSlot) or -1,
@@ -1786,7 +1731,8 @@ summitNumberCarrier=summitRetailNumberCarrier(g.texture and g.texture.path,g.cen
 sourceJointAnimation=realgamSourceJointDescriptor(g.texture and g.texture.path,g.center,g.extent,g.renderFlags),
 sourceMaterialAnimation=g.sourceMaterialAnimation or (anim and anim.sourceMaterialAnimation),
 sourceTextureAnimation=g.sourceTextureAnimation or (anim and anim.sourceTextureAnimation)}
-if A.wind and A.wind.bind(out[bucket][#out[bucket]],def.id,g.texture and g.texture.path)then
+V.ArenaLayers.dress(def.id,into[#into],g.texture and g.texture.path,function(spec) return texture(spec,textures) end)
+if A.wind and A.wind.bind(into[#into],def.id,g.texture and g.texture.path)then
 out.windGroups=(out.windGroups or 0)+1
 end
 end
@@ -1820,7 +1766,14 @@ rt=select(1,RuntimeMeshCache.readLua(rtPath))
 preserveArenaRuntime=rt~=nil or (type(RuntimeMeshCache.exists)=="function" and RuntimeMeshCache.exists(rtPath)) or false
 local sourceSize=arenaSourceSize(def,rt)
 if arenaRuntimeUsable(rt,def,sourceSize) then
-local runtimeScene,rerr=loadRuntimeArena(ctx,rt,def,sourceAnimationMetaForRuntime(def,rt))
+local runtimeScene,rerr
+local warm=A._warm
+if warm and warm.id==def.id then
+A._warm=nil
+local ok,state,loaded=V.WorkBudget.resume(warm.task,60000)
+if ok and state=="done" then runtimeScene=loaded end
+end
+if not runtimeScene then runtimeScene,rerr=loadRuntimeArena(ctx,rt,def,sourceAnimationMetaForRuntime(def,rt)) end
 if runtimeScene then
 local sh,serr=ensureArenaShader(ctx);if not sh then releaseArenaScene(runtimeScene);errorText=tostring(serr);return nil,errorText end
 scene=runtimeScene;touchResident(activeArenaId,scene);errorText=nil
@@ -1844,7 +1797,7 @@ if g.sourceTextureAnimation==nil then g.sourceTextureAnimation=anim.sourceTextur
 end
 end
 end
-local textures={}; local opaque, cutout, crowd, translucent, additive = {}, {}, {}, {}, {}
+local textures={}; local sky, opaque, cutout, crowd, translucent, additive = {}, {}, {}, {}, {}, {}
 local runtimeRows={opaque={},cutout={},crowd={},translucent={},additive={}}
 local runtimeWritable=sourceSize and RuntimeMeshCache and RuntimeMeshCache.supported and RuntimeMeshCache.supported() and type(RuntimeMeshCache.writeRows)=="function"
 local runtimeAll=runtimeWritable and true or false
@@ -1856,7 +1809,8 @@ local radial=math.sqrt((center[1] or 0)^2+(center[3] or 0)^2)
 local sourcePath=g and g.texture and tostring(g.texture.path or "") or ""
 local sourceAudience=V.ArenaAudienceProfile and V.ArenaAudienceProfile.classifySourceTexture
 and V.ArenaAudienceProfile.classifySourceTexture(activeArenaId,sourcePath)~=nil
-local preserveGroup=preserveShell or sourceAudience
+local shell=V.Sky.shell(activeArenaId,sourcePath,span)
+local preserveGroup=preserveShell or sourceAudience or shell
 if ((not preserveGroup) and (radial>BATTLE_SCENE_RADIUS_RAW or span>BATTLE_MAX_GROUP_SPAN_RAW)) or dropGhostLayer(g) then
 culled=culled+1
 if (not preserveGroup) and span>BATTLE_MAX_GROUP_SPAN_RAW then oversizeCulled=oversizeCulled+1 end
@@ -1878,16 +1832,13 @@ local th=(g.texture and tonumber(g.texture.h)) or 1
 local maxXZ=math.max((extent and extent[1]) or 0,(extent and extent[3]) or 0)
 local inferredFlow=((mode==1 or mode==5) and extent and (extent[2] or 0)>math.max(35,maxXZ*1.30)) and 1 or 0
 
-
-
-
 local flow=(g.flow~=nil) and tonumber(g.flow) or inferredFlow
 flow=flow or 0
 if mode>3.10 and mode<3.40 then
 local wp=tostring(g.texture and g.texture.path or "")
 flow=wp:find("grass_tuft_",1,true) and 1 or 0.35
 end
-local entry={mesh=mesh,alpha=alpha,noz=g.noz and true or false,center=center,boundsCenter=boundsCenter,span=span,extent=extent,mode=mode,flow=flow,detail=detail,texelStep={1/math.max(1,tw),1/math.max(1,th)},
+local entry={mesh=mesh,sky=shell or nil,alpha=alpha,noz=g.noz and true or false,center=center,boundsCenter=boundsCenter,span=span,extent=extent,mode=mode,flow=flow,detail=detail,texelStep={1/math.max(1,tw),1/math.max(1,th)},
 diffuse=g.diffuse or {1,1,1},ambient=g.ambient or {1,1,1},specular=g.specular or {0,0,0},shininess=tonumber(g.shininess) or 0,renderFlags=tonumber(g.renderFlags) or 0,effect=g.effect and true or false,
 useConstant=g.useConstant and true or false,useVertexColor=g.useVertexColor and true or false,useVertexAlpha=sourceVertexAlphaEnabled(g),useDiffuseLighting=g.useDiffuseLighting~=false,textureSlot=tonumber(g.textureSlot) or -1,
 textureColorMap=tonumber(g.texture and g.texture.colorMap) or 4,textureBlending=tonumber(g.texture and g.texture.blending) or 1,
@@ -1902,11 +1853,8 @@ elseif mode==1 and activeArenaId=="open_water" and not g.xlu then
 bucketName,bucket="opaque",opaque
 elseif mode==1 then
 
-
 bucketName,bucket="translucent",translucent
 elseif mode==4 then
-
-
 
 if cache.crowdPolicy=="source-hsd-crowd" or activeArenaId~="water" or (center[2] or 0) <= 84.0 then
 bucketName,bucket="crowd",crowd
@@ -1922,6 +1870,7 @@ bucketName,bucket="translucent",translucent
 end
 if bucket then
 entry.summitClass=summitSemanticClass(sourcePath,bucketName)
+if shell then bucket=sky end
 bucket[#bucket+1]=entry
 if runtimeWritable then
 local ri=#runtimeRows[bucketName]+1
@@ -1937,11 +1886,11 @@ local sh,serr=ensureArenaShader(ctx)
 if not sh then errorText=tostring(serr);return nil,errorText end
 local windGroups=0
 for _,bucket in ipairs{opaque,cutout,translucent,additive}do for _,g in ipairs(bucket)do if g.windOwned then windGroups=windGroups+1 end end end
-scene={opaque=opaque,cutout=cutout,crowd=crowd,translucent=translucent,additive=additive,windGroups=windGroups,bounds=cache.bounds,source=cache.source,textures=textures,culled=culled,oversizeCulled=oversizeCulled,crowdOutliers=crowdOutliers,
+scene={sky=sky,opaque=opaque,cutout=cutout,crowd=crowd,translucent=translucent,additive=additive,windGroups=windGroups,bounds=cache.bounds,source=cache.source,textures=textures,culled=culled,oversizeCulled=oversizeCulled,crowdOutliers=crowdOutliers,
 crowdOriginal=tonumber(cache.crowdOriginal) or 0,crowdKept=#crowd,crowdPolicy=cache.crowdPolicy or ((activeDef and activeDef.crowd) or "none"),
 preserveSourceShell=preserveShell,cachePath=cachePath,runtimeSidecar=false }
 if runtimeAll and RuntimeMeshCache and type(RuntimeMeshCache.writeLua)=="function" then
-local meta={runtimeMeshVersion=ARENA_RUNTIME_MESH_VERSION,audienceRevision=2,textureStateVersion=cache.textureStateVersion,sourceSize=sourceSize,sourceCache=cachePath,bounds=cache.bounds,source=cache.source,
+local meta={runtimeMeshVersion=ARENA_RUNTIME_MESH_VERSION,audienceRevision=2,skyRevision=V.Sky.revision,textureStateVersion=cache.textureStateVersion,sourceSize=sourceSize,sourceCache=cachePath,bounds=cache.bounds,source=cache.source,
 culled=culled,oversizeCulled=oversizeCulled,crowdOutliers=crowdOutliers,crowdOriginal=tonumber(cache.crowdOriginal) or 0,crowdKept=#crowd,
 crowdPolicy=cache.crowdPolicy or ((activeDef and activeDef.crowd) or "none"),preserveSourceShell=preserveShell,
 opaque=runtimeRows.opaque,cutout=runtimeRows.cutout,crowd=runtimeRows.crowd,
@@ -1956,16 +1905,12 @@ scene.crowdKept,scene.crowdOriginal,tostring(scene.crowdPolicy or "legacy"),scen
 return scene
 end
 
-
-
 local sysTextureLimit=nil
 local mcsW,mcsH,mcsOutW,mcsOutH=nil,nil,nil,nil
 local function mobileCanvasSize(w,h)
 w,h=tonumber(w) or 0,tonumber(h) or 0
 if w<=0 or h<=0 then return w,h end
 if mcsW==w and mcsH==h then return mcsOutW,mcsOutH end
-
-
 
 local maxPixels=1280*720;local maxAxis=1280
 local scale=math.min(1,maxAxis/math.max(w,h),math.sqrt(maxPixels/(w*h)))
@@ -1996,21 +1941,13 @@ local ok,v=pcall(love.graphics.getCanvasFormats)
 return ok and type(v)=="table" and v or {}
 end
 local function ensureCanvas(w,h)
-if canvas and cw==w and ch==h then return canvas end
-
+if canvas and cw==w and ch==h and A._samples==V.RenderQuality.samples("battle") then return canvas end
 
 if canvas and canvas.release then canvas:release() end
 if depthCanvas and depthCanvas.release then depthCanvas:release() end
 canvas=nil;depthCanvas=nil;depthMode=nil;depthActive=false
-local colorOpts={dpiscale=1,msaa=0}
-local okColor,out=pcall(love.graphics.newCanvas,w,h,colorOpts)
-if not okColor then
-
-
-okColor,out=pcall(love.graphics.newCanvas,w,h)
-end
-if not okColor then error(out) end
-canvas=out;cw,ch=w,h
+canvas,A._samples=V.RenderQuality.canvas(w,h,"battle")
+cw,ch=w,h
 if ARENA_ANDROID then
 local formats=canvasFormats()
 for _,fmt in ipairs({"depth24stencil8","depth16"}) do
@@ -2044,13 +1981,10 @@ depthActive=false
 return true
 end
 
-
-
-
 local function sendShader(name,...)
 local sh=shader
 if not sh then return false end
-if uniformCacheShader~=sh then uniformCacheShader=sh;uniformCache={} end
+if uniformCacheShader~=sh then uniformCacheShader=sh;uniformCache={};uniformValue={} end
 local has=uniformCache[name]
 if has==nil then
 has=true
@@ -2061,44 +1995,41 @@ end
 uniformCache[name]=has
 end
 if not has then return false end
+-- Most surfaces repeat the previous one's numbers.
+local value=...
+if type(value)=="number" then
+if uniformValue[name]==value then return true end
+uniformValue[name]=value
+end
 return pcall(sh.send,sh,name,...)
 end
 local UP_Y={0,1,0}
-local function viewProjection(ctx,w,h)
+local function viewProjection(ctx,w,h,reach)
 local camera=ctx and ctx.services and ctx.services.camera
 local pose=camera and camera.pose
 if not (pose and pose.eye and pose.focus and pose.fov) then
 
-
 local cam=activeDef and activeDef.camera or {}
 pose={eye={cam.side or 54,cam.height or 24,cam.back or 13},
 focus={cam.lookX or 0,cam.lookY or 6,0},fov=math.rad(40)}
-if V.Camera and V.Camera.guardPose then pose=V.Camera:guardPose(pose,{camera=cam},"passive") end
 end
-if V.Camera and V.Camera.guardVenuePose then pose=V.Camera:guardVenuePose(pose,activeDef) end
 local eye,focus=pose.eye,pose.focus
 local dx,dy,dz=eye[1]-focus[1],eye[2]-focus[2],eye[3]-focus[3]
 local dist=math.max(2,math.sqrt(dx*dx+dy*dy+dz*dz))
 local near=math.max(0.40,dist*0.007)
-
-
-
 
 local profile=(activeDef and activeDef.profile) or "water"
 local sourceFar=math.max(345,(BATTLE_VERTEX_RADIUS_RAW or 415)*(STAGE_SCALE or 0.25)+120)
 local profileBoost=(profile=="summit" and 260) or (profile=="deep" and 180) or (profile=="realgam" and 160) or 0
 local baseFar=sourceFar+profileBoost
 local tail=math.max(265,sourceFar*.72)
-local far=math.max(baseFar,dist+tail)
+local far=math.max(baseFar,dist+tail,reach or 0)
 local p=Mat4.perspective(pose.fov,w/h,near,far)
-
 
 p[5],p[6],p[7],p[8]=-p[5],-p[6],-p[7],-p[8]
 return Mat4.mul(p,Mat4.lookAt(eye,focus,UP_Y)), pose
 end
 local WAZA_NEUTRAL={128/255,128/255,128/255,1}
-
-
 
 local function readableGen2Modulation(value)
 local neutral=128/255
@@ -2110,9 +2041,6 @@ end
 out[4]=math.max(0,math.min(1,tonumber(value and value[4]) or 1))
 return out
 end
-
-
-
 
 local SOURCE_NO_FOG={
 water=true,orre_colosseum=true,cipher_lab_underground=true,
@@ -2132,17 +2060,18 @@ else love.graphics.setColor(1,1,1,1) end
 love.graphics.setShader(shader)
 sendShader("vp","row",vp);sendShader("model","row",model)
 
-
 sendShader("sceneTime",activeDef and activeDef.profile=="open_water" and crowdSceneTime or sceneTime)
 sendShader('windTime',crowdSceneTime%128)
 if A.wind then sendShader('windInfo',A.wind.none);A.lastWind=false end
 sendShader("sceneRadiusWorld",math.max(20,(BATTLE_VERTEX_RADIUS_RAW or 415)*(STAGE_SCALE or 0.25)+8))
 local profile=(activeDef and activeDef.profile) or "water"
 
-
 sendShader("sceneProfile",profile=="open_water" and 10 or (profile=="realgam" and 4 or (profile=="orre" and 3 or (profile=="summit" and 2 or (profile=="outdoor" and 1 or (profile=="water" and 0 or (profile=="relic" and 5 or (profile=="relic_cave" and 6 or (profile=="outskirts" and 7 or (profile=="pyrite" and 8 or ((profile=="deep" or profile=="cipher_lab") and 9 or 5)))))))))))
 sendShader("sourceFogEnabled",sourceFogEnabled(activeDef) and 1 or 0)
 sendShader("cameraEye",pose and pose.eye or {54,24,13})
+local sights=V.GroundShadow.sights
+sendShader("sightCount",#sights)
+if #sights>0 then sendShader("sight",unpack(sights)) end
 local modulate=WAZA_NEUTRAL
 local wh=V and V.WazaHandlers
 if wh and type(wh.arenaModulation)=="function" then
@@ -2157,7 +2086,6 @@ end
 sendShader("wazaWorldModulate",modulate)
 return modulate
 end
-
 
 local WHITE3={1,1,1}
 local BLACK3={0,0,0}
@@ -2252,7 +2180,6 @@ local v=sourceFobjValue(tracks[track],frame)
 if v==nil then return base end
 if v<=0 then return 0 elseif v>=1 then return 1 end
 
-
 return math.floor(255*v)/255
 end
 for i=1,3 do sourceMatAmbient[i]=colorChannel(i,sourceMatAmbient[i]) end
@@ -2268,19 +2195,9 @@ end
 local worldCenter
 local function cameraOccluder(g,pose)
 
-
-
-
-
-
 if activeDef and activeDef.profile=="relic" and activeDef.sourceShellOnly then
 return false
 end
-
-
-
-
-
 
 if activeDef and activeDef.profile=="relic" and g and g.center and g.extent then
 local sc=STAGE_SCALE or .25
@@ -2294,8 +2211,6 @@ local elevated=(cy+ey*.5)>9.0
 if crossesCore and broad and thin and elevated then return true end
 end
 
-
-
 if activeDef and activeDef.presentationOccluderTrim and activeDef.profile=="relic"
 and RelicPresentation and type(RelicPresentation.shouldCull)=="function" then
 local aspect=(projW and projH and projH>0) and (projW/projH) or (16/9)
@@ -2305,8 +2220,6 @@ end
 if not (activeDef and activeDef.cameraOccluderTrim and pose and pose.eye and pose.focus and g and g.center) then return false end
 local span=(tonumber(g.span) or 0)*(STAGE_SCALE or 0.25)
 
-
-
 if span<7 then return false end
 local ex,ey,ez=pose.eye[1] or 0,pose.eye[2] or 0,pose.eye[3] or 0
 local fx,fy,fz=pose.focus[1] or 0,pose.focus[2] or 0,pose.focus[3] or 0
@@ -2314,8 +2227,6 @@ local gx,gy,gz=worldCenter(g.center)
 local vx,vy,vz=fx-ex,fy-ey,fz-ez;local vv=vx*vx+vy*vy+vz*vz
 if vv<1e-6 then return false end
 local t=((gx-ex)*vx+(gy-ey)*vy+(gz-ez)*vz)/vv
-
-
 
 if t<=0.025 or t>=0.78 then return false end
 local genericBetween=(t>0.06 and t<0.46)
@@ -2327,21 +2238,12 @@ local elongated=long/short>2.0
 local eyeDist=(gx-ex)^2+(gy-ey)^2+(gz-ez)^2
 local corridor=math.min(10,span*.30)+2.5
 
-
-
-
-
-
-
 local maxXZ=math.max(sx,sz)
 local mode=tonumber(g.mode) or 0
 local sourceCard=(mode>2.5 and mode<3.5)
 local broadCanopy=(gy>4.0 and maxXZ>14 and sy<math.max(10.0,maxXZ*.42))
 local sight2=dx*dx+dy*dy+dz*dz
 if (broadCanopy or (sourceCard and gy>3.0 and long>8.0)) and t>0.025 and t<0.78 and eyeDist<96*96 then
-
-
-
 
 local canopyCorridor=math.min(46,math.max(13,maxXZ*.62,span*.46))
 if sight2<canopyCorridor*canopyCorridor then return true end
@@ -2354,9 +2256,6 @@ if not (love and love.graphics and love.graphics.newMesh) then return nil end
 local tex=texture(nil,scene and scene.textures or {})
 if not (tex and tex.image) then return nil end
 local rows={};local seg=96
-
-
-
 
 local radii={220,440,760,1180,1780,2520,3420}
 local baseY={-3.5,-5.0,-7.0,-10.5,-15.0,-21.0,-29.0}
@@ -2403,11 +2302,6 @@ sendShader("materialDetail",0);sendShader("texelStep",UNIT2)
 love.graphics.draw(m)
 end
 
-
-
-
-
-
 local drawGroup
 local relicForestSectorCache=setmetatable({},{__mode="k"})
 local function angleWrap(a)
@@ -2428,9 +2322,6 @@ if x==0 and y<0 then return -math.pi*.5 end
 return 0
 end
 
-
-
-
 local function relicForestSector(s)
 if not s then return nil end
 local cached=relicForestSectorCache[s];if cached then return cached end
@@ -2446,9 +2337,6 @@ local r=math.sqrt(x*x+z*z)
 local ex,ey,ez=math.abs((tonumber(e[1]) or 0)*sc),math.abs((tonumber(e[2]) or 0)*sc),math.abs((tonumber(e[3]) or 0)*sc)
 local maxXZ=math.max(ex,ez)
 local inner=r-maxXZ*.56
-
-
-
 
 if r<48 or r>340 or inner<44 or maxXZ>118 then return end
 local perimeterGround=ey<1.05 and maxXZ>3.0 and maxXZ<62 and inner>48
@@ -2481,7 +2369,6 @@ end
 for _,g in ipairs(s.opaque or {}) do consider(g,"opaque") end
 for _,g in ipairs(s.cutout or {}) do consider(g,"cutout") end
 
-
 local windowBins=8
 local bestStart,bestScore=1,-1
 for st=1,binsN do
@@ -2508,15 +2395,9 @@ if not (activeDef and activeDef.profile=="relic" and s) or activeDef.sourceShell
 local sector=relicForestSector(s)
 if not (sector and #sector.groups>0) then return end
 
-
-
 local copyModel=Mat4.mul(Mat4.rotateY(math.pi),baseModel)
 setStageState(vp,copyModel,true,pose)
 for _,g in ipairs(sector.groups) do drawGroup(g) end
-
-
-
-
 
 if sector.detailGroups and #sector.detailGroups>0 then
 for _,delta in ipairs({math.pi*.5,math.pi*1.5}) do
@@ -2538,12 +2419,10 @@ local seg=80
 local radii={360,1050,2800,6500,12800}
 local baseY={-3.5,-6.0,-10.5,-20,-34}
 
-
 local colors={{.925,.875,.710},{.910,.845,.665},{.875,.795,.585},{.805,.690,.445},{.715,.555,.320}}
 local function ringPoint(ri,i)
 local a=(i/seg)*math.pi*2
 local wave=math.sin(a*2.0+ri*.8)*10 + math.sin(a*5.0-ri*.55)*4 + math.sin(a*11.0+ri)*1.8
-
 
 local y=baseY[ri] + (ri>=4 and wave*.48 or (ri>=3 and wave*.22 or wave*.06))
 return math.cos(a)*radii[ri],y,math.sin(a)*radii[ri]
@@ -2551,8 +2430,6 @@ end
 local function add(x,y,z,c)
 rows[#rows+1]={x,y,z,0,0,c[1],c[2],c[3],1,0,1,0}
 end
-
-
 
 for ri=1,#radii-1 do
 for i=0,seg-1 do
@@ -2571,9 +2448,6 @@ end
 local function drawOutskirtsFarField()
 if not (activeDef and activeDef.profile=="outskirts") then return end
 
-
-
-
 if activeDef.sourceShellOnly then return end
 local m=ensureOutskirtsFarField();if not m then return end
 sendShader("materialAlpha",1);sendShader("materialMode",0);sendShader("materialFlow",0)
@@ -2589,15 +2463,21 @@ drawGroup=function(g)
 local wind=g.wind or false
 if A.wind and wind~=A.lastWind then sendShader('windInfo',wind or A.wind.none);A.lastWind=wind end
 
-
-
-
-
 local animationTime=(tonumber(g and g.mode) or 0)==4 and crowdSceneTime or sceneTime
 local authored,texAnim0,texAnim1=sourceTextureAnimationRows(g,animationTime)
 local matAuthored,matAlpha,matDiffuse,matAmbient,matSpecular=sourceMaterialAnimationValues(g,animationTime)
 sendShader("materialAlpha",matAlpha)
 sendShader("materialMode",g.mode or 0)
+if g.mode==4 then
+local motion,cell=V.Crowd.pose(g)
+sendShader("crowdMotion",motion);sendShader("crowdCell",cell)
+if motion[4]>0 then authored=0 end
+end
+if g.sunlit==nil then
+local e,at=g.extent,g.boundsCenter or g.center
+g.sunlit=activeArenaId=="orre_colosseum" and e~=nil and at~=nil and (tonumber(e[2]) or 99)<4 and math.abs(tonumber(at[2]) or 99)<4
+end
+sendShader("sunlitFloor",g.sunlit and 1 or 0)
 sendShader("sourceMatAnimAuthored",matAuthored)
 sendShader("sourceTexAnimAuthored",authored);sendShader("sourceTexAnim0",texAnim0);sendShader("sourceTexAnim1",texAnim1)
 sendShader("sourceTextureColorMap",g.textureColorMap or 4)
@@ -2613,6 +2493,15 @@ sendShader("sourceVertexAlpha",g.useVertexAlpha and 1 or 0)
 sendShader("sourceConstantColor",g.useConstant and 1 or 0)
 sendShader("materialDetail",g.detail or 0)
 sendShader("texelStep",g.texelStep or UNIT2)
+local layer=g.layer
+sendShader("layerOp",layer and layer.op or 0);sendShader("layerReflect",g.reflect and 1 or 0)
+sendShader("layerLight",g.mix and g.mix~="shade" and 1 or 0)
+if layer then
+sendShader("layerImage",layer.image)
+sendShader("layerThin",layer.thin)
+local _,row0,row1=sourceTextureAnimationRows(layer,animationTime)
+sendShader("layerRow0",row0);sendShader("layerRow1",row1)
+end
 love.graphics.draw(g.mesh)
 end
 local function drawGroups(groups,pose)
@@ -2620,20 +2509,20 @@ local bound=STAGE_MODEL
 for i=1,#groups do
 local g=groups[i]
 
-
-
 if not (activeArenaId=="mt_battle_summit" and summitNumberKey~=nil and g.summitNumberCarrier and summitNumberKey~=100)
 and not cameraOccluder(g,pose) then
 local wanted=sourceJointModelFor(g,sceneTime) or summitModelFor(g)
 if wanted~=bound then sendShader("model","row",wanted);bound=wanted end
-drawGroup(g)
+if g.mix then
+local mode,alpha=love.graphics.getBlendMode()
+V.ArenaLayers.blend(g.mix);drawGroup(g);love.graphics.setBlendMode(mode,alpha)
+else drawGroup(g) end
 end
 end
 if bound~=STAGE_MODEL then sendShader("model","row",STAGE_MODEL) end
 end
 local function drawCrowd(groups,vp,baseModel,pose)
 if not groups then return end
-
 
 local exactSourceCrowd=scene and scene.crowdPolicy=="source-hsd-crowd"
 local profile=activeDef and activeDef.profile
@@ -2648,7 +2537,6 @@ for i=1,#groups do
 local g=groups[i]
 local c=g.center or BLACK3
 
-
 local skip=false
 if cull then
 local wx,wz=(c[1] or 0)*sc,(c[3] or 0)*sc
@@ -2659,10 +2547,6 @@ local sameCameraHemisphere=(wx*ex+wz*ez)>0
 skip=sameCameraHemisphere or (dx*dx+dy*dy+dz*dz)<34*34
 end
 if not skip then
-
-
-
-
 
 drawGroup(g)
 end
@@ -2685,23 +2569,6 @@ local nx,ny=cx/cw,cy/cw
 return (nx*.5+.5)*w,(ny*.5+.5)*h
 end
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 local function paintBackdropStatic(w,h)
 love.graphics.setShader()
 love.graphics.setDepthMode()
@@ -2712,23 +2579,13 @@ local top=(bg and bg.top) or {0.025,0.075,0.145}
 local bottom=(bg and bg.bottom) or {0.13,0.25,0.34}
 local bands=72
 
-
-
-
-
-
 if profile=="open_water" then
-
 
 love.graphics.setColor(.285,.430,.520,1)
 love.graphics.rectangle("fill",0,0,w,h)
 love.graphics.setColor(1,1,1,1)
 return
 elseif profile=="water" then
-
-
-
-
 
 local a={.075,.105,.115};local b={.205,.235,.235}
 for i=0,55 do
@@ -2740,10 +2597,6 @@ love.graphics.setColor(.12,.17,.18,.08);love.graphics.rectangle("fill",0,h*.76,w
 love.graphics.setColor(1,1,1,1)
 return
 elseif profile=="relic" then
-
-
-
-
 
 if activeDef and activeDef.sourceShellOnly then
 love.graphics.setColor(1,1,1,1)
@@ -2761,12 +2614,10 @@ end
 love.graphics.setColor(r,g,b,1);love.graphics.rectangle("fill",0,y,w,math.ceil(h/71)+2)
 end
 
-
 local clouds={{.15,.17,.22,.032,.12},{.42,.12,.26,.038,.10},{.70,.20,.22,.034,.11},{.91,.14,.18,.030,.09}}
 for _,c in ipairs(clouds) do
 love.graphics.setColor(.96,.98,1.0,c[5]);love.graphics.ellipse("fill",c[1]*w,c[2]*h,c[3]*w,c[4]*h)
 end
-
 
 love.graphics.setColor(.32,.43,.23,.036);love.graphics.rectangle("fill",0,h*.735,w,h*.265)
 love.graphics.setColor(.56,.63,.42,.022);love.graphics.rectangle("fill",0,h*.675,w,h*.105)
@@ -2788,8 +2639,6 @@ love.graphics.setColor(.025,.04,.055,1);love.graphics.rectangle("fill",0,0,w,h)
 love.graphics.setColor(1,1,1,1);return
 elseif profile=="deep" then
 
-
-
 local a={.005,.006,.006};local b={.018,.020,.019}
 for i=0,63 do
 local t=i/63;local u=t*t*(3-2*t);local y=i*h/63
@@ -2797,16 +2646,11 @@ love.graphics.setColor(a[1]+(b[1]-a[1])*u,a[2]+(b[2]-a[2])*u,a[3]+(b[3]-a[3])*u,
 love.graphics.rectangle("fill",0,y,w,math.ceil(h/63)+2)
 end
 
-
 love.graphics.setColor(.075,.066,.052,.055);love.graphics.rectangle("fill",0,h*.76,w,h*.24)
 love.graphics.setColor(.035,.032,.027,.045);love.graphics.rectangle("fill",0,h*.90,w,h*.10)
 love.graphics.setColor(1,1,1,1)
 return
 elseif profile=="summit" then
-
-
-
-
 
 local a,b
 if summitNight then a={.025,.045,.105};b={.12,.18,.29}
@@ -2819,15 +2663,12 @@ love.graphics.rectangle("fill",0,y,w,math.max(1,y2-y+1))
 end
 if summitNight then
 
-
 love.graphics.setColor(.82,.88,1.0,.42)
 for i=1,20 do local x=((i*97)%997)/997*w;local y=((i*53)%211)/211*h*.48;love.graphics.rectangle("fill",x,y,1,1) end
 end
 love.graphics.setColor(1,1,1,1)
 return
 elseif profile=="realgam" then
-
-
 
 local skyEntry
 if scene and scene.textures then
@@ -2854,8 +2695,6 @@ love.graphics.setColor(1,1,1,1)
 return
 elseif profile=="orre" then
 
-
-
 local skyEntry
 if scene and scene.textures then
 skyEntry=texture({path="cache/stages/orre/source/tex_055ec0_256x128_f14.rgba",w=256,h=128,wrapS=0,wrapT=0},scene.textures)
@@ -2863,7 +2702,6 @@ end
 if skyEntry and skyEntry.image then
 love.graphics.setColor(1,1,1,1)
 love.graphics.draw(skyEntry.image,0,0,0,w/256,h/128)
-
 
 love.graphics.setColor(.78,.72,.62,.035);love.graphics.rectangle("fill",0,h*.78,w,h*.22)
 else
@@ -2877,8 +2715,6 @@ love.graphics.setColor(1,1,1,1)
 return
 elseif profile=="outskirts" then
 
-
-
 local topSky={.095,.265,.555};local midSky={.34,.50,.70};local horizon={.94,.84,.62}
 for i=0,71 do
 local t=i/71;local y=i*h/71
@@ -2890,7 +2726,6 @@ local q=(t-.56)/.44;r=midSky[1]+(horizon[1]-midSky[1])*q;g=midSky[2]+(horizon[2]
 end
 love.graphics.setColor(r,g,b,1);love.graphics.rectangle("fill",0,y,w,math.ceil(h/71)+2)
 end
-
 
 local clouds={
 {.15,.18,.20,.050,.16},{.34,.12,.16,.042,.13},{.52,.22,.23,.055,.15},{.72,.14,.18,.047,.14},{.90,.25,.22,.052,.14},
@@ -2908,12 +2743,10 @@ local sx,sy=w*.80,h*.235
 for i=10,1,-1 do local rr=(16+i*9)*(w/1280);love.graphics.setColor(1.0,.76,.34,.0065*i);love.graphics.circle("fill",sx,sy,rr) end
 love.graphics.setColor(1.0,.91,.66,.78);love.graphics.circle("fill",sx,sy,math.max(5,7*w/1280))
 
-
 love.graphics.setColor(.49,.40,.29,.62)
 local ridge={{0,.515},{.07,.505},{.14,.498},{.22,.503},{.30,.486},{.38,.499},{.46,.491},{.55,.501},{.64,.480},{.72,.495},{.80,.488},{.89,.503},{1,.493},{1,.565},{0,.565}}
 local pts={};for _,v in ipairs(ridge) do pts[#pts+1]=v[1]*w;pts[#pts+1]=v[2]*h end
 love.graphics.polygon("fill",pts)
-
 
 love.graphics.setColor(.94,.84,.62,.24);love.graphics.rectangle("fill",0,h*.535,w,h*.095)
 love.graphics.setColor(.96,.88,.68,.18);love.graphics.rectangle("fill",0,h*.615,w,h*.17)
@@ -2922,15 +2755,11 @@ love.graphics.setColor(1,1,1,1)
 return
 elseif profile=="outdoor" then
 
-
-
 local skyEntry,cloudEntry
 if scene and scene.textures then
 skyEntry=texture({path="cache/stages/d2_crater/textures/tex_0c2120_256x256_f14.rgba",w=256,h=256},scene.textures)
 cloudEntry=texture({path="cache/stages/d2_crater/textures/tex_0d6920_128x128_f1.rgba",w=128,h=128},scene.textures)
 end
-
-
 
 for i=0,55 do
 local t=i/55;local y=i*h/55
@@ -2939,13 +2768,10 @@ love.graphics.setColor(r,g,b,1)
 love.graphics.rectangle("fill",0,y,w,math.ceil(h/55)+2)
 end
 
-
 if skyEntry and skyEntry.image then
 love.graphics.setColor(.95,.98,1.00,.08)
 love.graphics.draw(skyEntry.image,0,0,0,w/256,h/256)
 end
-
-
 
 love.graphics.setColor(1,1,1,1)
 return
@@ -2960,10 +2786,8 @@ end
 love.graphics.setColor(1,1,1,1)
 end
 
-
-
-
 local function paintBackdropDynamic(w,h,vp)
+if A.skyPainted then return end
 local profile=(activeDef and activeDef.profile) or "water"
 if profile~="outdoor" then return end
 love.graphics.setShader()
@@ -2995,9 +2819,6 @@ love.graphics.setColor(.32,.50,.37,.025);love.graphics.rectangle("fill",0,h*.90,
 love.graphics.setColor(1,1,1,1)
 end
 
-
-
-
 local function ensureBackdrop(w,h)
 local key=tostring(activeDef and activeDef.profile or "water").."|"..tostring(w).."x"..tostring(h)
 .."|"..tostring(scene).."|"..tostring(activeDef).."|night:"..tostring(summitNight)
@@ -3028,7 +2849,9 @@ backdropBakes=backdropBakes+1
 return backdropCanvas
 end
 
-local function drawBackdrop(w,h,vp,baked)
+local function drawBackdrop(w,h,vp,baked,pose)
+A.skyPainted=V.Sky.paint(activeDef and activeDef.profile,w,h,pose,crowdSceneTime)
+if A.skyPainted then return end
 if baked then
 love.graphics.setShader()
 love.graphics.setDepthMode()
@@ -3036,7 +2859,6 @@ love.graphics.setBlendMode("alpha","alphamultiply")
 love.graphics.setColor(1,1,1,1)
 love.graphics.draw(baked,0,0)
 else
-
 
 paintBackdropStatic(w,h)
 end
@@ -3050,12 +2872,6 @@ x,z=STAGE_COS*x+STAGE_SIN*z,-STAGE_SIN*x+STAGE_COS*z
 end
 return x,y,z
 end
-
-
-
-
-
-
 
 local sortKey=setmetatable({},{__mode="k"})
 local function drawTransparent(groups,pose)
@@ -3090,7 +2906,21 @@ arena.mid={0,0}
 arena.figureScale=k
 end
 
-
+-- Re-seats everyone when the largest Pokemon on the field changes size class.
+function A:setGrid(arena,grid)
+if not (activeDef and arena) then return false end
+A._grid=grid;arena.grid=grid
+VIS_PLAYER,VIS_ENEMY=grid.pokemon.player,grid.pokemon.enemy
+STAGE_SCALE=(tonumber(activeDef.stageScale) or ArenaCatalog.UNIT)*grid.floor
+STAGE_MODEL=Mat4.mul(Mat4.rotateY(STAGE_YAW),Mat4.scale(STAGE_SCALE,STAGE_SCALE,STAGE_SCALE))
+arena.stageScale=STAGE_SCALE
+updateAnchors(arena)
+V.GroundShadow.reach=44*math.max(1,grid.spread)
+local seated=setmetatable({pokemon=grid.pokemon,trainers=grid.trainers,lane=grid.lane},{__index=activeDef})
+if PlayerTrainer and PlayerTrainer.setArenaProfile then PlayerTrainer:setArenaProfile(seated) end
+if Trainer and Trainer.setArenaProfile then Trainer:setArenaProfile(seated) end
+return true
+end
 local function cacheAvailable(def)
 if def and def.packaged then return V.CherryBlossomArena and V.CherryBlossomArena.available() or false end
 return def and def.cache and GeneratedAssets.exists(def.cache) or false
@@ -3105,9 +2935,6 @@ return love and love.graphics and love.graphics.newCanvas and true or false
 end
 local function activateDefinition(ctx,def,selected)
 if not def then return nil end
-
-
-
 
 if not mat4Ready() then
 log(ctx,"warn","arena matrix bridge unavailable")
@@ -3138,10 +2965,6 @@ local scaleModel=Mat4.scale(STAGE_SCALE,STAGE_SCALE,STAGE_SCALE)
 STAGE_MODEL=Mat4.mul(Mat4.rotateY(STAGE_YAW),scaleModel)
 summitModels={};summitCos={};summitSin={};summitOffsets={}
 
-
-
-
-
 summitNumberModel=Mat4.rotateY(STAGE_YAW)
 BATTLE_SCENE_RADIUS_RAW=tonumber(def.sceneRadiusRaw) or 430
 BATTLE_MAX_GROUP_SPAN_RAW=tonumber(def.maxGroupSpanRaw) or 920
@@ -3157,15 +2980,13 @@ profile=def.profile,
 portable=true,replacesMap=true,discs=false,
 camera=def.camera or {side=58,back=14,height=24,lookX=0,lookY=6,frameH=50},
 
-
-
-
 stageScale=STAGE_SCALE,stageYaw=STAGE_YAW,
 mtBattleNumber=battle and battle.cbeMtBattleNumber or (summitVariation and summitVariation.battleNumber),
 mtBattleVariation=summitVariation,
 _cbeArenaId=activeArenaId,
 }
-updateAnchors(arena)
+A._move=nil;A._seatedAt=0
+A:setGrid(arena,ArenaCatalog.grid(0,battle and battle.double==true))
 return arena
 end
 
@@ -3180,10 +3001,36 @@ if arena then log(ctx,"info","arena acquire selected=%s resolved=%s cache=%s",to
 return arena
 end
 
-
-
-
-
+-- Loads an arena's meshes and textures a slice at a time; returns true while work remains.
+function A:pumpDefinition(ctx,id,milliseconds)
+local W=V.WorkBudget
+local def=ArenaCatalog and ArenaCatalog.definition and ArenaCatalog.definition(id) or nil
+if not W or not def or def.packaged or residentScenes[id] or activeArenaId==id and scene then
+if A._warm and A._warm.id==id then A._warm=nil end
+if not residentScenes[id] then self:prewarmDefinition(ctx,id) end
+return false
+end
+-- One at a time: two arenas taking turns would each throw away what the other has loaded, and neither would ever be done.
+if A._warm and A._warm.id~=id then self:pumpDefinition(ctx,A._warm.id,milliseconds);return true end
+if not A._warm or A._warm.id~=id then
+A._warm={id=id,task=W.new(function()
+local meta=select(1,RuntimeMeshCache.readLua(arenaRuntimeMetaPath(id)));W.checkpoint()
+if not arenaRuntimeUsable(meta,def,arenaSourceSize(def,meta)) then return nil,"no runtime mesh" end
+local overlay=sourceAnimationMetaForRuntime(def,meta);W.checkpoint()
+local loaded,why=loadRuntimeArena(ctx,meta,def,overlay)
+if loaded then ensureArenaShader(ctx) end
+return loaded,why
+end,"Warming arena "..id)}
+end
+local ok,state,loaded=W.resume(A._warm.task,milliseconds or 4)
+if ok and state~="done" then return true end
+A._warm=nil
+if ok and loaded then
+if residentScenes[id] then releaseArenaScene(loaded) else touchResident(id,loaded) end
+else self:prewarmDefinition(ctx,id) end
+return false
+end
+function A:prewarmShader(ctx) return ensureArenaShader(ctx) end
 function A:prewarmDefinition(ctx,id)
 ctx=type(ctx)=="table" and ctx or {}
 local def=ArenaCatalog and ArenaCatalog.definition and ArenaCatalog.definition(id) or nil
@@ -3200,24 +3047,12 @@ if not warmed then return false,err end
 return true,arena
 end
 
-function A:prewarmAutoPair(ctx)
-ctx=type(ctx)=="table" and ctx or {}
-local okWater,errWater=self:prewarmDefinition(ctx,"water")
-local okWild,errWild=self:prewarmDefinition(ctx,"outdoor_wild")
-if not okWater then return false,errWater end
-if not okWild then return false,errWild end
-return true,{water=true,outdoor_wild=true}
-end
-
 function A:prewarmResident(ctx)
 ctx=type(ctx)=="table" and ctx or {}
 local arena=self:arena(ctx)
 if not arena then return false,"arena unavailable" end
 local scene0,err=loadScene(ctx)
 if not scene0 then return false,err end
-
-
-
 
 if Trainer and type(Trainer.prewarm)=="function" then pcall(Trainer.prewarm,Trainer,ctx) end
 if PlayerTrainer and type(PlayerTrainer.prewarm)=="function" then pcall(PlayerTrainer.prewarm,PlayerTrainer,ctx) end
@@ -3265,10 +3100,6 @@ local okPlayer,playerErr=PlayerTrainer:begin(ctx)
 if okPlayer==false then log(ctx,"error","Red actor unavailable: %s",tostring(playerErr)) end
 end
 
-
-
-
-
 if CurrentSpriteModels and cbePokemonModelsEnabled(ctx) and not standaloneContext(ctx) then
 local okModels,accepted=pcall(CurrentSpriteModels.begin,CurrentSpriteModels,ctx)
 if not okModels or accepted==false then
@@ -3278,7 +3109,40 @@ end
 updateAnchors(arena)
 return true
 end
+function A._largestClass(ctx)
+local best
+local function see(actor)
+local m=actor and not actor.faintAge and actor.sourceMetadata
+local class=m and tonumber(m.sequenceKind~=nil and m.sequenceKind or m.scaleSelector)
+if class and (not best or class>best) then best=class end
+end
+for _,r in pairs(CurrentSpriteModels and CurrentSpriteModels.stadiumActors or {}) do see(r.actor) end
+local gen3=V.Gen3Presentation
+if gen3 and gen3.session and gen3.session.screen==ctx.battle then for _,r in pairs(gen3.records or {}) do see(r.visible and r.actor) end end
+local pair=V.DoublesRuntime and V.DoublesRuntime.presentation(ctx.battle)
+if pair then for _,r in pairs(pair.actors or {}) do see(r.visible and r.actor) end end
+return best,pair~=nil or ctx.battle and ctx.battle.double==true
+end
+-- Nobody jumps to their new mark in front of the camera: once the battle is under way the floor eases over.
+function A:seat(ctx,dt,arena)
+if not (activeDef and arena and arena.grid) then return end
+A._seatedAt=(A._seatedAt or 0)+dt
+local class,double=A._largestClass(ctx)
+local grid,move=arena.grid,A._move
+class=class or grid.class
+if A._grid~=grid or grid.class~=class or grid.double~=double then
+A._move=grid.double==double and A._seatedAt>1.5 and {from=grid,t=0} or nil
+move=A._move
+A:setGrid(arena,ArenaCatalog.grid(class,double,move and move.from,0))
+end
+if move then
+move.t=math.min(1,move.t+dt/.7)
+A:setGrid(arena,ArenaCatalog.grid(class,double,move.from,move.t*move.t*(3-2*move.t)))
+if move.t>=1 then A._move=nil end
+end
+end
 function A:update(ctx,dt,arena)
+A:seat(ctx,math.max(0,tonumber(dt) or 0),arena)
 sceneTime=sceneTime+(tonumber(dt) or 0)
 crowdSceneTime=crowdSceneTime+audienceDt(ctx,dt)
 if activeArenaId=="mt_battle_summit" and crowdSceneTime-(summitNightCheckAt or -1)>=5 then
@@ -3301,8 +3165,6 @@ local function clearArenaTarget(out)
 if depthActive then
 local ok,err=pcall(love.graphics.clear,0.025,0.075,0.145,1,true,true)
 if ok then return true end
-
-
 
 log(nil,"warn","depth clear rejected; switching arena to color-only fallback: %s",tostring(err))
 pcall(love.graphics.setDepthMode)
@@ -3328,6 +3190,8 @@ end
 function A:render(ctx,arena,drawActors)
 local s=loadScene(ctx); if not s then return V.FALLBACK end
 local w,h=pixelSize(); if not (w and h and w>0 and h>0) then return V.FALLBACK end
+V.RenderQuality.frame()
+V.StageLight.stage(activeArenaId,STAGE_SCALE,STAGE_YAW)
 local ok,out=pcall(ensureCanvas,w,h); if not ok then error(out) end
 if not out then return V.FALLBACK end
 local vp,pose=viewProjection(ctx,w,h)
@@ -3337,22 +3201,23 @@ local prior=love.graphics.getCanvas(); local pushed=false
 local good,why=pcall(function()
 love.graphics.push("all"); pushed=true
 
-
-
-
-
 if love.graphics.origin then love.graphics.origin() end
 if love.graphics.setScissor then love.graphics.setScissor() end
 
-
+safeArenaPass(ctx,"shadows",function() V.GroundShadow.render(figureScale,{PlayerTrainer or false,Trainer or false}) end)
 local baked=ensureBackdrop(w,h)
 local bound,bindErr=bindArenaCanvas(out)
 if not bound then error("arena framebuffer bind: "..tostring(bindErr)) end
 local cleared,clearErr=clearArenaTarget(out)
 if not cleared then error("arena framebuffer clear: "..tostring(clearErr)) end
-safeArenaPass(ctx,"backdrop",function() drawBackdrop(w,h,vp,baked) end)
-
-
+safeArenaPass(ctx,"backdrop",function()
+drawBackdrop(w,h,vp,baked,pose)
+if s.sky and s.sky[1] then
+setStageState((viewProjection(ctx,w,h,9000)),model,false,pose)
+if depthActive then love.graphics.setDepthMode("always",false) end
+drawGroups(s.sky,pose)
+end
+end)
 
 safeArenaPass(ctx,"opaque",function()
 local modulation=setStageState(vp,model,true,pose)
@@ -3369,9 +3234,6 @@ else drawGroups(s.cutout,pose) end
 end)
 safeArenaPass(ctx,"crowd",function() setStageState(vp,model,true,pose);drawCrowd(s.crowd,vp,model,pose) end)
 
-
-
-
 if summitNumberGroup and summitNumberKey~=100 then
 safeArenaPass(ctx,"mtBattleNumber",function()
 setStageState(vp,summitNumberModel,false,pose)
@@ -3379,24 +3241,16 @@ drawGroup(summitNumberGroup)
 end)
 end
 
-
-
-
-
 love.graphics.setShader()
 love.graphics.setColor(1,1,1,1)
+safeArenaPass(ctx,"groundShadow",function() V.GroundShadow.draw(vp) end)
 if PlayerTrainer then PlayerTrainer:drawShadow(ctx,vp,pose) end
 if Trainer then Trainer:drawShadow(ctx,vp,pose) end
-
-
 
 love.graphics.setShader()
 love.graphics.setColor(1,1,1,1)
 local actorOk,actorErr
 if CurrentSpriteModels and cbePokemonModelsEnabled(ctx) then
-
-
-
 
 installActorServices(ctx,actorVP,vp,w,h,figureScale,pose)
 actorOk,actorErr=pcall(CurrentSpriteModels.drawWorld,CurrentSpriteModels,ctx)
@@ -3406,12 +3260,9 @@ end
 if actorOk then renderErrors.actors=nil else
 renderErrors.actors=tostring(actorErr)
 
-
-
 pcall(love.graphics.setShader);pcall(love.graphics.setDepthMode,"lequal",true)
 log(ctx,"warn","actor/MoveFX pass failed open: %s",tostring(actorErr))
 end
-
 
 local function safeTrainer(label,obj,method,...)
 if not (obj and type(obj[method])=="function") then return end
@@ -3427,14 +3278,9 @@ safeTrainer("playerBall",PlayerTrainer,"drawBall",ctx,vp,pose)
 safeTrainer("enemyTrainer",Trainer,"draw",ctx,vp,pose)
 safeTrainer("enemyBall",Trainer,"drawBall",ctx,vp,pose)
 
-
-
 safeArenaPass(ctx,"translucent",function() setStageState(vp,model,false,pose);drawTransparent(s.translucent,pose) end)
 
-
 safeArenaPass(ctx,"additive",function() setStageState(vp,model,false,pose);drawAdditive(s.additive,pose) end)
-
-
 
 safeArenaPass(ctx,"atmosphere",function()
 if s.packaged then
@@ -3445,9 +3291,6 @@ local modulation=setStageState(vp,model,false,pose)
 A.wind.draw(activeDef and activeDef.profile,vp,model,crowdSceneTime,modulation,depthActive)
 end
 end)
-
-
-
 
 local wh=V.WazaHandlers
 if wh and type(wh.drawPost)=="function" then
@@ -3483,9 +3326,35 @@ canvas=nil;depthCanvas=nil;depthMode=nil;depthActive=false;cw=nil;ch=nil
 if backdropCanvas then pcall(function() if backdropCanvas.release then backdropCanvas:release() end end) end
 backdropCanvas=nil;backdropKey=nil
 end
+-- Stages imported before their domes were kept.
+function A.skiesReady()
+for _,id in ipairs(V.Sky.shells) do
+local meta=select(1,RuntimeMeshCache.readLua(arenaRuntimeMetaPath(id)))
+if type(meta)=="table" and meta.skyRevision~=V.Sky.revision then return false end
+end
+return true
+end
+-- The finished stage replaces the old one the next time it is entered.
+function A.forgetSkies()
+for _,id in ipairs(V.Sky.shells) do
+if A._warm and A._warm.id==id then A._warm=nil end
+local s=residentScenes[id]
+if s and s~=scene then releaseArenaScene(s);residentScenes[id]=nil;residentUse[id]=nil
+elseif s then s.outdated=true end
+end
+end
+-- Scenes built before the stage layers arrived are built again, the one on screen after its battle.
+function A.renewScenes()
+A._warm=nil
+for id,s in pairs(residentScenes) do
+if s~=scene then releaseArenaScene(s);residentScenes[id]=nil;residentUse[id]=nil else s.outdated=true end
+end
+end
 function A:resetRuntime()
+V.Sky.reset()
 if A.wind then A.wind.reset()end
 A.lastWind=nil
+V.GroundShadow.reset()
 if V.CherryBlossomArena then V.CherryBlossomArena.reset() end
 local released={}
 for id,s in pairs(residentScenes) do
@@ -3513,6 +3382,16 @@ if Trainer and type(Trainer.resetRuntime)=="function" then pcall(Trainer.resetRu
 if PlayerTrainer and type(PlayerTrainer.resetRuntime)=="function" then pcall(PlayerTrainer.resetRuntime,PlayerTrainer) end
 return true
 end
+-- How many people the stands of this arena really hold; none until its scene is up.
+function A:audience(id)
+if not scene or id~=activeArenaId then return 0 end
+if not scene.audience then
+local n=0
+for _,g in ipairs(scene.crowd or {}) do n=n+(g.mesh and g.mesh:getVertexCount() or 0)/6 end
+scene.audience=n
+end
+return scene.audience
+end
 function A:status()
 return {
 ready=scene~=nil,error=errorText,renderErrors=renderErrors,
@@ -3534,7 +3413,4 @@ mtBattleNumber=summitNumberKey,mtBattleVariation=summitVariation,
 residentScenes=residentCount(),residentLimit=RESIDENT_LIMIT,runtimeSidecar=scene and scene.runtimeSidecar==true or false,runtimeMeshHits=arenaRuntimeHits,runtimeMeshWrites=arenaRuntimeWrites,
 }
 end
-A._test={sourceVertexAlphaEnabled=sourceVertexAlphaEnabled,gen2Night=gen2Night,readableGen2Modulation=readableGen2Modulation,audienceDt=audienceDt,vertex=VERTEX,pixel=PIXEL,mobileVertex=MOBILE_VERTEX,mobilePixel=MOBILE_PIXEL,androidSafeVertex=ANDROID_SAFE_VERTEX,androidSafePixel=ANDROID_SAFE_PIXEL,withNormals=withNormals,materialMode=materialMode,texture=texture,dropGhostLayer=dropGhostLayer,sourceFobjValue=sourceFobjValue,sourceTextureAnimationRows=sourceTextureAnimationRows,sourceMaterialAnimationValues=sourceMaterialAnimationValues,summitSemanticClass=summitSemanticClass,sourceFogEnabled=sourceFogEnabled,
-summitRetailNumberCarrier=summitRetailNumberCarrier,summitRetailNumberPath=SUMMIT_RETAIL_NUMBER_PATH,summitRetailNumberTexture=summitRetailNumberTexture,
-realgamSourceJointDescriptor=realgamSourceJointDescriptor,sourceJointRotationDelta=sourceJointRotationDelta,sourceJointModelFor=sourceJointModelFor,realgamSourceJoints=REALGAM_SOURCE_JOINTS}
 return A
